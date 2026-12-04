@@ -19,6 +19,7 @@ import { trayModel, type TrayModel } from "./tray.ts";
 import { importFromProfile, listChromeProfiles, listCookieDomains, toElectronCookie, userDataDirs, type ChromeProfile } from "../../src/sidepane/chrome-cookies.ts";
 import { startCdpProxy, type CdpProxy, type PaneHost, type PaneTarget } from "./cdp-proxy.ts";
 import { BrowserRequestGuards, sessionBrowserHost } from "./agent-browser.ts";
+import { detectLocalhostUrls } from "./localhost-ports.ts";
 import { browserPermission, buildCsp, isAllowedExternal, isTrustedSender, parseDeepLink } from "./security.ts";
 import { loadDesktopSettings, updateDesktopSettings, type DesktopSettings } from "./settings.ts";
 import { DaemonSupervisor, START_FAILURE_HINT } from "./supervisor.ts";
@@ -503,6 +504,7 @@ function registerIpc() {
     if (!t) throw new Error("Unknown tab");
     return (await t.wc.capturePage()).toDataURL();
   }));
+  ipcMain.handle("browser:detectLocalhostUrls", guard(() => detectLocalhostUrls()));
 }
 
 function registerUpdateIpc() {
