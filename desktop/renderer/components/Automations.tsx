@@ -171,6 +171,130 @@ function CreateDialog({ onClose, onCreated }: { onClose(): void; onCreated(id: s
   );
 }
 
+interface MemoryRow {
+  path: string;
+  sizeBytes: number;
+  updatedAt: number;
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function MemoryInspector({ id }: { id: string }) {
+  const [files, setFiles] = useState<MemoryRow[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [content, setContent] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [newPath, setNewPath] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+
+  const loadList = useCallback(async () => {
+    try {
+      const r = await app.request("automation_memory_list", { id });
+      setFiles((r.files ?? []) as MemoryRow[]);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [id]);
+
+  useEffect(() => { void loadList(); }, [loadList]);
+
+  const openFile = async (relPath: string) => {
+    setBusy(true); setError(""); setStatus(""); setCreating(false);
+    try {
+      const r = await app.request("automation_memory_read", { id, path: relPath });
+      setSelected(relPath);
+      setContent(String(r.content ?? ""));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveFile = async () => {
+    const target = creating ? newPath.trim() : selected;
+    if (!target) { setError("File path is required."); return; }
+    setBusy(true); setError(""); setStatus("");
+    try {
+      await app.request("automation_memory_edit", { id, path: target, content });
+      setSelected(target);
+      setCreating(false);
+      setNewPath("");
+      setStatus(`Saved ${target}`);
+      await loadList();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteFile = async (relPath: string) => {
+    setBusy(true); setError(""); setStatus("");
+    try {
+      await app.request("automation_memory_delete", { id, path: relPath });
+      if (selected === relPath) { setSelected(null); setContent(""); }
+      setStatus(`Deleted ${relPath}`);
+      await loadList();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label="Memory" data-testid="automation-memory">
+      <div className="dlg-row">
+        <h2>Memory</h2>
+        <span className="spacer" />
+        <button onClick={() => { setCreating(true); setSelected(null); setNewPath(""); setContent(""); setError(""); setStatus(""); }}>New file</button>
+        <button onClick={() => void loadList()}>Refresh</button>
+      </div>
+      {error && <div className="banner error" role="alert">{error}</div>}
+      {status && <div className="banner small" role="status">{status}</div>}
+      <table className="table" aria-label="Memory files">
+        <thead><tr><th>File</th><th>Size</th><th>Updated</th><th /></tr></thead>
+        <tbody>
+          {files.map((f) => (
+            <tr key={f.path}>
+              <td className="mono small"><button className="link" onClick={() => void openFile(f.path)}>{f.path}</button></td>
+              <td className="small">{formatBytes(f.sizeBytes)}</td>
+              <td className="small">{new Date(f.updatedAt).toLocaleString()}</td>
+              <td className="row-ctl">
+                <button disabled={busy} onClick={() => void openFile(f.path)}>Edit</button>
+                <button className="danger" disabled={busy} onClick={() => void deleteFile(f.path)}>Delete</button>
+              </td>
+            </tr>
+          ))}
+          {!files.length && <tr><td colSpan={4} className="muted">No persistent memory files yet.</td></tr>}
+        </tbody>
+      </table>
+      {(creating || selected) && (
+        <div className="field" data-testid="memory-editor">
+          {creating ? (
+            <label className="field"><span>File path</span><input aria-label="Memory file path" placeholder="notes.md" value={newPath} onChange={(e) => setNewPath(e.target.value)} /></label>
+          ) : (
+            <span className="mono small">{selected}</span>
+          )}
+          <textarea rows={8} aria-label="Memory file content" value={content} onChange={(e) => setContent(e.target.value)} />
+          <div className="dialog-actions">
+            <button onClick={() => { setCreating(false); setSelected(null); setContent(""); }}>Close</button>
+            <button className="primary" disabled={busy} onClick={() => void saveFile()}>Save</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function AutomationDetail({ id, go }: { id: string; go(r: string): void }) {
   const a = useApp();
   const { items, loaded, refresh } = useAutomations(a.daemon.state === "running");
@@ -211,6 +335,7 @@ export function AutomationDetail({ id, go }: { id: string; go(r: string): void }
       <VisualPanel id={id} runs={runs} />
       <h2>Instructions</h2>
       <pre className="code-block">{x.instructions}</pre>
+      <MemoryInspector id={id} />
       <h2>Recent runs</h2>
       <table className="table" aria-label="Recent runs">
         <thead><tr><th>Started</th><th>Trigger</th><th>Status</th><th>Duration</th><th /></tr></thead>

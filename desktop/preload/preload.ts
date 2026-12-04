@@ -39,6 +39,9 @@ const api = {
     onStatus: (cb: Cb<{ state: string; error?: string }>) => on("daemon:status", cb),
   },
   view: { set: (sessionId: string | null): Promise<void> => ipcRenderer.invoke("view:set", sessionId) },
+  openNewWindow: (route?: string): Promise<{ id: number; route: string }> => ipcRenderer.invoke("window:openNew", route),
+  getTileState: (): Promise<import("../main/window-manager.ts").TileState> => ipcRenderer.invoke("window:getTileState"),
+  updateTileState: (state: Partial<import("../main/window-manager.ts").TileState>): Promise<import("../main/window-manager.ts").TileState> => ipcRenderer.invoke("window:updateTileState", state),
   remoteView: {
     open: (machine: string, port: number, kind: "browser" | "desktop"): Promise<{ id: string; url?: string }> => ipcRenderer.invoke("remoteView:open", machine, port, kind),
     receive: (id: string): Promise<void> => ipcRenderer.invoke("remoteView:receive", id),
@@ -97,11 +100,13 @@ const api = {
     import: (key: string, domains: string[]): Promise<{ imported: number; skipped: number; keySource: string }> => ipcRenderer.invoke("cookies:import", key, domains),
   },
   zoom: { get: () => webFrame.getZoomLevel(), set: (l: number) => webFrame.setZoomLevel(l) },
+  detectLocalhostUrls: (): Promise<import("../main/localhost-ports.ts").DetectedLocalhostUrl[]> => ipcRenderer.invoke("browser:detectLocalhostUrls"),
   browser: {
     cdpUrl: (sessionId?: string): Promise<string | null> => ipcRenderer.invoke("browser:cdpUrl", sessionId),
     register: (webContentsId: number, requestId?: string, sessionId?: string, active?: boolean): Promise<boolean> => ipcRenderer.invoke("browser:register", webContentsId, requestId, sessionId, active),
     clearData: (): Promise<void> => ipcRenderer.invoke("browser:clearData"),
     screenshot: (webContentsId: number): Promise<string> => ipcRenderer.invoke("browser:screenshot", webContentsId),
+    detectLocalhostUrls: (): Promise<import("../main/localhost-ports.ts").DetectedLocalhostUrl[]> => ipcRenderer.invoke("browser:detectLocalhostUrls"),
     onNewTab: (cb: Cb<{ requestId: string; url: string; sessionId?: string }>) => on("browser:new-tab", cb),
     onCloseTab: (cb: Cb<{ webContentsId: number }>) => on("browser:close-tab", cb),
     onActivateTab: (cb: Cb<{ webContentsId: number }>) => on("browser:activate-tab", cb),

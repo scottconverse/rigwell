@@ -11,6 +11,9 @@ import { readProjectRegistry } from "../automations/projects.ts";
 import { MissionStore, missionsRoot } from "../missions/store.ts";
 import { CSV_KEYS, csvRows } from "./csv.ts";
 import { badges, localStats, localWeekend, type LocalStats, type StatSession } from "./stats.ts";
+import { aggregateRouterSavings, type RouterDecisionRecord, type RouterSavingsSummary } from "./router-savings.ts";
+
+export { aggregateRouterSavings, type RouterDecisionRecord, type RouterSavingsSummary };
 
 export interface AnalyticsQuery { group?: "day" | "model" | "project" | "session"; from?: string; to?: string; model?: string; project?: string; session?: string }
 const UNKNOWN = "Unattributed", UNDATED = "Undated";
@@ -152,6 +155,7 @@ export function readAnalytics(raw: AnalyticsQuery = {}) {
     let row = groups.get(key); if (!row) groups.set(key, row = empty(key)); return [row, total];
   };
   const calls = new Map<string, Observation>();
+  const routerDecisions: RouterDecisionRecord[] = [];
   for (const o of observations) {
     choices.models.add(o.model); choices.projects.add(o.project); choices.sessions.add(o.session);
     const d = o.data;
@@ -162,6 +166,10 @@ export function readAnalytics(raw: AnalyticsQuery = {}) {
       continue;
     }
     if (!accept(o)) continue;
+    if (d.kind === "router_decision") {
+      routerDecisions.push(d as RouterDecisionRecord);
+      continue;
+    }
     for (const row of targets(o)) {
       if (d.kind === "usage") {
         for (const key of USAGE_KEYS) row[key] += d.usage[key];
@@ -177,13 +185,27 @@ export function readAnalytics(raw: AnalyticsQuery = {}) {
     if (!tool) tools.set(toolKey, tool = { ...empty(d.name), source: d.source });
     for (const row of [...targets(o), tool]) { row.tools++; if (d.status === "success") row.successes++; else if (d.status === "failure") row.failures++; else row.unknown++; }
   }
-  return { query: q, totals: finish(total), rows: [...groups.values()].sort((a, b) => a.key.localeCompare(b.key)).map(finish), tools: [...tools.values()].map((r) => ({ ...finish(r), source: r.source })), choices: Object.fromEntries(Object.entries(choices).map(([key, value]) => [key, [...value].sort()])) as Record<keyof typeof choices, string[]>, rates: runRates(q), coverage: { legacyForks, skippedLines, undatedExcluded }, stats: { ...stats, badges: badges(stats) }, generatedAt: new Date().toISOString() };
+  const routerSavings: RouterSavingsSummary = aggregateRouterSavings(routerDecisions, prices);
+  return { query: q, totals: finish(total), rows: [...groups.values()].sort((a, b) => a.key.localeCompare(b.key)).map(finish), tools: [...tools.values()].map((r) => ({ ...finish(r), source: r.source })), choices: Object.fromEntries(Object.entries(choices).map(([key, value]) => [key, [...value].sort()])) as Record<keyof typeof choices, string[]>, rates: runRates(q), routerSavings, coverage: { legacyForks, skippedLines, undatedExcluded }, stats: { ...stats, badges: badges(stats) }, generatedAt: new Date().toISOString() };
 }
 
 export function analyticsCsv(report: ReturnType<typeof readAnalytics>) {
   const keys = CSV_KEYS;
   const lines: unknown[][] = [["section", "group", ...keys], ...report.rows.map((r) => ["usage", report.query.group, ...keys.map((k) => r[k])]), ...report.tools.map((r) => ["tools", r.source, ...keys.map((k) => r[k])])];
   for (const [kind, rates] of Object.entries(report.rates)) for (const [key, value] of Object.entries(rates)) lines.push(["rates", kind, key, value]);
+  if (report.routerSavings && report.routerSavings.routedTurns > 0) {
+    const rs = report.routerSavings;
+    lines.push(
+      ["router_savings", "summary", "routedTurns", rs.routedTurns],
+      ["router_savings", "summary", "fastTurns", rs.tiers.fast],
+      ["router_savings", "summary", "balancedTurns", rs.tiers.balanced],
+      ["router_savings", "summary", "premiumTurns", rs.tiers.premium],
+      ["router_savings", "summary", "actualCostUsd", rs.actualCostUsd],
+      ["router_savings", "summary", "baselineCostUsd", rs.baselineCostUsd],
+      ["router_savings", "summary", "savedUsd", rs.savedUsd],
+      ["router_savings", "summary", "savingsPercent", rs.savingsPercent],
+    );
+  }
   lines.push(["coverage", "legacyForks", report.coverage.legacyForks], ["coverage", "skippedLines", report.coverage.skippedLines], ["coverage", "undatedExcluded", report.coverage.undatedExcluded]);
   lines.push(["total", report.query.group, ...keys.map((key) => report.totals[key])]);
   for (const [key, value] of Object.entries(report.query)) lines.push(["filter", key, value]);

@@ -27,7 +27,7 @@ export function useAddFolder(onAdded: (folder: string) => void) {
   return { pick, dialog };
 }
 
-export function Home({ go, initialFolder, initialDraft, initialMission }: { go(route: string): void; initialFolder?: string; initialDraft?: string; initialMission?: boolean }) {
+export function Home({ go, initialFolder, initialDraft, initialMission, initialMachine }: { go(route: string): void; initialFolder?: string; initialDraft?: string; initialMission?: boolean; initialMachine?: string }) {
   const a = useApp();
   const [folder, setFolder] = useState(initialFolder ?? a.recentFolders[0] ?? "");
   const [prefill, setPrefill] = useState<string | undefined>(initialDraft);
@@ -36,7 +36,7 @@ export function Home({ go, initialFolder, initialDraft, initialMission }: { go(r
   const [worktree, setWorktree] = useState<boolean | undefined>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [machine, setMachine] = useState(""), [machines, setMachines] = useState<Machine[]>([]), [remoteModels, setRemoteModels] = useState<ModelRow[]>([]);
+  const [machine, setMachine] = useState(initialMachine ?? ""), [machines, setMachines] = useState<Machine[]>([]), [remoteModels, setRemoteModels] = useState<ModelRow[]>([]);
   const [modelsBusy, setModelsBusy] = useState(false);
   const models = machine ? remoteModels : a.models;
   const adder = useAddFolder((p) => { setFolder(p); setFolderOpen(false); });

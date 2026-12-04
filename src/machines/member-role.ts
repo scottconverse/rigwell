@@ -17,7 +17,7 @@ export class RemoteMemberRole {
     if (!["off", "low", "medium", "high"].includes(p.maxAutonomy as string)) throw new Error("Invalid member autonomy cap");
     if (p.maxToolIds !== undefined && (!Array.isArray(p.maxToolIds) || !p.maxToolIds.every((s) => typeof s === "string"))) throw new Error("Invalid member tool cap");
     if (!Array.isArray(p.tools) || p.tools.length > 20 || p.tools.some((t) => !t || typeof t.name !== "string" || typeof t.description !== "string" || !t.inputSchema || typeof t.inputSchema !== "object")) throw new Error("Invalid member control tools");
-    const allowed = new Set(["ListAgents", "SendMessage", "CreateListener", "SpawnAgent", "InterruptAgent", "RenameAgent", "ArchiveAgent"]);
+    const allowed = new Set(["ListAgents", "SendMessage", "CreateListener", "SpawnAgent", "InterruptAgent", "RenameAgent", "ArchiveAgent", "CreateTask", "ReadTask", "UpdateTask", "DeleteTask", "ListTasks", "SetPrAutofix", "SetWorkstreamPrAutofix"]);
     if (p.tools.some((t) => !allowed.has(t.name))) throw new Error("Unknown member control tool");
     this.sessionId = p.sessionId;
     this.maxAutonomy = p.maxAutonomy as AutonomyLevel;
@@ -30,7 +30,7 @@ export class RemoteMemberRole {
   }
   wrap(base: Tool[]): Tool[] {
     const names = new Set(this.tools.map((t) => t.name));
-    for (const name of ["ProposeWorkstream", "SpawnAgent", "ListAgents", "SendMessage", "CreateListener", "WaitForEvents", "InterruptAgent", "RenameAgent", "ArchiveAgent"]) names.add(name);
+    for (const name of ["ProposeWorkstream", "SpawnAgent", "ListAgents", "SendMessage", "CreateListener", "WaitForEvents", "InterruptAgent", "RenameAgent", "ArchiveAgent", "CreateTask", "ReadTask", "UpdateTask", "DeleteTask", "ListTasks", "SetPrAutofix", "SetWorkstreamPrAutofix"]) names.add(name);
     const shared = base.map((tool): Tool => {
       if (!this.sharedPath || !["Read", "Create", "Edit"].includes(tool.name)) return tool;
       const root = this.sharedPath.replaceAll("\\", "/").replace(/\/$/, "");

@@ -11,6 +11,14 @@ import { VISUAL_FILE, VISUAL_MARKER, writeVisual } from "./visual.ts";
 import { externalKind } from "./triggers/config.ts";
 import type { TriggerEvent } from "./triggers/events.ts";
 import {
+  deleteAutomationMemory,
+  editAutomationMemory,
+  formatAutomationMemorySummary,
+  listAutomationMemory,
+  readAutomationMemory,
+  writeAutomationMemory,
+} from "./memory.ts";
+import {
   automationsRoot, createAutomationFolder, deleteAutomationFolder, newSecret, projectAutomationsRoot, readRuns, readSecrets, saveRun,
   scanRoot, updateAutomationFolder, writeSecrets, writeState, atomicWrite,
   type Automation, type Frontmatter, type RunRecord, type TriggerKind,
@@ -151,6 +159,13 @@ export class AutomationManager {
 
   history(id: string): RunRecord[] { return readRuns(this.find(id)).reverse(); }
 
+  // ---- per-automation persistent memory ----
+  memoryList(id: string) { return listAutomationMemory(this.find(id).dir); }
+  memoryRead(id: string, relPath: string) { return readAutomationMemory(this.find(id).dir, relPath); }
+  memoryWrite(id: string, relPath: string, content: string) { return writeAutomationMemory(this.find(id).dir, relPath, content); }
+  memoryEdit(id: string, relPath: string, oldText: string, newText: string) { return editAutomationMemory(this.find(id).dir, relPath, oldText, newText); }
+  memoryDelete(id: string, relPath: string) { return deleteAutomationMemory(this.find(id).dir, relPath); }
+
   rotateSecret(id: string): string {
     const a = this.find(id);
     const secret = newSecret();
@@ -259,6 +274,7 @@ export class AutomationManager {
     try {
       result = await this.opts.runner({
         cwd, title: `[Automation] ${fm.name}`, prompt: this.buildPrompt(a, d),
+        automationDir: a.dir,
         ...(remote ? { machine: fm.machine, automationId: a.id, remoteWorkingDirectory: fm.workingDirectory } : {}),
         modelId: fm.model, reasoningEffort: fm.reasoningEffort, autonomy: (fm.autonomy ?? "high") as AutonomyLevel,
         targetSessionId: fm.targetSessionId, startTimeoutMs: this.limits.startTimeoutMs, maxRunMs: this.limits.maxRunMs,
@@ -309,10 +325,13 @@ export class AutomationManager {
   }
 
   private buildPrompt(a: Automation, d: Dispatch): string {
+    const isLocal = !a.fm.machine || ["local", "default"].includes(a.fm.machine);
+    const memorySummary = isLocal ? formatAutomationMemorySummary(a.dir) : "";
     const parts = [
       `You are running as an unattended automation named "${a.fm.name}". It was triggered by: ${d.trigger}.`,
       `Finish the job in this one turn. Nobody is watching, so any action that would need approval is denied; carry on without it.`,
-      ...(!a.fm.machine || ["local", "default"].includes(a.fm.machine) ? [`Keep notes for future runs in ${join(a.dir, "memory")} and write output files to ${join(a.dir, "reports")}. Do not edit HEARTBEAT.md.`] : []),
+      ...(isLocal ? [`Keep notes for future runs in ${join(a.dir, "memory")} and write output files to ${join(a.dir, "reports")}. Do not edit HEARTBEAT.md.`] : []),
+      ...(memorySummary ? ["", memorySummary] : []),
       "", a.body.trim(),
     ];
     if (d.payload !== undefined) {

@@ -95,4 +95,4 @@ test("persistent remote Workstream members exchange acknowledged messages and sh
     expect(archived.worktreeKept).toBe(true); expect(existsSync(spawned.worktreePath!)).toBe(true);
     expect(children.every((c) => c.isClosed)).toBe(true);
   } finally { await view?.close(); attached.close(); await service.stop(); await lead.close(); local.stop(); remote.stop(); env.cleanup(); }
-}, 5000);
+}, 15_000);

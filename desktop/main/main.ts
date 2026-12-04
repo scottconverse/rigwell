@@ -19,6 +19,7 @@ import { trayModel, type TrayModel } from "./tray.ts";
 import { importFromProfile, listChromeProfiles, listCookieDomains, toElectronCookie, userDataDirs, type ChromeProfile } from "../../src/sidepane/chrome-cookies.ts";
 import { startCdpProxy, type CdpProxy, type PaneHost, type PaneTarget } from "./cdp-proxy.ts";
 import { BrowserRequestGuards, sessionBrowserHost } from "./agent-browser.ts";
+import { detectLocalhostUrls } from "./localhost-ports.ts";
 import { browserPermission, buildCsp, isAllowedExternal, isTrustedSender, parseDeepLink } from "./security.ts";
 import { loadDesktopSettings, updateDesktopSettings, type DesktopSettings } from "./settings.ts";
 import { DaemonSupervisor, START_FAILURE_HINT } from "./supervisor.ts";
@@ -26,6 +27,7 @@ import { deleteLocalProfile, gitRoot, listProfileViews, readUserSettings, saveLo
 import { listSkillViews } from "./skills.ts";
 import { synthWav } from "./sounds.ts";
 import { freeSlot, saveZoom, stepZoom, zoomFor } from "./window-zoom.ts";
+import { cascadeWindowBounds, MultiWindowController, normalizeWindowRoute } from "./window-manager.ts";
 import { RemoteViews } from "./remote-view.ts";
 import { localProfileController, profileDesktopData, rememberDefaultProfileData } from "./local-profiles.ts";
 import { applyProfileOption } from "../../src/storage/local-profiles.ts";
@@ -59,6 +61,16 @@ let proxy: CdpProxy | undefined;
 let quitting = false;
 let blockerId: number | undefined;
 const viewing = new Map<number, string | undefined>(); // window webContents id -> session id on screen
+const windowManager = new MultiWindowController({
+  home: HOME,
+  createWindow: (route) => {
+    const win = createWindow(route);
+    return { id: win.webContents.id, route };
+  },
+  onTileStateChanged: (tileState) => {
+    settings = { ...settings, tileState };
+  },
+});
 
 // ------------------------------------------------------------------ helpers
 
@@ -173,12 +185,14 @@ if (testHooks) {
 // ------------------------------------------------------------------ windows
 
 function createWindow(route = "/"): BrowserWindow {
+  const safeRoute = normalizeWindowRoute(route);
   const dark = nativeTheme.shouldUseDarkColors;
   const initial = initialWindowOptions(settings.appearance, dark, process.platform);
   nativeTheme.themeSource = initial.themeSource; // before the window exists, so native chrome matches
   const b = settings.windowBounds;
+  const bounds = cascadeWindowBounds(b, windows.size);
   const win = new BrowserWindow({
-    width: b?.width ?? 1200, height: b?.height ?? 800, ...(b?.x !== undefined ? { x: b.x, y: b.y } : {}),
+    width: bounds.width, height: bounds.height, ...(bounds.x !== undefined ? { x: bounds.x, y: bounds.y } : {}),
     minWidth: 720, minHeight: 480,
     show: false,
     backgroundColor: initial.backgroundColor,
@@ -194,6 +208,7 @@ function createWindow(route = "/"): BrowserWindow {
   windows.add(win);
   slots.set(win, freeSlot(slots.values()));
   const id = win.webContents.id;
+  windowManager.registerWindow({ id, route: safeRoute });
   // Some Linux display/GPU combinations never emit ready-to-show for a hidden window.
   // The loaded page already has its startup theme from preload, so it is safe to show then too.
   let initiallyShown = false;
@@ -221,8 +236,8 @@ function createWindow(route = "/"): BrowserWindow {
   win.on("close", () => {
     if (windows.size === 1) { const bb = win.getNormalBounds(); settings = updateDesktopSettings(HOME, { windowBounds: { ...bb, maximized: win.isMaximized() } }); }
   });
-  win.on("closed", () => { void remoteViews.closeOwner(id); windows.delete(win); slots.delete(win); zooms.delete(win); broker.closeWindow(id); viewing.delete(id); closeWindowBrowsers(id); browserTabs.forEach((t, k) => { if (t.host === id) browserTabs.delete(k); }); });
-  void win.loadURL(`${APP_PAGE}#${route}`);
+  win.on("closed", () => { void remoteViews.closeOwner(id); windows.delete(win); slots.delete(win); zooms.delete(win); broker.closeWindow(id); viewing.delete(id); closeWindowBrowsers(id); browserTabs.forEach((t, k) => { if (t.host === id) browserTabs.delete(k); }); windowManager.handleWindowClosed(id); updateTray(); });
+  void win.loadURL(`${APP_PAGE}#${safeRoute}`);
   return win;
 }
 
@@ -364,6 +379,9 @@ function registerIpc() {
 
   ipcMain.handle("deeplink:claim", guard((e, state: string) => { claims.set(String(state), { windowId: e.sender.id, at: Date.now() }); }));
   ipcMain.handle("view:set", guard((e, sessionId: string | null) => { viewing.set(e.sender.id, sessionId ?? undefined); }));
+  ipcMain.handle("window:openNew", guard((_e, route?: unknown) => windowManager.openNewWindow(route)));
+  ipcMain.handle("window:getTileState", guard(() => windowManager.getTileState()));
+  ipcMain.handle("window:updateTileState", guard((_e, patch: unknown) => windowManager.updateTileState(patch)));
 
   ipcMain.handle("settings:get", guard(() => settings));
   ipcMain.handle("settings:update", guard((_e, patch: unknown) => {
@@ -486,6 +504,7 @@ function registerIpc() {
     if (!t) throw new Error("Unknown tab");
     return (await t.wc.capturePage()).toDataURL();
   }));
+  ipcMain.handle("browser:detectLocalhostUrls", guard(() => detectLocalhostUrls()));
 }
 
 function registerUpdateIpc() {
@@ -590,7 +609,7 @@ function buildMenu() {
     ...(mac ? [{ role: "appMenu" as const }] : []),
     { label: "File", submenu: [
       { label: "New Session", accelerator: "CmdOrCtrl+N", click: send("/") },
-      { label: "New Window", accelerator: "CmdOrCtrl+Shift+N", click: () => createWindow() },
+      { label: "New Window", accelerator: "CmdOrCtrl+Shift+N", click: () => { windowManager.openNewWindow(); } },
       { label: "Settings", accelerator: "CmdOrCtrl+,", click: send("/settings/general") },
       { label: "Copy CLI install command", click: () => { clipboard.writeText("bun install -g rigwell"); } },
       { label: "Check for Updates", click: () => void runUpdateCheck(true) },

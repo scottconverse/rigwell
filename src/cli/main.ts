@@ -6,12 +6,28 @@ import { rigwellHome } from "../storage/paths.ts";
 import type { ConnectionOptions } from "../daemon/connection.ts";
 import type { AutonomyLevel } from "../core/types.ts";
 import { activeProfile, applyProfileOption, createLocalProfile, listLocalProfiles, profileRoot, updateLocalProfile } from "../storage/local-profiles.ts";
+import {
+  buildSessionInitParams,
+  resolvePrompt,
+  runExecJson,
+  runExecStreamJson,
+  runListTools,
+  splitToolList,
+  validateExecModeFlags,
+  type ExecInputFormat,
+  type ExecModeArgs,
+  type ExecOutputFormat,
+} from "./exec-modes.ts";
 
 const log = (m: string) => process.stderr.write(m + "\n");
 
 const USAGE = `Usage:
   rigwell exec --input-format stream-jsonrpc --output-format stream-jsonrpc [options]
+  rigwell exec --output-format <text|json|stream-json|acp> [options] ["<prompt>"]
   rigwell exec [options] "<prompt>"
+  rigwell doctor [--json] [--verbose] [--timeout <ms>] [--checks <list|all>]
+  rigwell mcp list|add|remove|auth|permissions [options]
+  rigwell loop create|list|pause|resume|cancel [options]
   rigwell sessions search <query> [--semantic] [--limit <n>] [--cwd <dir>] [--json]
   rigwell daemon [--socket <path>] [--ws-port <n>] [--no-ws] [--no-automations]
   rigwell daemon --stdio [--socket <path>]   bridge to an already running daemon
@@ -33,10 +49,14 @@ Sign in with an account plan (OAuth, see docs/auth.md): rigwell auth login <name
 Credentials: rigwell credential set <name> (value on stdin) | delete <name>; use apiKey "keychain:<name>" in customModels.
 
 Options for exec:
+  -o, --output-format <fmt>    output format: text|json|stream-json|stream-jsonrpc|acp (default: text)
+  --input-format <fmt>         input format: stream-json|stream-jsonrpc
+  -f, --file <path>            read prompt from file
   --auto <low|medium|high>     autonomy level (default: off, read-only)
   --skip-permissions-unsafe    run every tool call without asking (not with --auto)
   -m, --model <id>             model id, e.g. custom:My-Model-0
   --cwd <dir>                  working directory (default: current directory)
+  -w, --worktree [name]        run in a git worktree (optional branch name)
   --machine <name>             run on a saved, bootstrapped SSH machine
   -s, --session-id <id>        continue an existing session (prompt mode)
   -r, --resume [id]            resume a session; without an id, print a numbered list of sessions and exit
@@ -45,6 +65,13 @@ Options for exec:
   --use-spec                   start in spec mode (read-only planning)
   --spec-model <id>            model for spec mode (implies --use-spec's model choice; the session model otherwise)
   --spec-reasoning-effort <e>  reasoning effort for spec mode
+  --list-tools                 list available tools and exit
+  --only-tools <ids>           restrict to tool IDs or MCP:<server>[/<tool>] selectors (comma-separated)
+  --add-tools <ids>            add tool IDs or MCP:<server>[/<tool>] selectors (comma-separated)
+  --remove-tools <ids>         remove tool IDs or MCP:<server>[/<tool>] selectors (comma-separated)
+  --append-system-prompt <t>   append custom text to the system prompt
+  --append-system-prompt-file <path>  append file contents to the system prompt
+  --disable-builtin-skills     disable built-in skills for this session
   --trust                      trust the working folder: its project settings, hooks, AGENTS.md, skills and agents load
                                (same as RIGWELL_TRUST_CWD=1; folders listed in trustedFolders are always trusted)
   --settings <path>            extra settings file for this process (runtime level)
@@ -54,11 +81,10 @@ Options for tui (also --auto, -m/--model, --cwd, --skip-permissions-unsafe, --se
   --socket <path>              daemon socket path (implies --daemon)
   --url <ws://...> --token <t> connect to the daemon over WebSocket (token defaults to daemon.json)`;
 
-interface ExecArgs {
-  inputFormat?: string; outputFormat?: string; auto?: AutonomyLevel; skip: boolean;
-  model?: string; cwd: string; sessionId?: string; settings?: string; prompt?: string;
-  resume?: string | true; fork?: string; useSpec: boolean; specModel?: string; specEffort?: string;
-  machine?: string;
+interface ExecArgs extends ExecModeArgs {
+  skip: boolean;
+  cwd: string;
+  useSpec: boolean;
 }
 
 function fail(msg: string): never { log(`rigwell: ${msg}`); process.exit(2); }
@@ -70,8 +96,22 @@ function parseExec(argv: string[]): ExecArgs {
     const k = argv[i];
     const val = () => argv[++i] ?? fail(`${k} needs a value`);
     switch (k) {
-      case "--input-format": a.inputFormat = val(); break;
-      case "--output-format": a.outputFormat = val(); break;
+      case "--input-format": a.inputFormat = val() as ExecInputFormat; break;
+      case "-o": case "--output-format": a.outputFormat = val() as ExecOutputFormat; break;
+      case "-f": case "--file": a.promptFile = resolve(val()); break;
+      case "--list-tools": a.listTools = true; break;
+      case "--only-tools": a.onlyTools = [...(a.onlyTools ?? []), ...splitToolList(val())]; break;
+      case "--add-tools": a.addTools = [...(a.addTools ?? []), ...splitToolList(val())]; break;
+      case "--remove-tools": a.removeTools = [...(a.removeTools ?? []), ...splitToolList(val())]; break;
+      case "--append-system-prompt": a.appendSystemPrompt = val(); break;
+      case "--append-system-prompt-file": a.appendSystemPromptFile = resolve(val()); break;
+      case "--disable-builtin-skills": a.disableBuiltinSkills = true; break;
+      case "-w": case "--worktree": {
+        const next = argv[i + 1];
+        if (next !== undefined && !next.startsWith("-") && /^[A-Za-z0-9._/-]+$/.test(next)) { a.worktree = next; i++; }
+        else a.worktree = true;
+        break;
+      }
       case "--auto": {
         const v = val();
         if (!["low", "medium", "high"].includes(v)) fail(`--auto must be low, medium or high`);
@@ -100,6 +140,7 @@ function parseExec(argv: string[]): ExecArgs {
     }
   }
   if (a.auto && a.skip) fail("--auto and --skip-permissions-unsafe cannot be used together");
+  try { validateExecModeFlags(a); } catch (e) { fail((e as Error).message); }
   if (a.machine && !["local", "default"].includes(a.machine)) { if (!argv.includes("--cwd")) a.cwd = "."; }
   else a.cwd = resolve(a.cwd);
   if (rest.length) a.prompt = rest.join(" ");
@@ -211,13 +252,15 @@ async function execPrompt(a: ExecArgs) {
       waiters.set(id, res);
       conn.peer.feed(JSON.stringify({ jsonrpc: "2.0", type: "request", id, method: `rigwell.${method}`, params }) + "\n");
     });
+  const promptText = await resolvePrompt(a);
+  if (!promptText) fail("exec needs a prompt (argument, -f/--file, or stdin)");
   const loadId = await sessionToLoad(a);
   const init = loadId
     ? await call("load_session", { sessionId: loadId, cwd: a.cwd, ...(a.machine ? { machine: a.machine } : {}) })
-    : await call("initialize_session", { machineId: "default", cwd: a.cwd, ...specParams(a) });
+    : await call("initialize_session", { machineId: "default", cwd: a.cwd, ...buildSessionInitParams(a) });
   if (init.error) { await conn.shutdown(); fail(init.error.message); }
   log(`[session] ${init.result.sessionId} model=${init.result.settings.modelId} autonomy=${init.result.settings.autonomyLevel}`);
-  const added = await call("add_user_message", { text: a.prompt });
+  const added = await call("add_user_message", { text: promptText });
   if (added.error) { await conn.shutdown(); fail(added.error.message); }
   let reason = await finished;
   // Background jobs may still be running; wait for them and for the wake turns they cause.
@@ -254,11 +297,10 @@ async function tui(argv: string[]) {
     const { inProcessTransport } = await import("../sdk/in-process.ts");
     return inProcessTransport({ canPrompt: true, runtimeSettingsPath: a.settings, log });
   };
-  const sessionParams: Record<string, unknown> = {};
+  const sessionParams: Record<string, unknown> = buildSessionInitParams(a);
   if (a.model) sessionParams.modelId = a.model;
   if (a.auto) sessionParams.autonomyLevel = a.auto;
   if (a.skip) sessionParams.skipPermissionsUnsafe = true;
-  Object.assign(sessionParams, specParams(a));
   const resumeSessionId = await sessionToLoad(a);
   const connection = url ? `WebSocket ${url}` : socket || argv.includes("--daemon") ? `daemon socket ${socket ? resolve(socket) : defaultSocketPath()}` : "in-process";
   const code = await runTui({ cwd: a.cwd, makeTransport, sessionParams, resumeSessionId, homeDir: rigwellHome(), log, connection, settingsPath: a.settings });
@@ -278,10 +320,28 @@ async function main() {
   }
   if (cmd === "exec") {
     const a = parseExec(argv);
-    if (a.resume === true && a.prompt === undefined) { await printSessionList(a.cwd, a.machine); process.exit(0); }
-    if (a.prompt !== undefined && !a.inputFormat) return execPrompt(a);
+    if (a.listTools) process.exit(await runListTools({ ...a, log }));
+    if (a.resume === true && a.prompt === undefined && !a.promptFile && !a.inputFormat && a.outputFormat !== "acp") {
+      await printSessionList(a.cwd, a.machine);
+      process.exit(0);
+    }
+    if (a.outputFormat === "acp") {
+      const { runAcpStdio } = await import("./acp.ts");
+      process.exit(await runAcpStdio({ ...a, log }));
+    }
+    if (a.inputFormat === "stream-jsonrpc" || a.outputFormat === "stream-jsonrpc") return execJsonRpc(a);
+    if (a.outputFormat === "stream-json" || a.inputFormat === "stream-json") {
+      process.exit(await runExecStreamJson({ ...a, log }));
+    }
+    if (a.outputFormat === "json") {
+      process.exit(await runExecJson({ ...a, log }));
+    }
+    if (a.prompt !== undefined || a.promptFile !== undefined || !process.stdin.isTTY) return execPrompt(a);
     return execJsonRpc(a);
   }
+  if (cmd === "doctor") process.exit(await (await import("./doctor.ts")).doctorMain(argv));
+  if (cmd === "mcp") process.exit(await (await import("./mcp.ts")).mcpMain(argv));
+  if (cmd === "loop") process.exit(await (await import("./loop.ts")).loopMain(argv));
   if (cmd === "credential") {
     // rigwell credential set <name> (the value is read from stdin) | delete <name>. Settings use apiKey: "keychain:<name>".
     const { storeCredential, removeCredential } = await import("../storage/credentials.ts");

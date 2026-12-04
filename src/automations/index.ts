@@ -8,9 +8,17 @@
 // come from automationTools(service) in tools.ts; the daemon passes them to every session through extraTools.
 import { ErrorCodes, RpcError } from "../protocol/rpc.ts";
 import { AutomationManager, type Clock, type Limits } from "./manager.ts";
-import { createHeadlessRunner, type HeadlessRunner } from "./runner.ts";
+import { createHeadlessRunner, injectAutomationMemoryPrompt, type HeadlessRunner } from "./runner.ts";
 import { startWebhookServer, type WebhookServer } from "./webhook.ts";
-import { CronRunner, CronStore, loopIntervalToCron, type CronHost, type CronRecord, type CronStatus } from "./crons.ts";
+import { CronRunner, CronStore, DEFAULT_STOP_PHRASE, formatGoalContinuationPrompt, loopIntervalToCron, type CronHost, type CronRecord, type CronStatus, type SessionGoal } from "./crons.ts";
+import {
+  deleteAutomationMemory,
+  editAutomationMemory,
+  formatAutomationMemorySummary,
+  listAutomationMemory,
+  readAutomationMemory,
+  writeAutomationMemory,
+} from "./memory.ts";
 import { readSecrets, type Automation, type Frontmatter } from "./store.ts";
 import { instantiateTemplate, listTemplates, TemplateError } from "./templates.ts";
 import { AutomationTriggers, type TriggerDeps } from "./triggers/service.ts";
@@ -19,7 +27,23 @@ export { automationTools } from "./tools.ts";
 export { AUTOMATION_TEMPLATES, instantiateTemplate, listTemplates } from "./templates.ts";
 export { AUTOMATION_SETUP_OVERLAY, automationSetupParams } from "./setup.ts";
 export { renderVisual } from "./visual.ts";
-export { AutomationManager, CronRunner, CronStore, createHeadlessRunner, startWebhookServer };
+export {
+  AutomationManager,
+  CronRunner,
+  CronStore,
+  DEFAULT_STOP_PHRASE,
+  formatGoalContinuationPrompt,
+  createHeadlessRunner,
+  injectAutomationMemoryPrompt,
+  startWebhookServer,
+  listAutomationMemory,
+  readAutomationMemory,
+  writeAutomationMemory,
+  editAutomationMemory,
+  deleteAutomationMemory,
+  formatAutomationMemorySummary,
+};
+export type { SessionGoal };
 
 export interface ServiceOptions {
   triggers?: TriggerDeps;
@@ -127,15 +151,43 @@ export function createAutomationService(opts: ServiceOptions = {}) {
     rotate_automation_secret: (p) => guard(() => ({ webhookSecret: mgr.rotateSecret(need(p, "id")) })),
     get_automation_trigger_status: (p) => guard(() => ({ trigger: triggers.status(mgr.find(need(p, "id"))) })),
 
+    automation_memory_list: (p) => guard(() => ({ files: mgr.memoryList(need(p, "id")) })),
+    automation_memory_read: (p) => guard(() => mgr.memoryRead(need(p, "id"), need(p, "path"))),
+    automation_memory_edit: (p) => guard(() => {
+      const id = need(p, "id");
+      const relPath = need(p, "path");
+      if (typeof p.newText === "string") {
+        const oldText = typeof p.oldText === "string" ? p.oldText : "";
+        return mgr.memoryEdit(id, relPath, oldText, p.newText);
+      }
+      if (typeof p.content === "string") {
+        const res = mgr.memoryWrite(id, relPath, p.content);
+        return { ...res, content: p.content };
+      }
+      throw bad("content or newText is required");
+    }),
+    automation_memory_delete: (p) => guard(() => mgr.memoryDelete(need(p, "id"), need(p, "path"))),
+
     list_crons: (p) => ({ crons: crons.list({ sessionId: str(p, "sessionId"), scope: str(p, "scope"), includeInactive: p.includeInactive === true }) }),
     create_cron: (p) => guard(() => {
       let expression = str(p, "expression");
       if (!expression && str(p, "interval")) expression = loopIntervalToCron(need(p, "interval"), new Date((opts.clock ?? { now: Date.now }).now()));
       if (!expression) throw bad("expression or interval is required");
-      return { cron: emitCron(crons.create({ sessionId: need(p, "sessionId"), prompt: need(p, "prompt"), expression, recurring: p.recurring !== false, source: p.source === "loop_command" ? "loop_command" : "cron_tool", scope: str(p, "scope") })) };
+      const maxContinuations = typeof p.maxContinuations === "number" ? p.maxContinuations : undefined;
+      return { cron: emitCron(crons.create({ sessionId: need(p, "sessionId"), prompt: need(p, "prompt"), expression, recurring: p.recurring !== false, source: p.source === "loop_command" ? "loop_command" : "cron_tool", scope: str(p, "scope"), maxContinuations })) };
     }),
     update_cron: (p) => guard(() => ({ cron: emitCron(crons.update(need(p, "id"), { status: str(p, "status") as CronStatus | undefined, prompt: str(p, "prompt"), expression: str(p, "expression") })) })),
     delete_cron: (p) => guard(() => ({ cron: emitCron(crons.delete(need(p, "id"))) })),
+    set_session_goal: (p) => guard(() => ({
+      goal: crons.setSessionGoal(need(p, "sessionId"), {
+        prompt: need(p, "prompt"),
+        maxContinuations: typeof p.maxContinuations === "number" ? p.maxContinuations : undefined,
+        stopPhrase: str(p, "stopPhrase"),
+        scope: str(p, "scope"),
+      }),
+    })),
+    get_session_goal: (p) => guard(() => ({ goal: crons.getSessionGoal(need(p, "sessionId"), str(p, "scope")) })),
+    cancel_session_goal: (p) => guard(() => ({ goal: crons.cancelSessionGoal(need(p, "sessionId"), str(p, "scope")) })),
     /** Remember a project folder so its .rigwell/automations is scanned (also after a restart). */
     register_automation_project: (p) => guard(() => { mgr.addProject(need(p, "projectDir")); return { projects: [...mgr.projectDirs] }; }),
   };
@@ -143,6 +195,9 @@ export function createAutomationService(opts: ServiceOptions = {}) {
   return {
     manager: mgr, crons, cronRunner, triggers,
     methods, view, emitCron, clock: opts.clock ?? { now: Date.now },
+    onTurnCompleted(sessionId: string, assistantResponse: string, scope?: string) {
+      return cronRunner?.onTurnCompleted(sessionId, assistantResponse, scope) ?? { action: "none" as const, goal: crons.getSessionGoal(sessionId, scope) };
+    },
     get webhookPort() { return webhook?.port; },
     start() { mgr.start(); cronRunner?.start(); syncWebhook(); triggers.start(); },
     stop() { triggers.stop(); mgr.stop(); cronRunner?.stop(); webhook?.stop(); webhook = undefined; },

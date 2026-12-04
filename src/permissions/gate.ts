@@ -60,6 +60,12 @@ export function decide(tool: string, input: Record<string, unknown>, ctx: Permis
         decision: "ask", confirmationType: "fetch_url", details: { toolName: tool, url: str(input.url) ?? "", input },
         impactLevel: "medium", alwaysLevel: "low", reason: "Fetches a web page",
       };
+    case "WebSearch":
+      if (ctx.autonomy !== "off") return { decision: "allow" };
+      return {
+        decision: "ask", confirmationType: "fetch_url", details: { toolName: tool, query: str(input.query) ?? "", input },
+        impactLevel: "low", alwaysLevel: "low", reason: "Searches the web",
+      };
     case "ApplyPatch":
       return decideApplyPatch(input, ctx);
     // Script and script_job themselves need no approval: each inner call is gated on its own (spec S8).
@@ -82,6 +88,13 @@ export function decide(tool: string, input: Record<string, unknown>, ctx: Permis
     case "SendMessage":
     case "CreateListener":
     case "WaitForEvents":
+    case "CreateTask":
+    case "ReadTask":
+    case "UpdateTask":
+    case "DeleteTask":
+    case "ListTasks":
+    case "SetPrAutofix":
+    case "SetWorkstreamPrAutofix":
       return { decision: "allow" };
     case "load_tools":
     case "ToolSearch":
@@ -111,6 +124,8 @@ export function decide(tool: string, input: Record<string, unknown>, ctx: Permis
     case "Edit":
     case "Create":
       return decideFileWrite(tool, input, ctx);
+    case "GenerateDroid":
+      return decideGenerateDroid(input, ctx);
     case "Execute":
       return decideExecute(input, ctx);
     default:
@@ -160,6 +175,24 @@ function decideFileWrite(tool: "Edit" | "Create" | string, input: Record<string,
     details: { filePath, fileName, content: str(input.content) ?? "" },
     impactLevel: "medium",
     alwaysLevel: "low",
+  };
+}
+
+function decideGenerateDroid(input: Record<string, unknown>, ctx: PermissionContext): PermissionDecision {
+  if (ctx.interactionMode === "spec") {
+    return { decision: "block", message: SPEC_BLOCK };
+  }
+  if (ctx.autonomy !== "off") return { decision: "allow" };
+  const name = str(input.name) ?? "agent";
+  const fileName = `${name}.md`;
+  const filePath = input.scope === "user" ? path.join(".rigwell", "agents", fileName) : path.resolve(ctx.cwd, ".rigwell", "agents", fileName);
+  return {
+    decision: "ask",
+    confirmationType: "create",
+    details: { toolName: "GenerateDroid", filePath, fileName, input },
+    impactLevel: "medium",
+    alwaysLevel: "low",
+    reason: "Writes a custom subagent definition file",
   };
 }
 

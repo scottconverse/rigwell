@@ -52,6 +52,7 @@ export function draftFor(name: string, role: Role, template?: WsTemplate): strin
   return template ? `${head}${template.summary.charAt(0).toLowerCase()}${template.summary.slice(1)} Plan the members and their roles, then ask me to approve.` : head;
 }
 
-export function homeRoute(folder: string, draft: string): string {
-  return `/?folder=${encodeURIComponent(folder)}&draft=${encodeURIComponent(draft)}`;
+export function homeRoute(folder: string, draft: string, machine?: string): string {
+  const qs = `folder=${encodeURIComponent(folder)}&draft=${encodeURIComponent(draft)}`;
+  return machine ? `/?${qs}&machine=${encodeURIComponent(machine)}` : `/?${qs}`;
 }
