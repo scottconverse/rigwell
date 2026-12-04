@@ -1,20 +1,26 @@
 # Rigwell
 
-Rigwell is a local workbench for coding agents. Use a desktop app or terminal to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes and create pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
+Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or headless CLI/ACP interface to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes, and create or auto-fix pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
 
-[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.5.2 download](https://github.com/scottconverse/rigwell/releases/download/v0.5.2/rigwell-setup-0.5.2-x64.exe) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
+[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.6.0 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-setup-0.6.0-x64.exe) · [macOS 0.6.0 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/Rigwell-0.6.0-arm64.pkg) · [Linux 0.6.0 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-x86_64.AppImage) · [Linux 0.6.0 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
 
 ## What it does
 
-- Persistent Workstreams with a lead, reusable member sessions, messages, user questions and isolated Git worktrees.
-- Version history for each Workstream's shared folder: see who changed a file, view an older version and restore it.
-- Direct provider adapters, signed-in official coding clients and compatible local model endpoints. Rigwell owns coordination; native clients retain their own coding tools and permission behavior.
-- Desktop conversation, files, terminal, review, Missions, local automations and an Inbox.
-- Configurable connectors, plugins, local profiles, policy and spend limits, project knowledge and evaluation history.
+- **Persistent Workstreams & Tasks:** Coordinate a lead and reusable member sessions with isolated Git worktrees, shared-folder version history, structured Workstream Tasks, and PR Auto-Fix workflows.
+- **Models & Local Auto-Model Router:** Use direct provider APIs, signed-in official coding clients, or compatible local endpoints. Configure the `auto` model router to score candidates per turn, pick the cheapest qualifying model, and track savings in Analytics.
+- **Desktop Workbench:** Multi-window support and split-pane tiling, conversation, files, terminal, multi-tab embedded browser with localhost dev-server discovery, PR Layer Manifests and moved-code diff review, Missions, Inbox, and 8-locale UI internationalization (English, Japanese, Korean, German, French, Spanish, Italian, Polish).
+- **Headless CLI, ACP & Standalone Tools:** Scriptable `rigwell exec` with `--output-format text|json|stream-json|stream-jsonrpc|acp`, `--input-format stream-json`, tool selectors (`--list-tools`, `--only-tools`, `--add-tools`, `--remove-tools`), prompt/file/worktree flags (`-f`, `-w`, `--append-system-prompt*`), plus standalone `rigwell doctor`, `rigwell mcp`, and `rigwell loop` CLIs.
+- **Built-in Tools, Automations & Code Providers:** `WebSearch` and `GenerateDroid` agent tools, Continuous Session Goals and Automation Memory, configurable MCP connectors, plugins, GitHub/GitLab/Bitbucket/Azure DevOps code providers, local profiles, policy and spend limits, project wiki, and evaluation history.
 
 ## Quick start
 
-For the desktop app, download the [signed Windows 0.5.2 installer](https://github.com/scottconverse/rigwell/releases/download/v0.5.2/rigwell-setup-0.5.2-x64.exe). Linux and macOS packages remain available in [0.4.0](https://github.com/scottconverse/rigwell/releases/tag/v0.4.0). Then follow the [installation guide](docs/install.md) and [first-task walkthrough](docs/user-manual.md#new-user-guide). Configure a model connection before starting a task. Do not paste credentials into a conversation.
+Download **Rigwell 0.6.0** for your platform:
+
+- **Windows (x64):** [rigwell-setup-0.6.0-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-setup-0.6.0-x64.exe) — signed, Smart-App-Control-clean NSIS installer.
+- **macOS (arm64):** [Rigwell-0.6.0-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/Rigwell-0.6.0-arm64.pkg) — signed, Apple-notarized, stapled installer package.
+- **Linux (x64):** [rigwell-0.6.0-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-x86_64.AppImage) or [rigwell-0.6.0-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-amd64.deb).
+
+Then follow the [installation guide](docs/install.md) and [first-task walkthrough](docs/user-manual.md#new-user-guide). Configure a model connection before starting a task. Do not paste credentials into a conversation.
 
 For a source checkout, install Bun 1.4.4, Git and ripgrep:
 
@@ -23,6 +29,7 @@ git clone https://github.com/scottconverse/rigwell.git
 cd rigwell
 bun install
 bun src/cli/main.ts --help
+bun src/cli/main.ts doctor
 bun src/cli/main.ts eval tasks
 ```
 
@@ -42,15 +49,15 @@ On Windows, if Electron is missing after installation, run `node node_modules/el
 
 The [full user manual](docs/user-manual.md) includes new-user onboarding, a nontechnical-user guide, everyday workflows, technical configuration, troubleshooting, recovery and architecture with Mermaid diagrams.
 
-[Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
+[0.6.0 Release Notes](docs/release-0.6.0.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
 
 To build the public site, run `bun run site:build` and `bun run site:preview`, then open `http://127.0.0.1:4173/rigwell/`. See [website maintenance](website/README.md).
 
 ## Project status
 
-The current Windows release is **0.5.2**. It adds a Set up models page that finds local model servers, shows Claude Code, Codex and Ollama sign-in, and adds an API connection. Every program file in the Windows installer is now signed. See [0.5.2 release notes](docs/release-0.5.2.md). Version 0.5.1 made Workstream members with approved write files use a direct model. Version 0.5.0 brought a new desktop look with a sidebar, Home and Session screens, and updated Settings, cards, menus, dialogs and the command palette. Workstreams can start from a template with a role picker and keep a version history for the shared folder. Automations gain a CI workflows tab and 16 templates, including gh templates that read gh output directly. Stats gains badges, and the sidebar has a Finish setup card. See [0.5.0 release notes](docs/release-0.5.0.md). Linux and macOS distributions remain at **0.4.0**. The Windows setup installer is signed by Scott Converse. Linux has packaged-install and signed AppImage update/rollback evidence. macOS arm64 packages are unsigned and have runner installation evidence. Full model-family and long-session qualification remains incomplete. Account access, connector registrations and remote infrastructure require your own configuration.
+The current release is **0.6.0** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
 
-
+Version **0.6.0** brings full Tier 1–3 parity: headless CLI `json`/`stream-json`/`acp` modes, tool/prompt/file/worktree flags, standalone `doctor`/`mcp`/`loop` CLIs, `WebSearch`, `GenerateDroid`, Workstream Tasks, PR Auto-Fix & PR Layer Manifests with moved-code diff, Multi-window & split-pane tiling, Continuous Session Goals & Automation Memory, Local Auto-Model Router & Savings Analytics, Multi-tab Browser with localhost dev-server discovery, Bitbucket & Azure DevOps code providers, and 8-locale UI internationalization. See the [0.6.0 release notes](docs/release-0.6.0.md) for full details and verification.
 
 Current acceptance evidence and remaining work are tracked in [the handoff](docs/handoff/HANDOFF.md). Hosted Stax is [next-version work](docs/next-version.md), outside this release.
 

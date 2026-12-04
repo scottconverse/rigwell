@@ -9,3 +9,5 @@
 
 .execution-list .number{color:var(--accent-dark)}
 .start-panel{min-width:0}.start-panel pre{max-width:100%}
+.button.secondary{background:var(--fg);color:#fff}.button.secondary:hover{background:#332f2d}
+.diagram-clients small{display:block;font-size:10px;color:var(--muted);margin-top:3px;font-weight:450}
