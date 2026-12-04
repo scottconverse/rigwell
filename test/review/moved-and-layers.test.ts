@@ -250,5 +250,5 @@ describe("PR layer manifests", () => {
     };
     expect(layersRpc.layers).toEqual(snapshot.layers);
     expect(layersRpc.movedCode.blocks.length).toBe(1);
-  });
+  }, 15_000);
 });

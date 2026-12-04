@@ -8,7 +8,9 @@ import { highlight, languageOf } from "../lib/highlight.ts";
 import { highlightCode } from "../lib/enhance.ts";
 import type { DiffLine, ReviewComment, ReviewFile } from "../../../src/review/local.ts";
 import type { EnrichedReviewSnapshot } from "../../../src/review/service.ts";
-import { movedAnnotationKey, type MovedLineAnnotation } from "../../../src/review/moved-code.ts";
+import type { MovedLineAnnotation } from "../../../src/review/moved-code.ts";
+
+const movedAnnotationKey = (path: string, side: "old" | "new", line: number) => `${path}:${side}:${line}`;
 
 function FileTree({ files, current, movedFiles, pick }: { files: ReviewFile[]; current?: string; movedFiles?: Set<string>; pick(path: string): void }) {
   const branch = (prefix: string): React.ReactNode => {
