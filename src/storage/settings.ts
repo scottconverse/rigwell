@@ -84,6 +84,8 @@ export interface RigwellSettings {
   streamAssistantResponses?: boolean;
   /** Per-command Execute sandbox (spec 5.5.8). */
   sandbox?: SandboxSettings;
+  /** WebSearch tool provider configuration. */
+  webSearch?: { provider?: "tavily" | "brave" | "serper" | "duckduckgo"; apiKey?: string; timeoutMs?: number };
   env?: Record<string, string>;
   trustedFolders?: Record<string, { trustedAt?: number | string }>;
   [k: string]: unknown;

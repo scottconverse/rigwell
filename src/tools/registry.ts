@@ -5,14 +5,16 @@ import { createCreateTool } from "./create.ts";
 import { createEditTool } from "./edit.ts";
 import { createExecuteTool } from "./execute.ts";
 import { createFetchUrlTool } from "./fetch-url.ts";
+import { createGenerateDroidTool } from "./generate-droid.ts";
 import { createGlobTool } from "./glob.ts";
 import { createGrepTool } from "./grep.ts";
 import { createLsTool } from "./ls.ts";
 import { createReadTool } from "./read.ts";
+import { createWebSearchTool } from "./web-search.ts";
 
 export type FileEditProfile = "apply-patch" | "create-edit";
 
-/** Read, LS, Execute, Grep, Glob, FetchUrl and the file-edit tools of the profile (Edit and Create, or ApplyPatch). */
+/** Read, LS, Execute, Grep, Glob, FetchUrl, WebSearch, browser tools, file-edit tools of the profile, and GenerateDroid. */
 export function createCoreTools(opts: { skipPermissions?: boolean; fileEditProfile?: FileEditProfile } = {}): Tool[] {
   return [
     createReadTool(),
@@ -21,12 +23,14 @@ export function createCoreTools(opts: { skipPermissions?: boolean; fileEditProfi
     createGrepTool(),
     createGlobTool(),
     createFetchUrlTool(),
+    createWebSearchTool(),
     ...agentBrowserTools(defaultAgentBrowsers),
     ...(opts.fileEditProfile === "apply-patch" ? [createApplyPatchTool()] : [createEditTool(), createCreateTool()]),
+    createGenerateDroidTool(),
   ];
 }
 
-const EDIT_TOOLS = ["Edit", "Create", "ApplyPatch"];
+const EDIT_TOOLS = ["Edit", "Create", "ApplyPatch", "GenerateDroid"];
 
 /**
  * Tools sent to the model for a session. Edit, Create and ApplyPatch are left out when the session is read-only
