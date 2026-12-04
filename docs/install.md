@@ -12,9 +12,9 @@ a backup of your Rigwell profile when upgrading.
 
 ## Windows
 
-Current release: [signed Windows 0.5.2 installer](https://github.com/scottconverse/rigwell/releases/download/v0.5.2/rigwell-setup-0.5.2-x64.exe). See [0.5.2 release notes](release-0.5.2.md). Linux and macOS downloads remain at [0.4.0](https://github.com/scottconverse/rigwell/releases/tag/v0.4.0).
+Current release: [signed Windows 0.6.0 installer](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-setup-0.6.0-x64.exe). See [0.6.0 release notes](release-0.6.0.md).
 
-Run `rigwell-setup-<version>-x64.exe`. The NSIS installer installs for the current
+Run `rigwell-setup-0.6.0-x64.exe`. Every program file and installer plugin is Authenticode-signed for Smart-App-Control-clean installation. The NSIS installer installs for the current
 user and lets you choose its destination. Verify the installer signature in
 Properties > Digital Signatures: the publisher must be Scott Converse. The
 release receipt records the expected SHA-256 and timestamp. A missing or invalid
@@ -33,23 +33,29 @@ data migrations.
 
 ## macOS
 
-Open the matching architecture's DMG and copy Rigwell.app to Applications.
-Open the app to configure account or local-model access. Keep the DMG until
-the upgrade has been checked.
+Current release: [signed, Apple-notarized macOS 0.6.0 installer (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/Rigwell-0.6.0-arm64.pkg).
 
-Current candidate artifacts are unsigned and not notarized because the owner
-does not have a Developer ID certificate. They are development artifacts;
-the project does not claim Gatekeeper acceptance of a downloaded release.
-Clean CI installation and first-run checks do not establish real Mac keychain,
-notification, tray, clipboard or deep-link behavior. That hardware check awaits
-an available Mac.
+Double-click `Rigwell-0.6.0-arm64.pkg` and follow the standard macOS Installer
+prompts. The package is signed with Developer ID certificates, notarized by
+Apple, and stapled so Gatekeeper verifies it cleanly without bypass steps.
+Open `Rigwell.app` from `/Applications` to configure account or local-model
+access. Keep the `.pkg` until the upgrade has been checked.
+
+You can verify the package signature and notarization ticket from Terminal:
+
+```sh
+pkgutil --check-signature Rigwell-0.6.0-arm64.pkg
+xcrun stapler validate Rigwell-0.6.0-arm64.pkg
+```
 
 ## Linux
+
+Current release: [Linux 0.6.0 AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-x86_64.AppImage) and [Linux 0.6.0 Debian package](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-amd64.deb).
 
 Install the Debian package with your package manager:
 
 ```sh
-sudo apt install ./rigwell-<version>-<arch>.deb
+sudo apt install ./rigwell-0.6.0-amd64.deb
 ```
 
 Alternatively, make the AppImage executable and run it from a directory you

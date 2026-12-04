@@ -1,6 +1,6 @@
 # Rigwell user manual
 
-For Windows **0.5.2**, with Linux and macOS distributions remaining at **0.4.0**. See [0.5.2 release notes](release-0.5.2.md) for fixes and verification. Rigwell is a local workspace for AI-assisted coding: a desktop app, terminal interface and agent service, with persistent Workstreams, Missions, repository tools and review. You choose the model connection. Your machine runs the coordination service; a cloud model still receives the context sent to it.
+For **Rigwell 0.6.0** across **Windows x64**, **macOS arm64**, and **Linux x64**. See the [0.6.0 release notes](release-0.6.0.md) for everything new and how it was verified. Rigwell is a local workspace for AI-assisted coding: a desktop app, terminal interface, headless CLI/ACP bridge, and agent service, with persistent Workstreams, Missions, repository tools, PR review and auto-fix, local auto-model routing, and multi-tab browser preview. You choose the model connection. Your machine runs the coordination service; a cloud model still receives the context sent to it.
 
 This manual covers first use, everyday work, nontechnical review, technical operation and architecture. Feature-specific reference guides are linked where more configuration detail is useful.
 
@@ -36,15 +36,15 @@ Do not paste credentials into a chat or a repository file. Use Settings and the 
 
 ### Install and open
 
-Download the [signed Windows 0.5.2 installer](https://github.com/scottconverse/rigwell/releases/download/v0.5.2/rigwell-setup-0.5.2-x64.exe), or choose a Linux/macOS package from [0.4.0](https://github.com/scottconverse/rigwell/releases/tag/v0.4.0). Keep the release's checksum information with the installer.
+Download **Rigwell 0.6.0** for your platform and keep the release's checksum information with the installer:
 
-| Platform | Installation | Current release qualification |
+| Platform | Download & installation | Trust & signing |
 | --- | --- | --- |
-| Windows x64, 0.5.2 | Run the setup executable. Choose the installation location, then open Rigwell from its shortcut. | Verify the Scott Converse signature and timestamp. The release assets include the signing receipt and the clean-runner installation record. |
-| Linux x64, 0.4.0 | Install the Debian package, or make the AppImage executable and open it. | Installed package checks and signed AppImage update/rollback have passed on disposable Linux runners. |
-| macOS arm64, 0.4.0 | Open the DMG and copy Rigwell.app to Applications. | Current artifacts are unsigned and not notarized. Installed runner checks passed; real Mac hardware acceptance remains unavailable. |
+| Windows x64, 0.6.0 | [rigwell-setup-0.6.0-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-setup-0.6.0-x64.exe) — run the NSIS setup executable, choose the install folder, and open Rigwell from its shortcut. | Every program file and installer plugin is Authenticode-signed by Scott Converse with a trusted timestamp for Smart-App-Control-clean installation without SmartScreen warnings. |
+| macOS arm64, 0.6.0 | [Rigwell-0.6.0-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/Rigwell-0.6.0-arm64.pkg) — double-click the `.pkg` installer to install `Rigwell.app` into `/Applications`. | Signed with Developer ID certificates, Apple-notarized, and stapled so Gatekeeper verifies it cleanly with no bypass steps or scary warnings. |
+| Linux x64, 0.6.0 | [rigwell-0.6.0-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-x86_64.AppImage) or [rigwell-0.6.0-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.6.0/rigwell-0.6.0-amd64.deb) — install the `.deb` with `sudo apt install`, or make the AppImage executable and run it. | Signed AppImage updates are verified against the embedded release public key before replacement, with built-in rollback. |
 
-For Windows, use Properties > Digital Signatures to check the publisher. For Linux AppImage updates, Rigwell checks the release signature before installation. macOS users should read the unsigned-artifact limitations before choosing to install. See the [installation guide](install.md) for platform details and rollback instructions.
+On Windows, use Properties > Digital Signatures to confirm the Scott Converse publisher. On macOS, you can optionally verify the package with `pkgutil --check-signature` and `xcrun stapler validate`. See the [installation guide](install.md) for platform details and rollback instructions.
 
 ### Connect your model
 
@@ -156,7 +156,11 @@ A session records a conversation and its activity in a selected working folder. 
 
 Send and Stop are now icon buttons in the message box; they are in the same place and use the same keys. The Tools panel and session menu buttons are icons at the top right of the session.
 
-The side pane provides files, a terminal, browser, side chat and agents. Use Files to inspect the current folder and Review to compare changes. A terminal command runs real code with the selected machine's permissions. Inspect command effects before authorizing installation, deletion or deployment.
+The side pane provides files, a terminal, a **multi-tab browser**, side chat and agents. Use Files to inspect the current folder and Review to compare changes. The embedded browser supports multiple independent tabs and **automatic localhost discovery**, which detects running local dev servers on your machine so you can preview your app with one click. A terminal command runs real code with the selected machine's permissions. Inspect command effects before authorizing installation, deletion or deployment.
+
+**Multi-window and split-pane tiling.** You can open multiple independent Rigwell windows (for example, one per project or Workstream) and tile panes side by side inside a window using the split-pane layout (`SplitView`), resizing panes to view a conversation next to files, review diffs, or a terminal.
+
+**Language setting (8 locales).** Open **Settings > General** to switch the desktop interface among 8 languages: English (`en`), Japanese (`ja` / 日本語), Korean (`ko` / 한국어), German (`de` / Deutsch), French (`fr` / Français), Spanish (`es` / Español), Italian (`it` / Italiano), and Polish (`pl` / Polski).
 
 The `Agents` tab lists the Workstream members and Mission workers of the session. Each row shows the full name, the status, the current step and the running time. Click `Details` to see the tokens, cost, branch and allowed files.
 
@@ -199,6 +203,8 @@ For a Workstream with a required lead profile, [check the lead profile and reaso
 
 The workstream page has a Shared files section. It lists each file in the shared folder with its version and who saved it last. Open a file to see every version, view an old version, or restore it. A restore adds a new version. See [Shared file history](workstreams.md#shared-file-history).
 
+**Workstream Tasks & PR Auto-Fix.** Workstreams include structured task tracking (create, assign, dependencies, and status updates across local and SSH members) and **PR Auto-Fix** workflows that inspect failing pull-request checks and review comments, prepare targeted fixes in an isolated worktree, and wait for your confirmation before pushing.
+
 ### Missions
 
 Use a Mission for a larger plan with staged execution and validation. Review the proposed features, boundaries and checks before starting. Mission readiness reports can identify missing tools or unrun checks; a readiness warning is not proof of failure or success.
@@ -221,7 +227,7 @@ Spend limits apply to every worker. Rigwell checks the limit before each model r
 
 Use an isolated worktree for work that should not disturb an existing checkout. Review tracks the actual repository snapshot. A changed head may require reloading the review before submitting it.
 
-Creating a PR requires confirmation of the branch, base, title and body before any push. Canceling that approval does not push. Rigwell can display PR state and checks; worktrees with an open PR are excluded from automatic branch cleanup. Remote review comments and approval actions also require confirmation. See [review](review.md).
+Creating a PR requires confirmation of the branch, base, title and body before any push. Canceling that approval does not push. Rigwell can display PR state and checks across **GitHub, GitLab, Bitbucket, and Azure DevOps** (`Settings > Code Providers`); worktrees with an open PR are excluded from automatic branch cleanup. Review also provides **PR Layer Manifests** (grouping large diffs into ordered architectural layers) and **moved-code diff** detection (highlighting only genuine edits inside relocated code blocks). Remote review comments and approval actions also require confirmation. See [review](review.md).
 
 ### Automations, Inbox and delegation
 
@@ -231,11 +237,11 @@ The templates dialog has 16 ready-made templates. They report only: they do not 
 
 The templates dialog also has a `CI workflows` tab: Pull Request Review, QA Checks, Docs Refresh and Security Sweep. Choosing one opens a new session with the setup message filled in. The agent sets up the job as a local automation; it runs on this computer while the Rigwell service runs, not in GitHub Actions. Nothing is installed until you approve it.
 
-Local event triggers can accept configured GitHub/CI, Slack and chained events. Slack and Teams delegation require the respective service registrations and credentials. They do not become operational solely because the feature exists in Rigwell. Inbox records events and routes you to the associated work. Email alerts require explicitly configured SMTP. See [automations](automations.md), [event triggers](automation-triggers.md), [delegation](delegation.md) and [Inbox](inbox.md).
+Local event triggers can accept configured GitHub/CI, Slack and chained events. **Continuous Session Goals** let recurring loops and automations track multi-run objectives across iterations until completion criteria are met, while **Automation Memory** retains structured notes and findings between runs so scheduled jobs carry context forward. Slack and Teams delegation require the respective service registrations and credentials. They do not become operational solely because the feature exists in Rigwell. Inbox records events and routes you to the associated work. Email alerts require explicitly configured SMTP. See [automations](automations.md), [event triggers](automation-triggers.md), [delegation](delegation.md) and [Inbox](inbox.md).
 
 ### Models, connectors and plugins
 
-Select the model appropriate to the task and your data requirements. A local endpoint keeps inference on the machine you configure; a remote endpoint receives model context. Changing a model may change cost, speed, tool behavior and account limits.
+Select the model appropriate to the task and your data requirements. A local endpoint keeps inference on the machine you configure; a remote endpoint receives model context. Changing a model may change cost, speed, tool behavior and account limits. You can also configure the **Local Auto-Model Router** (model ID `auto`), which scores your candidate models per turn with a lightweight classifier, chooses the cheapest qualifying model, keeps the rest as ordered fallbacks, and reports estimated savings in **Analytics**.
 
 Connectors add external tools and resources through MCP. Review a server's origin, requested credentials and access before connecting. OAuth setup is server-dependent. The catalog supplies configuration; it is not an assurance that every listed server is safe or currently available. Plugins can add skills and configuration; inspect their source and permissions. Until setup is complete, the sidebar shows a Finish setup card with the next step: connect a model, start your first session in a project folder, then connect your tools. The card hides when all three are done. See [connectors](connectors.md) and [plugins](plugins.md).
 
@@ -276,6 +282,13 @@ rigwell --cwd <repository>
 rigwell exec --cwd <repository> "Explain the test setup without changing files"
 rigwell exec --cwd <repository> --auto low "Fix the failing validation test"
 rigwell exec --cwd <repository> --use-spec "Plan the settings migration"
+rigwell exec --cwd <repository> -f prompt.md -w fix-validation
+rigwell exec --cwd <repository> -o json "Summarize recent changes"
+rigwell exec --cwd <repository> --input-format stream-json --output-format stream-json
+rigwell exec --cwd <repository> --output-format acp
+rigwell exec --cwd <repository> --list-tools
+rigwell exec --cwd <repository> --only-tools Read,Grep,MCP:github "Inspect open issues"
+rigwell exec --cwd <repository> --append-system-prompt "Prefer minimal diffs." "Fix lint"
 rigwell exec --cwd <repository> --resume
 rigwell exec --cwd <repository> --resume <session-id> "Continue the remaining checks"
 rigwell exec --cwd <repository> --fork <session-id> "Explore another approach"
@@ -283,6 +296,33 @@ rigwell daemon --no-automations
 ```
 
 The interactive terminal UI is the default command. Use `/help` for the available commands, `/review` for review and `/pr` for PR state/actions. The CLI help documents explicit machine, model, autonomy, trust and transport options. Do not enable unsafe permission skipping as a routine setup step.
+
+#### Headless output/input modes, tool selectors & prompt flags
+
+- **Output formats (`-o, --output-format`):** `text` (default), `json` (single JSON result with final text, session ID, tool activity, and usage), `stream-json` (NDJSON event stream), `stream-jsonrpc` (NDJSON JSON-RPC), and `acp` (Agent Client Protocol stdio bridge for editor/orchestrator integration).
+- **Input formats (`--input-format`):** `stream-json` for multi-turn NDJSON prompt streaming and `stream-jsonrpc` for JSON-RPC control.
+- **Tool filtering:** `--list-tools` prints available built-in and MCP tools and exits. `--only-tools`, `--add-tools`, and `--remove-tools` accept comma-separated tool IDs as well as `MCP:<server>` and `MCP:<server>/<tool>` selectors.
+- **Prompt, file & worktree controls:** `-f, --file <path>` reads the prompt from a file; `--append-system-prompt <text>` and `--append-system-prompt-file <path>` extend the system prompt; `-w, --worktree [name]` executes in an isolated Git worktree; `--disable-builtin-skills` disables built-in skills for that run.
+
+#### Standalone CLIs: `doctor`, `mcp`, and `loop`
+
+```text
+rigwell doctor [--json] [--verbose] [--timeout <ms>] [--checks <list|all>]
+rigwell mcp list|add|remove|auth|permissions [options]
+rigwell loop create|list|pause|resume|cancel [options]
+```
+
+- **`rigwell doctor`:** Runs environment and installation diagnostics across runtime, Git, ripgrep, credentials, configured models, daemon connectivity, MCP servers, and worktrees.
+- **`rigwell mcp`:** Lists, adds, removes, authenticates, and sets tool permissions for MCP servers without opening the desktop app.
+- **`rigwell loop`:** Creates, lists, pauses, resumes, and cancels recurring automation loops and Continuous Session Goals from the command line.
+
+#### Agent tools, routing, goals & code providers
+
+- **`WebSearch` and `GenerateDroid`:** Built-in agent tools for permission-gated web search (`WebSearch`) and generating custom agent/droid definitions from natural-language specifications (`GenerateDroid`).
+- **Workstream Tasks & PR Auto-Fix:** Workstreams expose structured task tools (usable by local and remote SSH members) and PR Auto-Fix workflows that inspect CI failures and review comments in an isolated worktree before requesting push confirmation.
+- **Continuous Session Goals & Automation Memory:** Multi-run objectives tracked across scheduled iterations, backed by per-automation memory that persists findings between runs.
+- **Local Auto-Model Router (`auto`):** Configure `router` candidates and a small `classifierModel` in `settings.json` and select model ID `auto`. Per request, Rigwell scores candidates, picks the cheapest model meeting the quality threshold, preserves remaining candidates as ordered fallbacks, and records routing reasons and estimated savings in Analytics.
+- **Code Providers:** Configure GitHub, GitLab, **Bitbucket**, and **Azure DevOps** in `Settings > Code Providers` (storing tokens in the credential store) for PR state, review, PR Layer Manifests, moved-code diff, and PR Auto-Fix.
 
 ### Configuration and credentials
 
@@ -334,37 +374,45 @@ Keep the previous installer and a profile backup before upgrading. A binary roll
 
 ```mermaid
 flowchart TB
-    User[User and approvals]
-    Desktop[Electron desktop]
-    Terminal[CLI and terminal UI]
-    SDK[TypeScript SDK]
-    Daemon[Local authenticated daemon]
-    Session[Session orchestration]
-    Work[Workstreams and Missions]
-    Tools[Repository tools and jobs]
-    Adapters[Model adapters]
-    Local[Local model endpoint]
-    Cloud[Provider API]
-    Native[Signed-in official coding client]
-    Store[Local profiles and transcripts]
+    User["User and approvals"]
+    Desktop["Electron desktop (Multi-window + Split-pane + Multi-tab browser)"]
+    Terminal["CLI, TUI, doctor, mcp and loop"]
+    ACP["ACP, JSON-RPC and TypeScript SDK clients"]
+    Daemon["Local authenticated daemon"]
+    Session["Session orchestration"]
+    Work["Workstreams (Tasks + PR Auto-Fix) and Missions"]
+    Goals["Continuous Session Goals and Automation Memory"]
+    Router["Local Auto-Model Router"]
+    Tools["Repository, WebSearch, GenerateDroid and MCP tools"]
+    Providers["Code providers (GitHub, GitLab, Bitbucket, Azure DevOps)"]
+    Adapters["Model adapters"]
+    Local["Local model endpoint"]
+    Cloud["Provider API"]
+    Native["Signed-in official coding client"]
+    Store["Local profiles, transcripts and Savings Analytics"]
     User --> Desktop
     User --> Terminal
     Desktop --> Daemon
-    Terminal --> Session
-    SDK --> Daemon
+    Terminal --> Daemon
+    ACP --> Daemon
     Daemon --> Session
     Daemon --> Work
+    Daemon --> Goals
     Work --> Session
+    Goals --> Session
     Session --> Tools
-    Session --> Adapters
+    Session --> Providers
+    Session --> Router
+    Router --> Adapters
     Adapters --> Local
     Adapters --> Cloud
     Adapters --> Native
     Session --> Store
     Work --> Store
+    Router --> Store
 ```
 
-Desktop is a user interface over the same local services used by other clients. It includes a bundled Bun runtime for the daemon. A Session owns conversation state, turn lifecycle, tool coordination and usage. Workstreams and Missions persist their own plans and worker state. Repositories remain ordinary files and Git worktrees.
+Desktop is a multi-window, split-pane user interface (localized in 8 languages, with a multi-tab browser and localhost dev-server discovery) over the same local daemon used by CLI, TUI, ACP, JSON-RPC, and SDK clients. It includes a bundled Bun runtime for the daemon. A Session owns conversation state, turn lifecycle, tool coordination, and usage. Workstreams (with Tasks and PR Auto-Fix), Missions, and Continuous Session Goals with Automation Memory persist their state locally. When `auto` is selected, the Local Auto-Model Router evaluates candidates before dispatching to model adapters and records savings in Analytics. Repositories remain ordinary files and Git worktrees.
 
 ### Direct and subscription execution
 
@@ -434,14 +482,16 @@ Local coordination does not mean every workflow is offline. Model requests, conf
 
 | Area | Main implementation |
 | --- | --- |
-| Agent loop and prompts | `src/agent/` |
-| Provider and native-client execution | `src/adapters/` |
+| Agent loop, prompts and Auto-Model Router | `src/agent/` (`router.ts`, `budget.ts`) |
+| CLI, ACP, `doctor`, `mcp`, `loop` and exec modes | `src/cli/` (`main.ts`, `acp.ts`, `exec-modes.ts`, `doctor.ts`, `mcp.ts`, `loop.ts`) |
+| Provider, code-host and native-client execution | `src/adapters/`, `src/auth/code-providers.ts` |
 | Protocol and daemon | `src/protocol/`, `src/daemon/`, `src/sdk/` |
-| Desktop | `desktop/main/`, `desktop/preload/`, `desktop/renderer/` |
-| Persistent coordination | `src/workstreams/`, `src/missions/` |
-| Git isolation and PR actions | `src/worktree/`, `src/review/` |
-| Execution, permissions and tools | `src/tools/`, `src/permissions/`, `src/jobs/` |
-| Settings, credentials and transcripts | `src/storage/` |
+| Desktop (multi-window, split-pane, browser, 8-locale i18n) | `desktop/main/` (`window-manager.ts`, `localhost-ports.ts`), `desktop/preload/`, `desktop/renderer/` (`SplitView.tsx`, `BrowserTab.tsx`, `i18n.ts`) |
+| Persistent coordination, Tasks & PR Auto-Fix | `src/workstreams/` (`tasks.ts`, `pr-autofix.ts`), `src/missions/` |
+| Automations, Continuous Goals & Memory | `src/automations/` (`crons.ts`, `memory.ts`) |
+| Git isolation, PR Layers & moved-code diff | `src/worktree/`, `src/review/` (`layers.ts`, `moved-code.ts`) |
+| Execution, permissions and tools (`WebSearch`, `GenerateDroid`) | `src/tools/`, `src/permissions/`, `src/jobs/` |
+| Settings, credentials, transcripts & Savings Analytics | `src/storage/`, `src/analytics/router-savings.ts` |
 | Evaluations and reports | `src/eval/`, `eval/tasks/` |
 | Remote, sharing and extensions | `src/machines/`, `src/sync/`, `src/mcp/`, `src/plugins/` |
 
@@ -467,7 +517,7 @@ Use **Report a bug** to create a local diagnostic archive. It is not uploaded au
 
 ## Limits of this release
 
-This is an early release. See the 0.5.2 release notes for the current package and known limits, the 0.5.1 release notes for the Workstream member model fix, the 0.5.0 release notes for the desktop look and templates, and the 0.4.6 release notes for the preceding Mission handoff fix. The 0.4.1 settings-preserving Halo upgrade and installed approval/reconnect checks remain historical evidence. macOS artifacts remain unsigned and real Mac hardware acceptance is still pending. Full long-session and model-family qualification is still being measured. Bedrock has fake coverage. Real connector registrations, remote hosts, phone networks and email delivery depend on the user's setup.
+Rigwell **0.6.0** ships signed, packaged installers across all three platforms: a signed Smart-App-Control-clean Windows NSIS `.exe`, a signed, Apple-notarized, stapled macOS arm64 `.pkg`, and Linux x64 `.AppImage` and `.deb` packages. See the [0.6.0 release notes](release-0.6.0.md) for current verification and upgrade details, and the [0.5.2 release notes](release-0.5.2.md) for earlier Model setup notes. Real connector registrations, Bitbucket/Azure DevOps credentials, remote SSH hosts, phone networks, email delivery, and Bedrock access depend on your own environment and credentials.
 
 The current evaluation subsystem is smaller than Stax. Compatibility with real Stax exports has not been verified. A hosted Stax option and later open-source reuse assessment belong to the [next-version list](next-version.md), not this release.
 
@@ -488,7 +538,7 @@ The current evaluation subsystem is smaller than Stax. Compatibility with real S
 
 ## Reference library
 
-For the current patch: [0.5.2 release notes](release-0.5.2.md).
+For the current release: [0.6.0 release notes](release-0.6.0.md).
 
 For installation and daily use: [Install](install.md), [Authentication](auth.md), [Desktop](desktop.md), [Review](review.md), [Clients](clients.md).
 
