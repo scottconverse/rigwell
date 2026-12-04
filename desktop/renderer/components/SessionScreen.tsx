@@ -48,13 +48,13 @@ function useController(sessionId: string): { ctl?: SessionController; error?: st
 }
 const noopSubscribe = () => () => {};
 
-export function SessionScreen({ sessionId }: { sessionId: string }) {
+export function SessionScreen({ sessionId, onSplit }: { sessionId: string; onSplit?: () => void }) {
   const { ctl, error } = useController(sessionId);
   if (!ctl) return <div className="center-note">{error ? `Could not open this session: ${error}` : "Opening session"}</div>;
-  return <Loaded key={ctl.getSnapshot().sessionId ?? sessionId} ctl={ctl} />;
+  return <Loaded key={ctl.getSnapshot().sessionId ?? sessionId} ctl={ctl} onSplit={onSplit} />;
 }
 
-function Loaded({ ctl }: { ctl: SessionController }) {
+function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void }) {
   const state = useStore(ctl);
   const a = useApp();
   const [paneOpen, setPaneOpen] = useState(false);
@@ -172,6 +172,7 @@ function Loaded({ ctl }: { ctl: SessionController }) {
           {state.settings.tags?.some((t) => t.name === "delegation-slack" || t.name === "delegation-teams") && <span className="chip static" aria-label="Session source">{state.settings.tags.some((t) => t.name === "delegation-slack") ? "Slack" : "Teams"}</span>}
           <span className="spacer" />
           {state.phase === "disconnected" && <span className="badge warn">Reconnecting</span>}
+          {onSplit && <button className="side-icon-btn" aria-label="Split pane" onClick={onSplit} title="Split pane"><NavIcon d={ICONS24.splitH} grid={24} size={16} /></button>}
           <button className="side-icon-btn" aria-label="Toggle tools panel" onClick={() => setPaneOpen(!paneOpen)} title="Tools panel (Alt+Ctrl+B)"><NavIcon d={ICONS24.panel} grid={24} size={16} /></button>
           <div className="chip-wrap">
             <button className="side-icon-btn" aria-label="Session menu" aria-haspopup="menu" onClick={() => setMenu(!menu)}><NavIcon d={ICONS24.more} grid={24} size={16} /></button>

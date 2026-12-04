@@ -1,20 +1,20 @@
 // `rigwell loop`: standalone CLI for managing session prompt loops backed by CronStore.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { CronStore, loopIntervalToCron, type CronRecord } from "../automations/crons.ts";
+import { CronStore, loopIntervalToCron, type CronRecord, type SessionGoal } from "../automations/crons.ts";
 import { normalizeSchedule, parseSchedule } from "../automations/schedule.ts";
 import { rigwellHome, validateSessionId } from "../storage/paths.ts";
 
 const USAGE = `Usage:
   rigwell loop create --interval <expr> --prompt <text> [--session <id>] [--max-continuations <n>] [--json]
+  rigwell loop goal --prompt <text> [--session <id>] [--max-continuations <n>] [--stop-phrase <text>] [--json]
   rigwell loop list [--session <id>] [--all] [--json]
   rigwell loop pause <loopId> [--json]
   rigwell loop resume <loopId> [--json]
-  rigwell loop cancel <loopId> [--json]`;
+  rigwell loop cancel <loopId> [--json]
+  rigwell loop cancel --goal [--session <id>] [--json]`;
 
-export type LoopRecord = CronRecord & {
-  maxContinuations?: number;
-};
+export type LoopRecord = CronRecord;
 
 export interface LoopCliIo {
   cwd?: string;
@@ -132,6 +132,72 @@ function cmdCreate(
   }
 }
 
+function formatGoalLine(goal: SessionGoal | null): string {
+  if (!goal) return "goal: null";
+  const stop = goal.stopPhrase ? `  stop="${goal.stopPhrase}"` : "";
+  const preview = goal.prompt.replace(/\s+/g, " ").slice(0, 80);
+  return `goal: [${goal.status}]  continuations=${goal.continuationsUsed}/${goal.maxContinuations}${stop}  ${preview}`;
+}
+
+function cmdGoal(
+  argv: string[],
+  store: CronStore,
+  out: (s: string) => void,
+  err: (s: string) => void,
+): number {
+  let prompt: string | undefined;
+  let sessionId = "default";
+  let maxContinuations: number | undefined;
+  let stopPhrase: string | undefined;
+  let json = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === "-h" || a === "--help") { out(USAGE + "\n"); return 0; }
+    else if (a === "--prompt" || a === "-p") {
+      prompt = argv[++i];
+      if (!prompt) { err("rigwell loop goal: --prompt requires a value\n"); return 2; }
+    } else if (a === "--session" || a === "-s") {
+      const s = argv[++i];
+      if (!s) { err("rigwell loop goal: --session requires a value\n"); return 2; }
+      sessionId = s;
+    } else if (a === "--max-continuations") {
+      const raw = argv[++i];
+      const n = Number(raw);
+      if (!raw || !Number.isInteger(n) || n <= 0) {
+        err("rigwell loop goal: --max-continuations requires a positive integer\n");
+        return 2;
+      }
+      maxContinuations = n;
+    } else if (a === "--stop-phrase") {
+      stopPhrase = argv[++i];
+      if (!stopPhrase) { err("rigwell loop goal: --stop-phrase requires a value\n"); return 2; }
+    } else if (a === "--json") {
+      json = true;
+    } else {
+      err(`rigwell loop goal: unknown option ${a}\n`);
+      return 2;
+    }
+  }
+
+  try {
+    validateSessionId(sessionId);
+    if (!prompt?.trim()) {
+      const existing = store.getSessionGoal(sessionId);
+      if (json) out(JSON.stringify({ goal: existing }, null, 2) + "\n");
+      else out(formatGoalLine(existing) + "\n");
+      return 0;
+    }
+    const goal = store.setSessionGoal(sessionId, { prompt, maxContinuations, stopPhrase });
+    if (json) out(JSON.stringify({ goal }, null, 2) + "\n");
+    else out(formatGoalLine(goal) + "\n");
+    return 0;
+  } catch (e) {
+    err(`rigwell loop goal: ${(e as Error).message}\n`);
+    return 1;
+  }
+}
+
 function cmdList(argv: string[], store: CronStore, out: (s: string) => void, err: (s: string) => void): number {
   let sessionId: string | undefined;
   let includeInactive = false;
@@ -156,16 +222,18 @@ function cmdList(argv: string[], store: CronStore, out: (s: string) => void, err
   const loops = store
     .list({ sessionId, includeInactive })
     .filter((c) => c.source === "loop_command") as LoopRecord[];
+  const goal = store.getSessionGoal(sessionId ?? "default");
 
   if (json) {
-    out(JSON.stringify({ loops }, null, 2) + "\n");
+    out(JSON.stringify({ loops, goal }, null, 2) + "\n");
     return 0;
   }
   if (!loops.length) {
     out("No loops found.\n");
-    return 0;
+  } else {
+    for (const l of loops) out(formatLoopLine(l) + "\n");
   }
-  for (const l of loops) out(formatLoopLine(l) + "\n");
+  out(formatGoalLine(goal) + "\n");
   return 0;
 }
 
@@ -177,13 +245,43 @@ function cmdTransition(
   err: (s: string) => void,
 ): number {
   let json = false;
+  let cancelGoal = false;
+  let sessionId = "default";
   const positional: string[] = [];
-  for (const a of argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
     if (a === "-h" || a === "--help") { out(USAGE + "\n"); return 0; }
     else if (a === "--json") json = true;
+    else if (action === "cancel" && a === "--goal") cancelGoal = true;
+    else if (action === "cancel" && (a === "--session" || a === "-s")) {
+      const s = argv[++i];
+      if (!s) { err("rigwell loop cancel: --session requires a value\n"); return 2; }
+      sessionId = s;
+    }
     else if (a.startsWith("-")) { err(`rigwell loop ${action}: unknown option ${a}\n`); return 2; }
     else positional.push(a);
   }
+
+  if (action === "cancel" && cancelGoal) {
+    try {
+      validateSessionId(sessionId);
+      const cancelled = store.cancelSessionGoal(sessionId);
+      if (!cancelled) {
+        err(`rigwell loop cancel: no session goal found for session ${sessionId}\n`);
+        return 1;
+      }
+      if (json) {
+        out(JSON.stringify({ goal: cancelled }, null, 2) + "\n");
+      } else {
+        out(`Cancelled session goal for ${sessionId} (status=${cancelled.status}).\n`);
+      }
+      return 0;
+    } catch (e) {
+      err(`rigwell loop cancel: ${(e as Error).message}\n`);
+      return 1;
+    }
+  }
+
   const id = positional[0];
   if (!id) {
     err(`rigwell loop ${action}: usage: rigwell loop ${action} <loopId>\n`);
@@ -229,6 +327,8 @@ export async function loopMain(argv: string[], io: LoopCliIo = {}): Promise<numb
   switch (sub) {
     case "create":
       return cmdCreate(rest, cwd, store, nowFn(), out, err);
+    case "goal":
+      return cmdGoal(rest, store, out, err);
     case "list":
       return cmdList(rest, store, out, err);
     case "pause":

@@ -2,9 +2,22 @@ import { ErrorCodes, RpcError } from "../protocol/rpc.ts";
 import { gitOk } from "../worktree/git.ts";
 import { ReviewHost, type ReviewHostDeps } from "./host.ts";
 import { addressReview, localReview, reviewComments, type ReviewSnapshot } from "./local.ts";
+import { detectMovedCode, type MovedCodeResult } from "./moved-code.ts";
+import { buildPrLayerManifest, type PrLayerManifest } from "./layers.ts";
+
+export interface EnrichedReviewSnapshot extends ReviewSnapshot {
+  movedCode: MovedCodeResult;
+  layers: PrLayerManifest;
+}
+
+export function enrichReviewSnapshot(snapshot: ReviewSnapshot): EnrichedReviewSnapshot {
+  const movedCode = detectMovedCode(snapshot.files.filter((f) => !f.binary));
+  const layers = buildPrLayerManifest(snapshot.files, { title: snapshot.pr?.title, movedCode });
+  return { ...snapshot, movedCode, layers };
+}
 
 export class ReviewService {
-  private snapshots = new Map<string, ReviewSnapshot>();
+  private snapshots = new Map<string, EnrichedReviewSnapshot>();
   constructor(private opts: { cwd(): string; approve?: (params: Record<string, unknown>) => Promise<unknown>; host?: ReviewHostDeps }) {}
   async handle(method: string, params: Record<string, unknown>): Promise<unknown> {
     if (method === "review_snapshot") {
@@ -25,12 +38,14 @@ export class ReviewService {
         }
         snapshot = await host.snapshot(number);
       } else snapshot = await localReview(cwd, params.base as string | undefined);
-      this.snapshots.set(snapshot.id, snapshot);
+      const enriched = enrichReviewSnapshot(snapshot);
+      this.snapshots.set(enriched.id, enriched);
       while (this.snapshots.size > 4) this.snapshots.delete(this.snapshots.keys().next().value!);
-      return snapshot;
+      return enriched;
     }
     const snapshot = typeof params.snapshotId === "string" ? this.snapshots.get(params.snapshotId) : undefined;
     if (!snapshot) throw new RpcError(ErrorCodes.ENTITY_NOT_FOUND, "Review snapshot expired; reload the review");
+    if (method === "review_layers") return { layers: snapshot.layers, movedCode: snapshot.movedCode };
     const comments = reviewComments(snapshot, params.comments ?? []);
     if (method === "review_task") return { cwd: snapshot.cwd, task: addressReview(snapshot, comments) };
     if (method !== "review_submit") throw new RpcError(ErrorCodes.METHOD_NOT_FOUND, "Unknown review method");

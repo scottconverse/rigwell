@@ -7,6 +7,45 @@ import { LINUX_UPDATE_PUBLIC_KEY, RELEASE_FEED_URL } from "./release-config.ts";
 
 export type ThemePref = "system" | "light" | "dark";
 export type SoundValue = "off" | "bell" | "ok" | "ack" | { file: string };
+export type SplitDirection = "horizontal" | "vertical";
+
+export interface TileState {
+  splitOpen: boolean;
+  direction: SplitDirection;
+  /** Fraction of the primary pane (0.2 to 0.8). */
+  ratio: number;
+  /** Session ID currently displayed in the secondary pane, or null. */
+  secondarySessionId: string | null;
+}
+
+export const MIN_SPLIT_RATIO = 0.2;
+export const MAX_SPLIT_RATIO = 0.8;
+
+export const DEFAULT_TILE_STATE: TileState = {
+  splitOpen: false,
+  direction: "horizontal",
+  ratio: 0.5,
+  secondarySessionId: null,
+};
+
+export function clampSplitRatio(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_TILE_STATE.ratio;
+  return Math.round(Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, n)) * 1000) / 1000;
+}
+
+export function sanitizeTileState(raw: unknown): TileState {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_TILE_STATE };
+  const obj = raw as Record<string, unknown>;
+  const direction: SplitDirection = obj.direction === "vertical" ? "vertical" : "horizontal";
+  const splitOpen = obj.splitOpen === true;
+  const ratio = clampSplitRatio(obj.ratio);
+  const secondarySessionId =
+    typeof obj.secondarySessionId === "string" && obj.secondarySessionId.trim().length > 0
+      ? obj.secondarySessionId.trim()
+      : null;
+  return { splitOpen, direction, ratio, secondarySessionId };
+}
 
 export interface AppearanceSettings {
   theme: ThemePref;
@@ -57,6 +96,8 @@ export interface DesktopSettings {
   disabledShortcuts: string[];
   /** The user hid the sidebar. Kept between launches. */
   sidebarHidden: boolean;
+  /** Split-pane tiling layout state persisted across launches. */
+  tileState: TileState;
   windowBounds?: { x?: number; y?: number; width: number; height: number; maximized?: boolean };
 }
 
@@ -88,6 +129,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   sounds: { completionSound: "off", awaitingInputSound: "ack", soundVolume: 100, soundFocusMode: "always", subagentSounds: "off" },
   disabledShortcuts: [],
   sidebarHidden: false,
+  tileState: { ...DEFAULT_TILE_STATE },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -113,6 +155,7 @@ export function sanitize(s: DesktopSettings): DesktopSettings {
   if (!["off", "command", "remote"].includes(s.dictation.backend)) s.dictation.backend = "off";
   for (const k of ["command", "model", "language", "remoteEndpoint", "remoteApiKeyEnv"] as const) if (typeof s.dictation[k] !== "string") s.dictation[k] = "";
   s.sidebarHidden = s.sidebarHidden === true;
+  s.tileState = sanitizeTileState(s.tileState);
   return s;
 }
 

@@ -6,10 +6,19 @@ import { resolveModels } from "../storage/models.ts";
 import type { AutonomyLevel } from "../core/types.ts";
 import type { FailureReason } from "./store.ts";
 import type { RpcClient } from "../sdk/client.ts";
+import { formatAutomationMemorySummary, MEMORY_PROMPT_OPEN } from "./memory.ts";
+
+export function injectAutomationMemoryPrompt(prompt: string, automationDir?: string): string {
+  if (!automationDir || prompt.includes(MEMORY_PROMPT_OPEN)) return prompt;
+  const summary = formatAutomationMemorySummary(automationDir);
+  if (!summary) return prompt;
+  return `${summary}\n\n${prompt}`;
+}
 
 export interface HeadlessRequest {
   machine?: string;
   automationId?: string;
+  automationDir?: string;
   remoteWorkingDirectory?: string;
   cwd: string;
   title: string;
@@ -62,6 +71,7 @@ export function createHeadlessRunner(opts: { log?: (m: string) => void; retryBas
         prompt = `Keep notes for future runs in ${context.memory} and write output files to ${context.reports}. Do not edit HEARTBEAT.md.\n\n${prompt}`;
         ids = context.models.map((m) => m.id); dflt = context.defaultModel;
       } else {
+        prompt = injectAutomationMemoryPrompt(prompt, req.automationDir);
         const loaded = loadSettings({ cwd });
         const models = resolveModels(loaded.settings);
         ids = models.map((m) => m.id); dflt = loaded.settings.sessionDefaultSettings?.model ?? models[0]?.id;

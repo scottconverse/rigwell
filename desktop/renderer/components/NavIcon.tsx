@@ -11,6 +11,11 @@ export const ICONS24 = {
   send: "M12 19V5M5 12l7-7 7 7",
   stop: "M7 7h10v10H7z",
   panel: "M4 5h16v14H4zM15 5v14",
+  splitH: "M3 5h18v14H3zM12 5v14",
+  splitV: "M3 5h18v14H3zM3 12h18",
+  swap: "M7 8h11M14 4l4 4-4 4M17 16H6M10 12l-4 4 4 4",
+  newWindow: "M4 6a2 2 0 0 1 2-2h6M4 6v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M14 4h6v6M11 13l9-9",
+  close: "M6 6l12 12M18 6L6 18",
 };
 
 /** A small line icon. Hidden from screen readers, so the button keeps its text name. */

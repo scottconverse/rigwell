@@ -18,6 +18,7 @@ import { modelListFor } from "../daemon/connection.ts";
 import { approvedWriteScopes, guardMemberWrites, scopedMemberTools } from "./write-scope.ts";
 import { beginSharedWrite, endSharedWrite, listSharedDocs, readSharedVersion, recordSharedFolder, recordSharedPath, restoreSharedVersion, sharedHistory, sharedWritesActive } from "./shared-history.ts";
 import { createTask, deleteTask, formatTaskPromptContext, listTasks, readTask, TASK_STATUSES, updateTask } from "./tasks.ts";
+import { getWorkstreamPrAutofix, listWorkstreamPrs, PR_AUTOFIX_DELIVERY_LIMITS, setPrAutofix, setWorkstreamPrAutofix } from "./pr-autofix.ts";
 
 export interface WorkstreamConn {
   session(): Session | undefined;
@@ -577,6 +578,41 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
         const current = actorStore(sessionId); if (!current) throw new Error("No approved Workstream");
         return listTasks(current, { statuses: input.statuses });
       }),
+      tool("SetPrAutofix", "Enable or disable PR Auto-Fix for a specific pull request URL in this Workstream.", {
+        prUrl: { type: "string" },
+        enabled: { type: "boolean" },
+      }, ["prUrl", "enabled"], (input) => {
+        const current = actorStore(sessionId); if (!current) throw new Error("No approved Workstream");
+        const res = setPrAutofix(current, input, sessionId);
+        notify(current, "workstream_pr_autofix_updated", res);
+        return res;
+      }),
+      tool("SetWorkstreamPrAutofix", "Read or update Workstream-wide PR Auto-Fix settings. Pass {} to read current settings; pass null for any field to reset it to user defaults.", {
+        enabled: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+        deliveryLimit: { anyOf: [{ type: "number", enum: [...PR_AUTOFIX_DELIVERY_LIMITS] }, { type: "null" }] },
+        updateTypes: {
+          anyOf: [
+            {
+              type: "object",
+              properties: {
+                failedChecks: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+                nonRequiredChecks: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+                reviewsAndComments: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+                botComments: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+                mergeConflicts: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        includeDraftPrs: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+      }, [], (input) => {
+        const current = actorStore(sessionId); if (!current) throw new Error("No approved Workstream");
+        const hasMutation = Object.values(input).some((v) => v !== undefined);
+        const res = setWorkstreamPrAutofix(current, input);
+        if (hasMutation) notify(current, "workstream_pr_autofix_updated", { ...res });
+        return res;
+      }),
     ];
     if (conn && !memberStores.has(sessionId)) extra.unshift(
       tool("ProposeWorkstream", "Ask the user to approve a local Workstream. No member starts before approval. For enforced file assignments, list every member by name with a writeFiles array of exact worktree-relative paths. Scoped members use direct adapters, and the lead handles commands.", { title: { type: "string" }, goal: { type: "string" }, plan: { type: "string" }, budget: { type: "object", properties: { maxTokens: { type: "number" }, maxCostUsd: { type: "number" }, maxWallMinutes: { type: "number" } } }, agents: { type: "array", items: { type: "object", properties: { name: { type: "string" }, writeFiles: { type: "array", items: { type: "string" } } } } } }, ["title", "goal", "plan"], (input, ctx) => propose(conn, input, ctx.signal)),
@@ -696,6 +732,33 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
           notify(store, "workstream_task_deleted", { taskId: res.id });
           return res;
         });
+      },
+      get_workstream_pr_autofix: (p: Record<string, unknown>) => {
+        const store = storeOf(p);
+        return sharedRpc(() => getWorkstreamPrAutofix(store));
+      },
+      set_workstream_pr_autofix: (p: Record<string, unknown>) => {
+        const store = storeOf(p);
+        const { id: _wsId, ...rest } = p;
+        return sharedRpc(() => {
+          const hasMutation = Object.values(rest).some((v) => v !== undefined);
+          const res = setWorkstreamPrAutofix(store, rest);
+          if (hasMutation) notify(store, "workstream_pr_autofix_updated", { ...res });
+          return res;
+        });
+      },
+      set_pr_autofix: (p: Record<string, unknown>) => {
+        const store = storeOf(p);
+        const { id: _wsId, ...rest } = p;
+        return sharedRpc(() => {
+          const res = setPrAutofix(store, rest, typeof p.sessionId === "string" ? p.sessionId : undefined);
+          notify(store, "workstream_pr_autofix_updated", res);
+          return res;
+        });
+      },
+      list_workstream_prs: (p: Record<string, unknown>) => {
+        const store = storeOf(p);
+        return sharedRpc(() => listWorkstreamPrs(store));
       },
       list_shared_documents: (p: Record<string, unknown>) => { const store = storeOf(p); refreshShared(store); return { documents: listSharedDocs(store.path("shared")) }; },
       get_shared_history: (p: Record<string, unknown>) => { const store = storeOf(p), path = sharedPath(p); refreshShared(store); return sharedRpc(() => sharedHistory(store.path("shared"), path)); },

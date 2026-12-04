@@ -20,6 +20,18 @@ export function Analytics() {
     </div>{error && <p role="alert">{error}</p>}{note && <p role="status">{note}</p>}
     {busy && <p role="status">Reading local index...</p>}
     {report && <><section aria-label="Analytics totals"><h2>Totals</h2><p>{report.totals.tokens.toLocaleString()} tokens; estimated cost {cost(report.totals.costUsd)}; cache hit {pct(report.totals.cacheHitRate)}; {report.totals.turns} timed turns; mean {report.totals.meanTurnMs === null ? "Unknown" : `${(report.totals.meanTurnMs / 1000).toFixed(2)} s`}.</p><p>Known-price subtotal {cost(report.totals.pricedCostUsd)}. {report.totals.unpricedTokens.toLocaleString()} tokens lack explicit prices. Subscription fees are not inferred from tokens.</p></section>
+      {report.routerSavings && <section aria-label="Auto-Router Savings"><h2>Auto-Router Savings</h2>
+        {report.routerSavings.routedTurns === 0
+          ? <p className="muted">No auto-routed turns recorded for these filters.</p>
+          : <>
+            <div className="stats">
+              <div className="badge-card"><b>Estimated savings</b><span className="stat-n">{cost(report.routerSavings.savedUsd)}</span><span className="muted small">{report.routerSavings.savingsPercent.toFixed(1)}% vs baseline ({cost(report.routerSavings.baselineCostUsd)})</span></div>
+              <div className="badge-card"><b>Routed turns</b><span className="stat-n">{report.routerSavings.routedTurns.toLocaleString()}</span><span className="muted small">Actual cost {cost(report.routerSavings.actualCostUsd)}</span></div>
+              <div className="badge-card"><b>Tier breakdown</b><span className="stat-n">{report.routerSavings.tiers.fast} fast / {report.routerSavings.tiers.balanced} balanced / {report.routerSavings.tiers.premium} premium</span><span className="muted small">Local complexity routing</span></div>
+            </div>
+            {report.routerSavings.byModel.length > 0 && <table aria-label="Auto-Router Savings breakdown"><thead><tr><th>Model</th><th>Routed turns</th><th>Fast</th><th>Balanced</th><th>Premium</th><th>Actual cost</th><th>Baseline cost</th><th>Saved</th><th>Savings %</th></tr></thead><tbody>{report.routerSavings.byModel.map((m) => <tr key={m.model}><th>{m.model}</th><td>{m.turns}</td><td>{m.tiers.fast}</td><td>{m.tiers.balanced}</td><td>{m.tiers.premium}</td><td>{cost(m.actualCostUsd)}</td><td>{cost(m.baselineCostUsd)}</td><td>{cost(m.savedUsd)}</td><td>{m.savingsPercent.toFixed(1)}%</td></tr>)}</tbody></table>}
+          </>}
+      </section>}
       {report.stats && <section aria-label="Badges"><h2>Badges</h2>
         <div className="stats">{report.stats.badges.map((b) => <div key={b.name} className={b.earned ? "badge-card earned" : "badge-card"} data-badge={b.name}>
           <b>{b.name}</b><span className="muted small">{b.rule}</span><span>{b.line}</span><span className="stat-n badge-progress">{b.progress}</span></div>)}</div>

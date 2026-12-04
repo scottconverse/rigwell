@@ -93,6 +93,8 @@ export function decide(tool: string, input: Record<string, unknown>, ctx: Permis
     case "UpdateTask":
     case "DeleteTask":
     case "ListTasks":
+    case "SetPrAutofix":
+    case "SetWorkstreamPrAutofix":
       return { decision: "allow" };
     case "load_tools":
     case "ToolSearch":

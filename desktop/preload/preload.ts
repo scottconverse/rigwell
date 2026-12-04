@@ -39,6 +39,9 @@ const api = {
     onStatus: (cb: Cb<{ state: string; error?: string }>) => on("daemon:status", cb),
   },
   view: { set: (sessionId: string | null): Promise<void> => ipcRenderer.invoke("view:set", sessionId) },
+  openNewWindow: (route?: string): Promise<{ id: number; route: string }> => ipcRenderer.invoke("window:openNew", route),
+  getTileState: (): Promise<import("../main/window-manager.ts").TileState> => ipcRenderer.invoke("window:getTileState"),
+  updateTileState: (state: Partial<import("../main/window-manager.ts").TileState>): Promise<import("../main/window-manager.ts").TileState> => ipcRenderer.invoke("window:updateTileState", state),
   remoteView: {
     open: (machine: string, port: number, kind: "browser" | "desktop"): Promise<{ id: string; url?: string }> => ipcRenderer.invoke("remoteView:open", machine, port, kind),
     receive: (id: string): Promise<void> => ipcRenderer.invoke("remoteView:receive", id),

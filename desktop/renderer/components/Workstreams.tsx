@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentEntry, Workstream, WorkstreamEvent, WorkstreamMessage } from "../../../src/workstreams/store.ts";
 import { workstreamMessageStatus } from "../../../src/workstreams/message-status.ts";
 import { useApp } from "../lib/app-model.ts";
-import { DaemonConn, RpcFailure } from "../lib/rpc.ts";
+import { DaemonConn, RpcFailure, bridge } from "../lib/rpc.ts";
 import { SessionController, type Prompt } from "../lib/session.ts";
 import { Dialog } from "./Dialogs.tsx";
 import { Prompts } from "./Prompts.tsx";
@@ -11,7 +11,7 @@ import { live } from "./SessionScreen.tsx";
 
 interface Detail { workstream: Workstream; roster: AgentEntry[]; messages: WorkstreamMessage[]; events: WorkstreamEvent[]; pendingPrompts: (Omit<Prompt, "resolve"> & { agentId: string })[] }
 
-export function Workstreams({ id, go }: { id?: string; go(route: string): void }) {
+export function Workstreams({ id, go, onOpenSplit }: { id?: string; go(route: string): void; onOpenSplit?: (sessionId: string) => void }) {
   const a = useApp(), conn = useRef<DaemonConn | undefined>(undefined);
   const [rows, setRows] = useState<(Workstream & { agentCount: number })[]>([]), [detail, setDetail] = useState<Detail>();
   const [error, setError] = useState(""), [loaded, setLoaded] = useState(false);
@@ -66,8 +66,12 @@ export function Workstreams({ id, go }: { id?: string; go(route: string): void }
       setResuming(false);
     }
   };
-  const open = async (agent: { sessionId: string; cwd: string; name: string }) => {
-    try { if (!live.has(agent.sessionId)) live.set(agent.sessionId, await SessionController.resume(agent.sessionId, agent.cwd, { title: agent.name })); go(`/sessions/${agent.sessionId}`); }
+  const open = async (agent: { sessionId: string; cwd: string; name: string }, split = false) => {
+    try {
+      if (!live.has(agent.sessionId)) live.set(agent.sessionId, await SessionController.resume(agent.sessionId, agent.cwd, { title: agent.name }));
+      if (split && onOpenSplit) onOpenSplit(agent.sessionId);
+      else go(`/sessions/${agent.sessionId}`);
+    }
     catch (e) { setError((e as Error).message); }
   };
   const w = detail?.workstream, archived = w?.state === "archived";
@@ -75,6 +79,8 @@ export function Workstreams({ id, go }: { id?: string; go(route: string): void }
   return <div className="page">
     <header className="page-head">{id && <button onClick={() => go("/workstreams")}>Back</button>}<h1>{w?.title ?? "Workstreams"}</h1><span className="spacer" />
       {w && <><span className="badge">{w.state}</span><button onClick={() => void open({ sessionId: w.leadSessionId, cwd: w.cwd, name: w.title })}>Open lead</button>
+        {onOpenSplit && <button onClick={() => void open({ sessionId: w.leadSessionId, cwd: w.cwd, name: w.title }, true)}>Lead in split</button>}
+        <button onClick={() => void bridge()?.openNewWindow?.(id ? `/workstreams/${id}` : "/workstreams")}>New window</button>
         <button disabled={archived} onClick={() => { setBudgetStatus(""); setBudgetError(""); if (w.state === "paused") { setLimits([w.budget?.maxTokens, w.budget?.maxCostUsd, w.budget?.maxWallMinutes].map((v) => v == null ? "" : String(v))); setBudget(true); } else void act("pause_workstream"); }}>{w.state === "paused" ? "Resume" : "Pause"}</button>
         <button disabled={archived} onClick={() => { setCleanup(false); setArchive("workstream"); }}>Archive workstream</button></>}
     </header>
@@ -89,7 +95,7 @@ export function Workstreams({ id, go }: { id?: string; go(route: string): void }
         {r.writeFiles && <p className="small">{r.writeFiles.length ? `Approved write files: ${r.writeFiles.join(", ")}` : "Read-only assignment"}</p>}
         {(detail.events ?? []).filter((event) => event.type === "member_write_denied" && event.agentId === r.agentId).slice(-1).map((event) =>
           <p className="small" key={event.id}>Write denied: {Array.isArray(event.paths) ? event.paths.join(", ") : "outside the approved assignment"}</p>)}
-        <div className="row"><button onClick={() => void open(r)}>Open transcript</button><button disabled={archived || r.status === "archived"} onClick={() => { setText(""); setMessageTo(r); }}>Message</button><button disabled={archived || r.status === "archived"} onClick={() => void act("workstream_interrupt", { agentId: r.agentId })}>Interrupt</button><button disabled={r.status === "archived"} onClick={() => { setCleanup(false); setArchive(r); }}>Archive</button></div>
+        <div className="row"><button onClick={() => void open(r)}>Open transcript</button>{onOpenSplit && <button onClick={() => void open(r, true)}>Open in split pane</button>}<button disabled={archived || r.status === "archived"} onClick={() => { setText(""); setMessageTo(r); }}>Message</button><button disabled={archived || r.status === "archived"} onClick={() => void act("workstream_interrupt", { agentId: r.agentId })}>Interrupt</button><button disabled={r.status === "archived"} onClick={() => { setCleanup(false); setArchive(r); }}>Archive</button></div>
       </li>)}</ul>
       {id && <SharedFiles conn={conn.current} id={id} refresh={detail} />}
       {!!detail.pendingPrompts.length && <section aria-label="Member prompts"><h2>Waiting for your answer</h2><Prompts prompts={detail.pendingPrompts.map((p) => ({ ...p, resolve() {} }))} onAnswer={(requestId, answer) => { const p = detail.pendingPrompts.find((p) => p.requestId === requestId)!; void act("workstream_answer_request", { agentId: p.agentId, requestId, answer }); }} /></section>}

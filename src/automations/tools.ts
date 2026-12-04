@@ -186,37 +186,73 @@ export function automationTools(svc: Service): Tool[] {
     name: "Loop",
     category: "other",
     description:
-      "Repeat a prompt in this session on an interval. action \"start\" needs `interval` (30m, 2h; minutes 1,2,3,4,5,6,10,12,15,20,30 or hours 1,2,3,4,6,8,12,24) " +
-      "and optionally `prompt` (without one, loop.md from the project, then the Rigwell home, is used). The prompt is added to this session only while it is open " +
-      "and idle; a tick is skipped when the previous prompt is still waiting. action \"list\" shows this session's loops; \"stop\" ends one (`id`) or all (`id: \"all\"`).",
+      "Repeat a prompt in this session on an interval, or attach a continuous session goal. action \"start\" needs `interval` (30m, 2h; minutes 1,2,3,4,5,6,10,12,15,20,30 or hours 1,2,3,4,6,8,12,24) " +
+      "and optionally `prompt` (without one, loop.md from the project, then the Rigwell home, is used) and `maxContinuations`. The prompt is added to this session only while it is open " +
+      "and idle; a tick is skipped when the previous prompt is still waiting. action \"goal\" sets (with `prompt`, optional `maxContinuations` and `stopPhrase`) or reads the continuous session goal; " +
+      "action \"cancel_goal\" cancels it. action \"list\" shows this session's loops and goal; \"stop\" ends one (`id`), `id: \"goal\"`, or all (`id: \"all\"`).",
     inputSchema: {
       type: "object",
-      properties: { action: { type: "string", enum: ["start", "list", "stop"] }, interval: { type: "string" }, prompt: { type: "string" }, id: { type: "string" } },
+      properties: {
+        action: { type: "string", enum: ["start", "list", "stop", "goal", "cancel_goal"] },
+        interval: { type: "string" },
+        prompt: { type: "string" },
+        id: { type: "string" },
+        maxContinuations: { type: "number", description: "Maximum automatic continuations (positive integer)." },
+        stopPhrase: { type: "string", description: "Phrase that marks a session goal complete (default GOAL_COMPLETE)." },
+      },
       required: ["action"],
     },
     async run(input, ctx) {
       return await guard(() => {
         const mine = () => svc.crons.list({ sessionId: ctx.sessionId }).filter((c) => c.source === "loop_command");
+        const parseMax = (): number | undefined => {
+          if (input.maxContinuations === undefined) return undefined;
+          const n = Number(input.maxContinuations);
+          if (!Number.isInteger(n) || n < 1) throw new Error("maxContinuations must be a positive integer");
+          return n;
+        };
         switch (input.action) {
           case "start": {
             const interval = str(input.interval);
             if (!interval) return fail("interval is required, for example 30m or 2h");
             const prompt = str(input.prompt) ?? defaultLoopPrompt(ctx.cwd);
             if (!prompt) return fail("No prompt given and no loop.md found in the project or the Rigwell home.");
+            const maxContinuations = parseMax();
             const expression = loopIntervalToCron(interval, new Date(svc.clock.now()));
-            const c = svc.emitCron(svc.crons.create({ sessionId: ctx.sessionId, prompt, expression, source: "loop_command", recurring: true }));
-            return ok({ id: c.id, expression: c.schedule.expression, nextRunAt: c.schedule.nextRunAt, note: "Loops fire only while the Rigwell daemon runs and this session is open." });
+            const c = svc.emitCron(svc.crons.create({ sessionId: ctx.sessionId, prompt, expression, source: "loop_command", recurring: true, maxContinuations }));
+            return ok({ id: c.id, expression: c.schedule.expression, nextRunAt: c.schedule.nextRunAt, ...(c.maxContinuations !== undefined ? { maxContinuations: c.maxContinuations } : {}), note: "Loops fire only while the Rigwell daemon runs and this session is open." });
           }
-          case "list": return ok({ loops: mine().map((c: CronRecord) => ({ id: c.id, status: c.status, expression: c.schedule.expression, nextRunAt: c.schedule.nextRunAt, fireCount: c.stats.fireCount, prompt: c.prompt.slice(0, 200) })) });
+          case "list": return ok({
+            loops: mine().map((c: CronRecord) => ({ id: c.id, status: c.status, expression: c.schedule.expression, nextRunAt: c.schedule.nextRunAt, fireCount: c.stats.fireCount, ...(c.maxContinuations !== undefined ? { maxContinuations: c.maxContinuations } : {}), prompt: c.prompt.slice(0, 200) })),
+            goal: svc.crons.getSessionGoal(ctx.sessionId),
+          });
+          case "goal": {
+            const prompt = str(input.prompt);
+            if (!prompt) return ok({ goal: svc.crons.getSessionGoal(ctx.sessionId) });
+            const maxContinuations = parseMax();
+            const stopPhrase = str(input.stopPhrase);
+            const goal = svc.crons.setSessionGoal(ctx.sessionId, { prompt, maxContinuations, stopPhrase });
+            return ok({ goal });
+          }
+          case "cancel_goal": {
+            const goal = svc.crons.cancelSessionGoal(ctx.sessionId);
+            if (!goal) return fail("No session goal in this session.");
+            return ok({ goal });
+          }
           case "stop": {
             const id = str(input.id);
-            if (!id) return fail("id is required (a loop id, or \"all\")");
+            if (!id) return fail("id is required (a loop id, \"goal\", or \"all\")");
+            if (id === "goal") {
+              const goal = svc.crons.cancelSessionGoal(ctx.sessionId);
+              if (!goal) return fail("No session goal in this session.");
+              return ok({ goal });
+            }
             const targets = id === "all" ? mine() : mine().filter((c) => c.id === id);
             if (!targets.length) return fail(id === "all" ? "No loops in this session." : `No loop ${id} in this session.`);
             for (const c of targets) svc.emitCron(svc.crons.delete(c.id));
             return ok(`Stopped ${targets.length} loop${targets.length === 1 ? "" : "s"}.`);
           }
-          default: return fail("action must be start, list or stop");
+          default: return fail("action must be start, list, stop, goal or cancel_goal");
         }
       })();
     },

@@ -18,11 +18,12 @@ export const estimateTokens = (chars: number) => Math.ceil(chars / 4);
  *   script_only: system 5,360, tools 7,863 (Script script_job)
  * Gap wave: LS, FetchUrl, TaskOutput and TaskStop joined the direct tools (21,019 chars), and TaskOutput and TaskStop the
  * Script-mode top level (9,148 chars); the budgets above were raised by about 10 percent on purpose.
+ * Tier 1 parity wave: WebSearch and GenerateDroid joined the direct tools (25,740 chars); direct_only.toolsChars raised by ~10%.
  * Context blocks (environment, session, todos) depend on the machine, so their cap is measured in an empty
  * non-git temp directory (533 chars at Phase 3) with room for longer OS and PATH strings.
  */
 export const BASE_PROMPT_BUDGET = {
-  direct_only: { systemChars: 5_620, toolsChars: 23_200 },
+  direct_only: { systemChars: 5_620, toolsChars: 28_300 },
   script_only: { systemChars: 5_900, toolsChars: 10_100 },
   /** Environment + session + todos blocks of the first user message in an empty temp directory. */
   contextChars: 1_000,

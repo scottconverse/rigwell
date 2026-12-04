@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useApp } from "../lib/app-model.ts";
+import type { Machine } from "../../../src/machines/store.ts";
+import { app, useApp } from "../lib/app-model.ts";
 import { draftFor, homeRoute, loadRole, ROLES, saveRole, TEMPLATES, type Role, type WsTemplate } from "../lib/workstream-templates.ts";
 import { useAddFolder } from "./Home.tsx";
 
@@ -14,8 +15,15 @@ export function WorkstreamNew({ go }: { go(route: string): void }) {
   const [name, setName] = useState("");
   const [folder, setFolder] = useState(a.recentFolders[0] ?? "");
   const [folderOpen, setFolderOpen] = useState(false);
+  const [machine, setMachine] = useState("");
+  const [machines, setMachines] = useState<Machine[]>([]);
   const [error, setError] = useState("");
   const roleWrap = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (a.daemon.state !== "running") return;
+    void app.request("machine_list").then((r) => setMachines(r.machines ?? [])).catch(() => {});
+  }, [a.daemon.state]);
 
   useEffect(() => {
     if (!roleOpen) return;
@@ -49,7 +57,7 @@ export function WorkstreamNew({ go }: { go(route: string): void }) {
   };
   const create = () => {
     if (!folder) { setError("Choose a folder first."); return; }
-    go(homeRoute(folder, draftFor(name, role, template)));
+    go(homeRoute(folder, draftFor(name, role, template), machine || undefined));
   };
 
   if (!picked) return (
@@ -103,17 +111,43 @@ export function WorkstreamNew({ go }: { go(route: string): void }) {
           <h2>Where should it run?</h2>
           <div className="card">
             <label className="ws-label">WHERE IT RUNS</label>
-            <select aria-label="Where it runs" disabled><option>Local</option></select>
+            <select
+              aria-label="Where it runs"
+              value={machine}
+              onChange={(e) => {
+                const nextMachine = e.target.value;
+                setMachine(nextMachine);
+                setFolder(nextMachine ? "" : a.recentFolders[0] ?? "");
+                setFolderOpen(false);
+                setError("");
+              }}
+            >
+              <option value="">Local</option>
+              {machines.map((m) => (
+                <option key={m.name} value={m.name} disabled={!m.build}>
+                  {m.name}{m.build ? "" : " (bootstrap required)"}
+                </option>
+              ))}
+            </select>
             <label className="ws-label">WORKING DIRECTORY</label>
-            <span className="chip-wrap">
-              <button className="chip" aria-label="Working directory" aria-haspopup="listbox" onClick={() => setFolderOpen(!folderOpen)}>{folder || "Choose a folder"}</button>
-              {folderOpen && (
-                <div className="menu" role="listbox">
-                  {a.recentFolders.map((f) => <button key={f} role="option" aria-selected={f === folder} className="menu-item" onClick={() => { setFolder(f); setFolderOpen(false); setError(""); }}>{f}</button>)}
-                  <button className="menu-item" role="option" onClick={() => void adder.pick()}>+ Add new project</button>
-                </div>
-              )}
-            </span>
+            {machine ? (
+              <input
+                aria-label="Remote working directory"
+                value={folder}
+                placeholder="Working folder on the remote machine"
+                onChange={(e) => { setFolder(e.target.value); setError(""); }}
+              />
+            ) : (
+              <span className="chip-wrap">
+                <button className="chip" aria-label="Working directory" aria-haspopup="listbox" onClick={() => setFolderOpen(!folderOpen)}>{folder || "Choose a folder"}</button>
+                {folderOpen && (
+                  <div className="menu" role="listbox">
+                    {a.recentFolders.map((f) => <button key={f} role="option" aria-selected={f === folder} className="menu-item" onClick={() => { setFolder(f); setFolderOpen(false); setError(""); }}>{f}</button>)}
+                    <button className="menu-item" role="option" onClick={() => void adder.pick()}>+ Add new project</button>
+                  </div>
+                )}
+              </span>
+            )}
             <div className="hint">The orchestrator begins in this folder, and so do agents on this machine.</div>
           </div>
           {error && <div className="ws-error">{error}</div>}
