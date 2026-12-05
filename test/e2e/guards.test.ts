@@ -55,16 +55,25 @@ describe("silent stream", () => {
     expect(msgs.map((m) => m.content)).toEqual([[{ type: "text", text: "recovered after the silence" }]]);
   }, 20_000);
 
-  test("the idle limit is vendor-hosted 240 s only for api.anthropic.com; custom models use llmRequestTimeout", async () => {
-    const { resolveGuards, VENDOR_ANTHROPIC_IDLE_MS, DEFAULT_LLM_REQUEST_TIMEOUT_MS } = await import("../../src/agent/guards.ts");
+  test("the idle limit is vendor-hosted 240 s for api.anthropic.com; custom models default to 120 s capped by llmRequestTimeout", async () => {
+    const { resolveGuards, VENDOR_ANTHROPIC_IDLE_MS, DEFAULT_STREAM_IDLE_MS, DEFAULT_LLM_REQUEST_TIMEOUT_MS } = await import("../../src/agent/guards.ts");
     const hosted: any = { id: "a", model: "m", displayName: "a", provider: "anthropic", baseUrl: "https://api.anthropic.com" };
     const custom: any = { ...hosted, baseUrl: "http://127.0.0.1:9" };
     expect(resolveGuards({}, hosted).streamIdleTimeoutMs).toBe(VENDOR_ANTHROPIC_IDLE_MS);
-    expect(resolveGuards({}, custom).streamIdleTimeoutMs).toBe(DEFAULT_LLM_REQUEST_TIMEOUT_MS);
+    expect(resolveGuards({}, custom).streamIdleTimeoutMs).toBe(DEFAULT_STREAM_IDLE_MS);
+    expect(resolveGuards({}, custom).hardResponseLimitMs).toBe(DEFAULT_LLM_REQUEST_TIMEOUT_MS);
     expect(resolveGuards({ llmRequestTimeout: 90_000 }, custom).streamIdleTimeoutMs).toBe(90_000);
     expect(resolveGuards({ llmRequestTimeout: 90_000 }, custom).hardResponseLimitMs).toBe(90_000);
     expect(resolveGuards({ loopGuards: { streamIdleTimeoutMs: 5 } }, hosted).streamIdleTimeoutMs).toBe(5);
   });
+
+  test("repeatedly silent streams stop after 2 attempts (1 retry) so fallback models can take over", async () => {
+    const s = await setup([{ hang: true }, { hang: true }, { text: "never reached" }], { loopGuards: { streamIdleTimeoutMs: 250 } });
+    await s.c.turn("hello");
+    expect(s.server.requests.length).toBe(2);
+    expect(s.c.notes().filter((n) => n.type === "llm_retry").map((n) => n.reason)).toEqual(["timeout"]);
+    expect(completed(s.c).reason).toBe("model_provider_unreachable");
+  }, 20_000);
 });
 
 describe("hard response time limit", () => {

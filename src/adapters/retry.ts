@@ -57,6 +57,7 @@ export async function* streamWithRetry(
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let emptyRetries = 0;
   let hardCuts = 0;
+  let idleCuts = 0;
   const noVisible = (c: ContentBlock[]) => !c.some((b) => (b.type === "text" && b.text.trim() !== "") || b.type === "tool_use");
 
   for (let attempt = 1; ; attempt++) {
@@ -76,6 +77,10 @@ export async function* streamWithRetry(
         hardCuts++;
         const grace = opts.hardLimitGraceMs ?? 60_000;
         if (hardCuts >= 2 || (e.opts.elapsedMs ?? 0) > (e.opts.limitMs ?? 0) + grace) throw e;
+      } else if (e.opts.cause === "idle") {
+        // Silent/stalled stream: at most 2 attempts (1 retry) so auto-router / fallback models take over promptly.
+        idleCuts++;
+        if (idleCuts >= 2) throw e;
       }
       const reason = reasonOf(e);
       const max = reason === "rate_limited" ? profile.rateLimitAttempts : profile.attempts;
