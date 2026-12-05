@@ -2,7 +2,7 @@
 import type { ModelConfig, ToolUseBlock } from "../core/types.ts";
 
 export interface GuardConfig {
-  /** Stream silent this long: dropped and retried. 240 s for the vendor's hosted Anthropic stream, else llmRequestTimeout. */
+  /** Stream silent this long: dropped and retried. 240 s for vendor-hosted Anthropic, else 120 s (capped by llmRequestTimeout). */
   streamIdleTimeoutMs: number;
   /** One response may take this long (hard time limit); only the first cut is retried. */
   hardResponseLimitMs: number;
@@ -19,6 +19,7 @@ export interface GuardConfig {
 }
 
 export const VENDOR_ANTHROPIC_IDLE_MS = 240_000;
+export const DEFAULT_STREAM_IDLE_MS = 120_000;
 export const DEFAULT_LLM_REQUEST_TIMEOUT_MS = 600_000;
 
 export const DEFAULT_GUARDS = {
@@ -49,7 +50,9 @@ export function resolveGuards(s: GuardSettings | undefined, model?: ModelConfig)
   const requestTimeout = posInt(s?.llmRequestTimeout) ? s!.llmRequestTimeout! : DEFAULT_LLM_REQUEST_TIMEOUT_MS;
   const idle = posInt(o.streamIdleTimeoutMs)
     ? o.streamIdleTimeoutMs
-    : model && isVendorHostedAnthropic(model) ? VENDOR_ANTHROPIC_IDLE_MS : requestTimeout;
+    : model && isVendorHostedAnthropic(model)
+      ? VENDOR_ANTHROPIC_IDLE_MS
+      : Math.min(DEFAULT_STREAM_IDLE_MS, requestTimeout);
   const pick = <K extends keyof typeof DEFAULT_GUARDS>(k: K): number => (posInt(o[k]) ? (o[k] as number) : DEFAULT_GUARDS[k]);
   return {
     streamIdleTimeoutMs: idle,
