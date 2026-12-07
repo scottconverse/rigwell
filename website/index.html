@@ -26,6 +26,7 @@
     <button class="menu-toggle" aria-expanded="false" aria-controls="navigation">MENU <span aria-hidden="true">+</span></button>
     <nav id="navigation" aria-label="Main navigation">
       <a href="#factory">Factory</a>
+      <a href="#architecture">Architecture</a>
       <a href="#models">Models</a>
       <a href="#workflows">Workflows</a>
       <a href="#platforms">Downloads</a>
@@ -276,6 +277,245 @@
           <a class="arrow-link" href="{{BASE}}docs/wiki.html">WIKI &amp; EVALS <span aria-hidden="true">→</span></a>
         </div>
       </article>
+    </div>
+  </section>
+
+  <!-- 4B. UNDER THE HOOD: SYSTEM ARCHITECTURE & TECHNOLOGY STACK -->
+  <section id="architecture" class="section wrap" aria-labelledby="arch-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>UNDER THE HOOD</p>
+        <h2 id="arch-title">Built like systems software.<br>Inspectable end to end.</h2>
+      </div>
+      <p class="section-lead">One local TypeScript/Bun daemon owns sessions, worktrees, routing, and policy—with just five core runtime dependencies and an explicit JSON-RPC 2.0 boundary between UI and execution.</p>
+    </div>
+
+    <!-- Precision Vector Architecture Drawing -->
+    <figure class="arch-schematic">
+      <div class="frame-chrome">
+        <span class="frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="frame-title">rigwell / system-architecture.svg — local daemon topology</span>
+        <span class="frame-badge">BUN 1.4 · ELECTRON 42 · JSON-RPC 2.0</span>
+      </div>
+      <div class="arch-svg-wrap">
+        <svg viewBox="0 0 1120 500" width="1120" height="500" role="img" aria-label="Rigwell system architecture diagram showing Clients connecting over Unix Domain Socket, JSON-RPC 2.0, and WebSocket to the local Bun/TypeScript Daemon, which orchestrates Sessions, Workstreams, Missions, Auto-Model Router, Automations, and Review Layers over Model Adapters, WASM/CDP/MCP Tools, Local JSONL/SQLite/Git Storage, and Remote SSH Workers.">
+          <defs>
+            <pattern id="archGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+              <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1"/>
+            </pattern>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b8ef2"/>
+            </marker>
+            <marker id="arrowDim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#706b68"/>
+            </marker>
+          </defs>
+
+          <!-- Background -->
+          <rect width="1120" height="500" fill="#121110"/>
+          <rect width="1120" height="500" fill="url(#archGrid)"/>
+
+          <!-- LAYER 1: CLIENTS -->
+          <text x="32" y="34" fill="#8e8986" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="11" letter-spacing="1.6">01 · CLIENT SURFACES</text>
+          <g font-family="ui-monospace,Menlo,Consolas,monospace">
+            <rect x="32" y="48" width="246" height="62" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="48" y="73" fill="#f4f2f0" font-size="13" font-weight="700">Desktop App</text>
+            <text x="48" y="93" fill="#9a9592" font-size="10.5">Electron 42 · React 19 · xterm</text>
+
+            <rect x="298" y="48" width="246" height="62" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="314" y="73" fill="#f4f2f0" font-size="13" font-weight="700">Terminal UI (TUI)</text>
+            <text x="314" y="93" fill="#9a9592" font-size="10.5">Interactive shell · Worktrees</text>
+
+            <rect x="564" y="48" width="246" height="62" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="580" y="73" fill="#f4f2f0" font-size="13" font-weight="700">Headless CLI</text>
+            <text x="580" y="93" fill="#9a9592" font-size="10.5">exec · doctor · mcp · loop</text>
+
+            <rect x="830" y="48" width="258" height="62" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="846" y="73" fill="#f4f2f0" font-size="13" font-weight="700">ACP &amp; TypeScript SDK</text>
+            <text x="846" y="93" fill="#9a9592" font-size="10.5">stream-json · Editor bridges</text>
+          </g>
+
+          <!-- TRANSPORT BUS -->
+          <line x1="155" y1="110" x2="155" y2="146" stroke="#6b8ef2" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <line x1="421" y1="110" x2="421" y2="146" stroke="#6b8ef2" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <line x1="687" y1="110" x2="687" y2="146" stroke="#6b8ef2" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <line x1="959" y1="110" x2="959" y2="146" stroke="#6b8ef2" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+          <rect x="32" y="148" width="1056" height="30" rx="5" fill="#16213a" stroke="#3b6fe0" stroke-width="1.2"/>
+          <text x="560" y="167" text-anchor="middle" fill="#b7ceff" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="11.5" font-weight="600" letter-spacing="0.8">IPC TRANSPORT · UNIX DOMAIN SOCKET (daemon.sock) · JSON-RPC 2.0 · NDJSON STDIO · LOCAL WEBSOCKET</text>
+
+          <line x1="560" y1="178" x2="560" y2="206" stroke="#6b8ef2" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+          <!-- LAYER 2: CORE DAEMON -->
+          <rect x="32" y="208" width="1056" height="142" rx="8" fill="#171615" stroke="#3b6fe0" stroke-width="1.4"/>
+          <text x="50" y="232" fill="#93b8ff" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1.4">02 · RIGWELL LOCAL DAEMON (BUN 1.4.4 + TYPESCRIPT 5.8 · YOUR MACHINE)</text>
+          <text x="1070" y="232" text-anchor="end" fill="#8e8986" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="10.5">src/daemon/ · src/agent/</text>
+
+          <g font-family="ui-monospace,Menlo,Consolas,monospace">
+            <rect x="50" y="246" width="160" height="86" rx="5" fill="#1f1d1b" stroke="#33302d"/>
+            <text x="62" y="268" fill="#ffffff" font-size="12" font-weight="700">Agent Loop</text>
+            <text x="62" y="287" fill="#a39e9b" font-size="10">Context compaction</text>
+            <text x="62" y="303" fill="#a39e9b" font-size="10">Prefix cache monitor</text>
+            <text x="62" y="319" fill="#5ee2a2" font-size="10">Idle &amp; retry guards</text>
+
+            <rect x="222" y="246" width="160" height="86" rx="5" fill="#1f1d1b" stroke="#33302d"/>
+            <text x="234" y="268" fill="#ffffff" font-size="12" font-weight="700">Workstreams</text>
+            <text x="234" y="287" fill="#a39e9b" font-size="10">Lead + workers</text>
+            <text x="234" y="303" fill="#a39e9b" font-size="10">Isolated worktrees</text>
+            <text x="234" y="319" fill="#a39e9b" font-size="10">Write-scope fences</text>
+
+            <rect x="394" y="246" width="160" height="86" rx="5" fill="#1f1d1b" stroke="#33302d"/>
+            <text x="406" y="268" fill="#ffffff" font-size="12" font-weight="700">Missions</text>
+            <text x="406" y="287" fill="#a39e9b" font-size="10">features.json plans</text>
+            <text x="406" y="303" fill="#a39e9b" font-size="10">Separate validator</text>
+            <text x="406" y="319" fill="#a39e9b" font-size="10">Readiness reports</text>
+
+            <rect x="566" y="246" width="160" height="86" rx="5" fill="#1f1d1b" stroke="#33302d"/>
+            <text x="578" y="268" fill="#ffffff" font-size="12" font-weight="700">Model Router</text>
+            <text x="578" y="287" fill="#a39e9b" font-size="10">Local auto-scoring</text>
+            <text x="578" y="303" fill="#a39e9b" font-size="10">Per-model effort</text>
+            <text x="578" y="319" fill="#93b8ff" font-size="10">Ordered fallbacks</text>
+
+            <rect x="738" y="246" width="160" height="86" rx="5" fill="#1f1d1b" stroke="#33302d"/>
+            <text x="750" y="268" fill="#ffffff" font-size="12" font-weight="700">Review &amp; Safety</text>
+            <text x="750" y="287" fill="#a39e9b" font-size="10">Tree-sitter layers</text>
+            <text x="750" y="303" fill="#a39e9b" font-size="10">PR Auto-Fix</text>
+            <text x="750" y="319" fill="#fbbf24" font-size="10">Secret &amp; spend caps</text>
+
+            <rect x="910" y="246" width="160" height="86" rx="5" fill="#1f1d1b" stroke="#33302d"/>
+            <text x="922" y="268" fill="#ffffff" font-size="12" font-weight="700">Automations</text>
+            <text x="922" y="287" fill="#a39e9b" font-size="10">Cron &amp; rigwell loop</text>
+            <text x="922" y="303" fill="#a39e9b" font-size="10">Automation Memory</text>
+            <text x="922" y="319" fill="#a39e9b" font-size="10">127.0.0.1 webhooks</text>
+          </g>
+
+          <!-- Connectors to Layer 3 -->
+          <line x1="155" y1="350" x2="155" y2="390" stroke="#706b68" stroke-width="1.5" marker-end="url(#arrowDim)"/>
+          <line x1="421" y1="350" x2="421" y2="390" stroke="#706b68" stroke-width="1.5" marker-end="url(#arrowDim)"/>
+          <line x1="687" y1="350" x2="687" y2="390" stroke="#706b68" stroke-width="1.5" marker-end="url(#arrowDim)"/>
+          <line x1="959" y1="350" x2="959" y2="390" stroke="#706b68" stroke-width="1.5" marker-end="url(#arrowDim)"/>
+
+          <!-- LAYER 3: EXECUTION, TOOLS, STORAGE & REMOTES -->
+          <text x="32" y="382" fill="#8e8986" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="11" letter-spacing="1.6">03 · ADAPTERS, TOOLS, STORAGE &amp; REMOTE MACHINES</text>
+          <g font-family="ui-monospace,Menlo,Consolas,monospace">
+            <rect x="32" y="394" width="246" height="80" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="48" y="418" fill="#f4f2f0" font-size="12.5" font-weight="700">Model Adapters</text>
+            <text x="48" y="438" fill="#9a9592" font-size="10">Ollama · llama.cpp · LM Studio</text>
+            <text x="48" y="455" fill="#9a9592" font-size="10">Anthropic · OpenAI · Gemini · Bedrock</text>
+
+            <rect x="298" y="394" width="246" height="80" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="314" y="418" fill="#f4f2f0" font-size="12.5" font-weight="700">Execution &amp; Tools</text>
+            <text x="314" y="438" fill="#9a9592" font-size="10">QuickJS WASM · ripgrep · Shell</text>
+            <text x="314" y="455" fill="#9a9592" font-size="10">MCP Servers · Browser QA (CDP)</text>
+
+            <rect x="564" y="394" width="246" height="80" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="580" y="418" fill="#f4f2f0" font-size="12.5" font-weight="700">Local State (~/.rigwell)</text>
+            <text x="580" y="438" fill="#9a9592" font-size="10">JSONL Transcripts · SQLite Index</text>
+            <text x="580" y="455" fill="#9a9592" font-size="10">OS Keychain · Plain Git Worktrees</text>
+
+            <rect x="830" y="394" width="258" height="80" rx="6" fill="#1b1a18" stroke="#302d2b"/>
+            <text x="846" y="418" fill="#f4f2f0" font-size="12.5" font-weight="700">Remote &amp; Code Hosts</text>
+            <text x="846" y="438" fill="#9a9592" font-size="10">SSH + SFTP Remote Workers</text>
+            <text x="846" y="455" fill="#9a9592" font-size="10">GitHub · GitLab · Bitbucket · AzDO</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>Every client connects to one local Bun daemon over Unix sockets or JSON-RPC 2.0. Repositories stay standard Git branches and worktrees; credentials stay in your OS keychain.</figcaption>
+    </figure>
+
+    <!-- Technology Stack Grid -->
+    <div class="tech-grid" aria-label="Rigwell technology stack">
+      <article class="tech-card">
+        <span class="tech-label">CORE DAEMON &amp; CLI</span>
+        <h3>Bun 1.4.4 + TypeScript 5.8</h3>
+        <p>Strict ESM TypeScript with zero web framework bloat—only 5 runtime npm dependencies in the core daemon. Fast startup for headless <code>exec</code> and background loops.</p>
+      </article>
+      <article class="tech-card">
+        <span class="tech-label">DESKTOP RENDERER</span>
+        <h3>Electron 42 + React 19</h3>
+        <p>Multi-window, split-pane desktop shell hardened with <code>@electron/fuses</code>, paired with <code>xterm.js 5.5</code>, <code>TipTap 3</code>, <code>Shiki 4.5</code>, <code>Mermaid 12</code>, and <code>KaTeX</code>.</p>
+      </article>
+      <article class="tech-card">
+        <span class="tech-label">SANDBOX &amp; DIFF ENGINE</span>
+        <h3>QuickJS WASM + Tree-sitter</h3>
+        <p>In-process <code>quickjs-emscripten</code> runs agent scripts without touching host memory; <code>@vscode/tree-sitter-wasm</code> powers semantic PR Layer Manifests and moved-code diffing.</p>
+      </article>
+      <article class="tech-card">
+        <span class="tech-label">PROTOCOL &amp; TRANSPORT</span>
+        <h3>JSON-RPC 2.0, ACP &amp; SSH</h3>
+        <p>Local Unix domain sockets (<code>daemon.sock</code>), NDJSON stdio for scripts and ACP editors, local WebSockets, and OpenSSH + SFTP bootstrap for remote worker machines.</p>
+      </article>
+      <article class="tech-card">
+        <span class="tech-label">STORAGE &amp; SECRETS</span>
+        <h3>JSONL, SQLite &amp; OS Keychain</h3>
+        <p>Human-readable append-only JSONL transcripts, local SQLite analytics and search indexes, Windows Credential Manager / macOS Keychain storage, and plain Git worktrees.</p>
+      </article>
+      <article class="tech-card">
+        <span class="tech-label">PACKAGING &amp; VERIFICATION</span>
+        <h3>Signed Native Installers</h3>
+        <p>Azure Authenticode-signed Windows NSIS (all 19 embedded binaries signed), Developer ID signed &amp; Apple-notarized macOS <code>.pkg</code>, and signed-update Linux AppImage / <code>.deb</code>.</p>
+      </article>
+    </div>
+
+    <!-- Interactive Technical Snippets -->
+    <div class="code-showcase">
+      <div class="code-tabs" role="tablist" aria-label="Technical configuration and CLI examples">
+        <button class="code-tab" type="button" role="tab" aria-selected="true" data-tab="cfg">Hybrid settings.json</button>
+        <button class="code-tab" type="button" role="tab" aria-selected="false" data-tab="cli">Headless CLI &amp; ACP</button>
+        <button class="code-tab" type="button" role="tab" aria-selected="false" data-tab="tree">Source Layout</button>
+      </div>
+      <div class="code-panel" role="tabpanel" data-panel="cfg">
+        <pre><code>{
+  "customModels": [
+    {
+      "displayName": "Qwen4 35B A3B Fast",
+      "provider": "generic-chat-completion-api",
+      "model": "qwen4-35b-a3b-fast",
+      "baseUrl": "http://127.0.0.1:11436/v1",
+      "apiKey": "llama-cpp",
+      "maxContextLimit": 262144,
+      "reasoningEffort": "low"
+    },
+    {
+      "displayName": "DeepSeek V4.1 Flash",
+      "provider": "generic-chat-completion-api",
+      "model": "deepseek-v4.1-flash:1017-cloud",
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "apiKey": "ollama",
+      "maxContextLimit": 128000
+    }
+  ],
+  "sessionDefaultSettings": { "model": "custom:DeepSeek-V4.1-Flash-1", "reasoningEffort": "high" },
+  "workstreams": { "defaultMemberModel": "custom:Qwen4-35B-A3B-Fast-0", "maxConcurrentAgents": 4 },
+  "fallbackModels": ["custom:DeepSeek-V4.1-Flash-1", "custom:Qwen4-35B-A3B-Fast-0"]
+}</code></pre>
+      </div>
+      <div class="code-panel" role="tabpanel" data-panel="cli" hidden>
+        <pre><code># 1. Verify local runtime, Git, ripgrep, and configured model endpoints
+rigwell doctor
+
+# 2. Run a headless, isolated worktree task with structured JSON output
+rigwell exec -m auto --auto high --worktree --output-format stream-json \
+  "Fix failing pagination tests and verify with bun test"
+
+# 3. Start an ACP bridge for external editors or run a scheduled loop
+rigwell exec --output-format acp
+rigwell loop --interval 30m "Check open PR checks and summarize regressions"</code></pre>
+      </div>
+      <div class="code-panel" role="tabpanel" data-panel="tree" hidden>
+        <pre><code>rigwell/
+├── src/
+│   ├── agent/          # Session loop, compaction, prefix-cache monitor, auto-router
+│   ├── adapters/       # Anthropic, OpenAI, Google, Bedrock, OpenAI-compat, native CLIs
+│   ├── workstreams/    # Persistent leads, workers, write-scope fences, PR Auto-Fix
+│   ├── missions/       # Orchestrator/worker/validator runner &amp; readiness reports
+│   ├── review/         # Tree-sitter PR Layer Manifests &amp; moved-code diff engine
+│   ├── automations/    # Cron, loops, Automation Memory, 127.0.0.1 webhook server
+│   ├── daemon/         # Unix socket JSON-RPC 2.0 daemon &amp; session connection manager
+│   └── cli/            # exec (json/stream-json/acp), doctor, mcp, loop
+├── desktop/            # Electron 42 + React 19 multi-window / split-pane workspace
+└── test/               # Fake-provider protocol, adapter, worktree &amp; e2e suites</code></pre>
+      </div>
     </div>
   </section>
 
