@@ -26,6 +26,7 @@ const USAGE = `Usage:
   rigwell exec --output-format <text|json|stream-json|acp> [options] ["<prompt>"]
   rigwell exec [options] "<prompt>"
   rigwell acp [options]            start Agent Client Protocol (ACP) stdio server
+  rigwell acp-registry list|install|remove <id> [options]  manage SHA-256 verified ACP agents
   rigwell doctor [--json] [--verbose] [--timeout <ms>] [--checks <list|all>]
   rigwell mcp list|add|remove|auth|permissions [options]
   rigwell loop create|list|pause|resume|cancel [options]
@@ -345,6 +346,7 @@ async function main() {
     const { runAcpStdio } = await import("./acp.ts");
     process.exit(await runAcpStdio({ ...a, log }));
   }
+  if (cmd === "acp-registry") process.exit(await (await import("./acp-registry.ts")).acpRegistryMain(argv));
   if (cmd === "doctor") process.exit(await (await import("./doctor.ts")).doctorMain(argv));
   if (cmd === "mcp") process.exit(await (await import("./mcp.ts")).mcpMain(argv));
   if (cmd === "loop") process.exit(await (await import("./loop.ts")).loopMain(argv));

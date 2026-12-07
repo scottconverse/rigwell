@@ -2,7 +2,8 @@
 // The page only ever sees masked secrets: a value that still starts with the mask means "unchanged".
 export const MASK = "****";
 export interface ModelForm {
-  executionBackend?: "" | "claude-cli" | "codex-cli";
+  executionBackend?: "" | "claude-cli" | "codex-cli" | "acp";
+  command?: string;
   model: string; displayName: string; provider: "anthropic" | "openai" | "google" | "generic-chat-completion-api" | "bedrock-converse"; baseUrl: string;
   apiKey: string; maxOutputTokens: string; maxContextLimit: string; reasoningEffort: string; noImageSupport: boolean; headers: { key: string; value: string }[];
   credentialSource: string;
@@ -21,6 +22,7 @@ export const emptyForm = (): ModelForm => ({ model: "", displayName: "", provide
 export function toForm(e: Record<string, any>): ModelForm {
   return {
     executionBackend: e.executionBackend ?? "",
+    command: Array.isArray(e.command) ? e.command.map(String).join(" ") : "",
     model: e.model ?? "", displayName: e.displayName ?? "", provider: PROVIDERS.find((p) => p.id === e.provider)?.id ?? "anthropic", baseUrl: e.baseUrl ?? "", apiKey: e.apiKey ?? "",
     credentialSource: e.credentialSource ?? "", ...(e.bedrock ? { bedrock: { ...e.bedrock } } : {}), original: { ...e },
     maxOutputTokens: e.maxOutputTokens ? String(e.maxOutputTokens) : "", maxContextLimit: e.maxContextLimit ? String(e.maxContextLimit) : "", reasoningEffort: e.reasoningEffort ?? "",
@@ -30,9 +32,35 @@ export function toForm(e: Record<string, any>): ModelForm {
 
 const posInt = (s: string) => /^\d+$/.test(s.trim()) && Number(s) > 0;
 
+/** Split a command string into argv tokens (supports quoted tokens, no shell expansion). */
+export function splitCommandArgv(raw: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]!;
+    if (quote) {
+      if (ch === quote) quote = null;
+      else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (/\s/.test(ch)) {
+      if (cur) { out.push(cur); cur = ""; }
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
 export function validate(f: ModelForm): string | null {
   if (!f.model.trim()) return "The model name is required.";
-  if (f.executionBackend && f.provider !== (f.executionBackend === "claude-cli" ? "anthropic" : "openai")) return "Select the matching provider for the signed-in client.";
+  if (f.executionBackend === "acp") {
+    if (splitCommandArgv(f.command ?? "").length === 0) return "An ACP command is required (for example: rigwell acp).";
+  } else if (f.executionBackend && f.provider !== (f.executionBackend === "claude-cli" ? "anthropic" : "openai")) {
+    return "Select the matching provider for the signed-in client.";
+  }
   if (f.credentialSource && f.apiKey.trim()) return "Account sign-in cannot be combined with an API key.";
   if (f.provider === "bedrock-converse" && !f.bedrock) return "Bedrock settings are required.";
   if (f.bedrock) {
@@ -64,7 +92,13 @@ export function toEntry(f: ModelForm): Record<string, unknown> {
   if (f.executionBackend) {
     e.executionBackend = f.executionBackend;
     for (const key of ["baseUrl", "apiKey", "apiKeyHelper", "credentialSource", "extraHeaders", "extraArgs", "bedrock"]) delete e[key];
-  } else { delete e.executionBackend; delete e.cliExecutable; }
+    if (f.executionBackend === "acp") {
+      e.command = splitCommandArgv(f.command ?? "");
+      delete e.cliExecutable;
+    } else {
+      delete e.command;
+    }
+  } else { delete e.executionBackend; delete e.cliExecutable; delete e.command; }
   return e;
 }
 

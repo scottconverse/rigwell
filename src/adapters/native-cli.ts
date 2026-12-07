@@ -147,7 +147,8 @@ export class NativeCliAdapter implements ModelAdapter {
   constructor(private options: { command?: string[]; env?: NodeJS.ProcessEnv } = {}) {}
   async *stream(req: ModelRequest): AsyncGenerator<StreamEvent> {
     const prompt = nativePrompt(req);
-    const backend = req.model.executionBackend!;
+    const backend = req.model.executionBackend;
+    if (backend !== "claude-cli" && backend !== "codex-cli") throw failure("Unsupported signed-in CLI backend");
     const executable = this.options.command?.[0] ?? req.model.cliExecutable ?? findNativeExecutable(backend);
     if (!executable) throw failure(`Install the official ${backend} client or configure cliExecutable`);
     const prefix = this.options.command?.slice(1) ?? [];

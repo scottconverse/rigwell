@@ -100,9 +100,11 @@ export interface ModelConfig {
   provider: ProviderKind;
   baseUrl: string;       // e.g. "http://127.0.0.1:4010" (adapter appends /v1/messages or /v1/responses)
   apiKey?: string;       // already env-expanded
-  /** Signed-in official client, invoked by Rigwell's session loop instead of direct HTTP. */
-  executionBackend?: "claude-cli" | "codex-cli";
+  /** Signed-in official client or local ACP agent, invoked by Rigwell's session loop instead of direct HTTP. */
+  executionBackend?: "claude-cli" | "codex-cli" | "acp";
   cliExecutable?: string;
+  /** Explicit argv array for `executionBackend: "acp"` (never passed through a shell). */
+  command?: string[];
   /** Spec 12.2 credentialSource: the OAuth provider whose token authenticates requests (never together with apiKey). */
   oauth?: import("../auth/config.ts").OAuthProviderConfig;
   extraHeaders?: Record<string, string>;

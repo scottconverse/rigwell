@@ -2,7 +2,7 @@
   "$schema": "https://agentclientprotocol.com/schemas/registry-entry.v1.json",
   "id": "rigwell",
   "name": "Rigwell",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Open-source, local-first AI software factory with persistent Workstreams, isolated Git worktrees, staged Missions, and hybrid Ollama/llama.cpp + cloud model routing.",
   "homepage": "https://scottconverse.github.io/rigwell/",
   "repository": "https://github.com/scottconverse/rigwell",
@@ -17,16 +17,16 @@
   },
   "distribution": {
     "windows-x64": {
-      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.7.1/rigwell-setup-0.7.1-x64.exe",
-      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.7.1/SHA256SUMS.txt"
+      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.8.0/rigwell-setup-0.8.0-x64.exe",
+      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.8.0/SHA256SUMS.txt"
     },
     "darwin-arm64": {
-      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.7.1/Rigwell-0.7.1-arm64.pkg",
-      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.7.1/SHA256SUMS.txt"
+      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.8.0/Rigwell-0.8.0-arm64.pkg",
+      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.8.0/SHA256SUMS.txt"
     },
     "linux-x64": {
-      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.7.1/rigwell-0.7.1-x86_64.AppImage",
-      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.7.1/SHA256SUMS.txt"
+      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.8.0/rigwell-0.8.0-x86_64.AppImage",
+      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.8.0/SHA256SUMS.txt"
     }
   }
 }
