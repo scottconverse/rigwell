@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agentclientprotocol.com/schemas/registry-entry.v1.json",
+  "id": "rigwell",
+  "name": "Rigwell",
+  "version": "0.6.3",
+  "description": "Open-source, local-first AI software factory with persistent Workstreams, isolated Git worktrees, staged Missions, and hybrid Ollama/llama.cpp + cloud model routing.",
+  "homepage": "https://scottconverse.github.io/rigwell/",
+  "repository": "https://github.com/scottconverse/rigwell",
+  "license": "AGPL-3.0-only",
+  "protocolVersion": 1,
+  "command": ["rigwell", "acp"],
+  "capabilities": {
+    "loadSession": true,
+    "listSessions": true,
+    "modes": ["auto", "spec", "mission", "off", "low", "medium", "high"],
+    "localModels": true
+  },
+  "distribution": {
+    "windows-x64": {
+      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.6.3/rigwell-setup-0.6.3-x64.exe",
+      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.6.3/SHA256SUMS.txt"
+    },
+    "darwin-arm64": {
+      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.6.3/Rigwell-0.6.3-arm64.pkg",
+      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.6.3/SHA256SUMS.txt"
+    },
+    "linux-x64": {
+      "url": "https://github.com/scottconverse/rigwell/releases/download/v0.6.3/rigwell-0.6.3-x86_64.AppImage",
+      "checksumsUrl": "https://github.com/scottconverse/rigwell/releases/download/v0.6.3/SHA256SUMS.txt"
+    }
+  }
+}
