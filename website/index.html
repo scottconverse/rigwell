@@ -3,72 +3,520 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Rigwell | A local workbench for your coding agents</title>
-  <meta name="description" content="Coordinate persistent coding agents, work in isolated Git branches, auto-fix PRs, and route models locally. Rigwell brings your models into a local desktop, CLI, and ACP workspace on Windows, macOS, and Linux.">
-  <meta name="theme-color" content="#f2f0f0">
-  <meta property="og:title" content="Rigwell | A local workbench for your coding agents">
-  <meta property="og:description" content="Persistent Workstreams. Local Auto-Model Router. Signed installers for Windows, macOS, and Linux.">
+  <title>Rigwell | The Local Software Factory for Solo Builders &amp; Small Teams</title>
+  <meta name="description" content="Run a full-blown AI software factory on your own machine. Persistent Workstreams, staged Missions, PR Auto-Fix, Local Auto-Model Router, and multi-tab browser QA for solo developers and small teams.">
+  <meta name="theme-color" content="#fafafa">
+  <meta property="og:title" content="Rigwell | The Local Software Factory for Solo Builders &amp; Small Teams">
+  <meta property="og:description" content="Model agnostic. Runs on your hardware. Zero seat tax. Signed installers for Windows, macOS, and Linux.">
   <meta property="og:type" content="website">
   <link rel="canonical" href="https://scottconverse.github.io/rigwell/">
   <link rel="icon" href="{{BASE}}assets/icon.png">
   <link rel="stylesheet" href="{{BASE}}styles.css">
   <script type="module" src="{{BASE}}site.js"></script>
 </head>
-<body>
+<body class="landing">
 <a class="skip" href="#main">Skip to content</a>
+
 <header class="site-header">
-  <a class="brand" href="{{BASE}}" aria-label="Rigwell home"><span class="brand-mark" aria-hidden="true">r.</span>rigwell</a>
-  <button class="menu-toggle" aria-expanded="false" aria-controls="navigation">Menu <span aria-hidden="true">+</span></button>
-  <nav id="navigation" aria-label="Main navigation">
-    <a href="#workstreams">Workstreams</a><a href="#capabilities">Capabilities</a><a href="#how-it-works">How it works</a><a href="{{BASE}}docs/user-manual.html">Documentation</a><a href="https://github.com/scottconverse/rigwell">GitHub <span aria-hidden="true">↗</span></a>
-    <a class="button small" href="https://github.com/scottconverse/rigwell/releases/tag/v{{VERSION}}">Get Rigwell {{VERSION}} <span aria-hidden="true">↓</span></a>
-  </nav>
+  <div class="header-inner">
+    <a class="brand" href="{{BASE}}" aria-label="Rigwell home">
+      <span class="brand-mark" aria-hidden="true">r.</span>
+      <span class="brand-word">RIGWELL</span>
+    </a>
+    <button class="menu-toggle" aria-expanded="false" aria-controls="navigation">MENU <span aria-hidden="true">+</span></button>
+    <nav id="navigation" aria-label="Main navigation">
+      <a href="#factory">Factory</a>
+      <a href="#models">Models</a>
+      <a href="#workflows">Workflows</a>
+      <a href="#platforms">Downloads</a>
+      <a href="{{BASE}}docs/user-manual.html">Docs</a>
+      <a href="https://github.com/scottconverse/rigwell">GitHub <span aria-hidden="true">↗</span></a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/scottconverse/rigwell/releases/tag/v{{VERSION}}">DOWNLOAD {{VERSION}} <span aria-hidden="true">↓</span></a>
+    </nav>
+  </div>
 </header>
+
 <main id="main">
+  <!-- 1. HERO -->
   <section class="hero wrap" aria-labelledby="hero-title">
-    <p class="eyebrow"><span class="signal" aria-hidden="true"></span> Rigwell {{VERSION}} · Windows, macOS &amp; Linux</p>
-    <h1 id="hero-title">Bring your agents.<br><span class="muted-heading">Keep the work together.</span></h1>
-    <div class="hero-bottom"><p class="lead">Choose your models or let the local router pick the best fit. Give coding agents a shared goal, isolated worktrees, multi-window workspaces, and a clear review path.</p>
-      <div class="hero-actions">
-        <a class="button" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-setup-{{VERSION}}-x64.exe">Windows {{VERSION}} (.exe) <span aria-hidden="true">↓</span></a>
-        <a class="button secondary" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/Rigwell-{{VERSION}}-arm64.pkg">macOS {{VERSION}} (.pkg) <span aria-hidden="true">↓</span></a>
-        <a class="text-link" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-{{VERSION}}-x86_64.AppImage">Linux AppImage <span aria-hidden="true">↓</span></a>
-        <a class="text-link" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-{{VERSION}}-amd64.deb">Linux .deb <span aria-hidden="true">↓</span></a>
-        <span class="release-note">Signed Windows .exe · Apple-notarized macOS .pkg · Linux AppImage &amp; .deb · <a href="{{BASE}}docs/release-{{VERSION}}.html">What's new in {{VERSION}}</a></span>
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>RIGWELL {{VERSION}} · OPEN SOURCE · LOCAL-FIRST</p>
+      <h1 id="hero-title">THE SOFTWARE FACTORY<br><span class="hero-muted">FOR SOLO BUILDERS &amp; SMALL TEAMS.</span></h1>
+      <p class="hero-sub">Model agnostic. Runs on your machine. Zero seat tax.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-setup-{{VERSION}}-x64.exe">DOWNLOAD FOR WINDOWS <span aria-hidden="true">↓</span></a>
+        <a class="btn btn-outline" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/Rigwell-{{VERSION}}-arm64.pkg">MACOS (.PKG) <span aria-hidden="true">↓</span></a>
+        <a class="btn btn-ghost" href="#platforms">LINUX &amp; CHECKSUMS <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="cli-bar" role="region" aria-label="Source install command">
+        <span class="cli-prompt" aria-hidden="true">&gt;</span>
+        <code id="cli-cmd">git clone https://github.com/scottconverse/rigwell.git &amp;&amp; cd rigwell &amp;&amp; bun install</code>
+        <button class="cli-copy" type="button" data-copy-target="cli-cmd" aria-label="Copy CLI command">COPY</button>
+      </div>
+      <div class="hero-meta">
+        <span>Signed Windows .exe</span>
+        <span>Apple-notarized macOS .pkg</span>
+        <span>Linux AppImage &amp; .deb</span>
+        <span>AGPL-3.0-only</span>
+        <span><a href="{{BASE}}docs/release-{{VERSION}}.html">Release {{VERSION}} notes →</a></span>
       </div>
     </div>
-    <div class="facts" aria-label="Project facts"><span>Local coordination</span><span>Desktop + CLI + ACP</span><span>8 UI languages</span><span>Open source · AGPL-3.0-only</span><span>No required Rigwell account</span></div>
-  </section>
 
-  <section id="workstreams" class="product-section" aria-labelledby="workstream-title">
-    <div class="wrap"><div class="section-intro"><div><p class="eyebrow">Work that outlasts a chat</p><h2 id="workstream-title">A lead. A team.<br>A plan you approve.</h2></div><p>Workstreams keep member sessions, structured Workstream Tasks, shared-folder version history, and PR Auto-Fix workflows together in one place.</p></div>
-      <figure class="product-proof"><div class="window-strip"><span class="window-dots" aria-hidden="true">● ● ●</span><span>Rigwell / Workstreams</span><span>Actual renderer</span></div><a href="{{BASE}}assets/workstreams.png" aria-label="Open full Workstreams screenshot"><img src="{{BASE}}assets/workstreams.png" width="1819" height="1210" alt="Rigwell's Workstreams page showing a documentation goal, Writer and Verifier member sessions with their status and controls, and the Shared files section with file versions and who saved them." loading="eager"></a><figcaption>Actual Workstreams renderer with isolated demonstration data. The lead retains the plan; each member has a transcript, structured tasks, and a clear role.</figcaption></figure>
-      <div class="product-notes"><p><strong>Persistent context &amp; Tasks.</strong> Track structured Workstream Tasks across local and remote SSH members instead of rebuilding coordination from scattered chats.</p><p><strong>Separate workspaces &amp; PR Auto-Fix.</strong> Give members isolated Git worktrees, inspect failing CI checks and review comments, and review branches before integration.</p><p><strong>Visible decisions.</strong> User questions, plan approval, and push confirmation stay part of the workflow. Pending proposals return after view reconnects while the session is alive.</p></div>
+    <div class="hero-stage">
+      <div class="stage-grid" aria-hidden="true"></div>
+      <figure class="product-frame">
+        <div class="frame-chrome">
+          <span class="frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="frame-title">rigwell / workstreams — persistent multi-agent workspace</span>
+          <span class="frame-badge">ACTUAL RENDERER</span>
+        </div>
+        <a href="{{BASE}}assets/workstreams.png" aria-label="Open full-resolution Workstreams screenshot">
+          <img src="{{BASE}}assets/workstreams.png" width="1819" height="1210" alt="Rigwell Workstreams desktop renderer showing a shared goal, persistent Writer and Verifier member sessions with roles and status, and Shared files version history." loading="eager">
+        </a>
+        <figcaption>Actual Rigwell desktop renderer captured with isolated demonstration data. One lead keeps the plan; parallel members work in separate branches with structured tasks and shared file history.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section class="wrap editorial" aria-labelledby="choice-title"><div><p class="eyebrow">Your choice of execution</p><h2 id="choice-title">The workspace stays.<br>The model is your choice.</h2><p class="section-copy">Use supported provider APIs, signed-in official coding clients, compatible local model endpoints, or the built-in Local Auto-Model Router to balance quality and cost.</p><a class="text-link" href="{{BASE}}docs/auth.html">Understand the connection options <span aria-hidden="true">→</span></a></div>
-    <div class="execution-list"><article><span class="number">01</span><div><h3>Direct model APIs</h3><p>Run Rigwell's tool loop through the provider you configure. API charges and account access belong to that provider.</p></div></article><article><span class="number">02</span><div><h3>Signed-in coding clients</h3><p>Keep official-client authentication and native coding tools. Rigwell handles sessions and bridges Workstream coordination.</p></div></article><article><span class="number">03</span><div><h3>Local endpoints</h3><p>Connect LM Studio, Ollama, llama.cpp, or any compatible Chat Completions server that fits your hardware and data requirements.</p></div></article><article><span class="number">04</span><div><h3>Local Auto-Model Router</h3><p>Select <code>auto</code> to score candidate models per turn, pick the cheapest qualifying option with ordered fallbacks, and track Savings Analytics.</p></div></article></div>
+  <!-- 2. THREE FOUNDATION PILLARS -->
+  <section class="section wrap" aria-labelledby="pillars-title">
+    <div class="section-head centered">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>THE FOUNDATION</p>
+      <h2 id="pillars-title">Factory architecture without the enterprise tax.</h2>
+      <p class="section-lead">You do not need a cloud SaaS contract or a 50-seat minimum to run multi-agent engineering pipelines. Rigwell puts the orchestration daemon on your own desk.</p>
+    </div>
+    <div class="pillars-grid">
+      <article class="pillar-card">
+        <span class="pillar-num">01 CONTROL</span>
+        <h3>Your Hardware. Your Models. Your Git.</h3>
+        <p>Run local weights on Ollama, llama.cpp, or LM Studio right next to cloud APIs and signed-in coding clients. Your repositories remain plain local folders and standard Git worktrees.</p>
+      </article>
+      <article class="pillar-card">
+        <span class="pillar-num">02 COORDINATION</span>
+        <h3>Work That Outlasts a Single Chat.</h3>
+        <p>Coordinate persistent Workstreams, structured Workstream Tasks, staged Missions with independent validators, and remote SSH workers that survive disconnects and reconnect cleanly.</p>
+      </article>
+      <article class="pillar-card">
+        <span class="pillar-num">03 APPROVAL</span>
+        <h3>Autonomous Execution. Explicit Sign-Off.</h3>
+        <p>Agents plan, isolate edits in worktrees, run tests, and inspect live browser previews—while pushes, PR creation, and risky shell commands remain gated by your own approval rules.</p>
+      </article>
+    </div>
   </section>
 
-  <section id="how-it-works" class="workflow-section" aria-labelledby="workflow-title"><div class="wrap"><p class="eyebrow">From request to reviewed work</p><h2 id="workflow-title">Keep a clear path<br>through the change.</h2><ol class="workflow"><li><span class="step">1</span><h3>Set the scope</h3><p>Choose a folder, worktree, and model. Start in the desktop app, TUI, or headless CLI/ACP with explicit tool and prompt controls.</p></li><li><span class="step">2</span><h3>Coordinate the work</h3><p>Use a session, Continuous Session Goal, staged Mission, or approved Workstream with persistent members and Automation Memory.</p></li><li><span class="step">3</span><h3>Inspect the result</h3><p>Review PR Layer Manifests, moved-code diffs, live localhost previews, and transcripts. Push or create a PR only after confirming.</p></li></ol></div></section>
+  <!-- 3. MODEL AGNOSTICISM BANNER -->
+  <section id="models" class="section wrap" aria-labelledby="models-title">
+    <div class="models-band">
+      <div class="models-intro">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>SUPPORTED MODELS</p>
+        <h2 id="models-title">Move freely between local weights and frontier APIs.</h2>
+        <p>Pair a cloud reasoning lead with free local workers on your own GPU—or let the built-in Local Auto-Model Router score each turn, apply per-model reasoning effort, and fail over automatically.</p>
+        <a class="arrow-link" href="{{BASE}}docs/auth.html">EXPLORE MODEL CONNECTIONS <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="models-matrix" aria-label="Supported model providers and backends">
+        <div class="pill-row">
+          <span class="model-pill strong">Ollama</span>
+          <span class="model-pill strong">llama.cpp</span>
+          <span class="model-pill">LM Studio</span>
+          <span class="model-pill">Anthropic Claude</span>
+          <span class="model-pill">OpenAI</span>
+          <span class="model-pill">Google Gemini</span>
+          <span class="model-pill">DeepSeek</span>
+          <span class="model-pill">Qwen4</span>
+        </div>
+        <div class="pill-row">
+          <span class="model-pill">AWS Bedrock</span>
+          <span class="model-pill">Claude Code CLI</span>
+          <span class="model-pill">Codex CLI</span>
+          <span class="model-pill accent">Local Auto-Model Router</span>
+          <span class="model-pill">Per-Model Reasoning Effort</span>
+          <span class="model-pill">Ordered Fallbacks</span>
+        </div>
+        <p class="models-footnote">+ Any OpenAI-compatible Chat Completions endpoint or custom local server.</p>
+      </div>
+    </div>
+  </section>
 
-  <section id="capabilities" class="wrap capabilities" aria-labelledby="capability-title"><div class="capability-heading"><p class="eyebrow">What's in Rigwell {{VERSION}}</p><h2 id="capability-title">More of the work,<br>in one place.</h2><p>Move between multi-window sessions, split panes, embedded browser previews, terminal, review, and headless CLI automation without losing the thread.</p></div><div class="capability-table"><article><h3>Multi-window, split-pane &amp; browser</h3><p>Open independent windows, tile panes side by side, preview running localhost dev servers in a multi-tab browser, and switch among 8 UI languages.</p><a href="{{BASE}}docs/user-manual.html#everyday-workspace">Workspace guide →</a></article><article><h3>Review, PR Auto-Fix &amp; code hosts</h3><p>PR Layer Manifests, moved-code diff detection, automated PR fix workflows, and GitHub, GitLab, Bitbucket &amp; Azure DevOps code providers.</p><a href="{{BASE}}docs/review.html">Review workflow →</a></article><article><h3>Headless CLI, ACP &amp; standalone tools</h3><p><code>rigwell exec</code> with <code>json</code>, <code>stream-json</code>, and <code>acp</code> modes, tool/prompt/worktree flags, plus standalone <code>doctor</code>, <code>mcp</code>, and <code>loop</code> CLIs.</p><a href="{{BASE}}docs/user-manual.html#cli-and-tui-essentials">CLI &amp; ACP guide →</a></article><article><h3>Goals, Memory, tools &amp; routing</h3><p>Continuous Session Goals, Automation Memory, <code>WebSearch</code>, <code>GenerateDroid</code>, Local Auto-Model Router with Savings Analytics, and local evaluations.</p><a href="{{BASE}}docs/release-{{VERSION}}.html">{{VERSION}} release notes →</a></article></div></section>
+  <!-- 4. 8-CARD SOFTWARE FACTORY CAPABILITIES GRID -->
+  <section id="factory" class="section wrap" aria-labelledby="factory-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>BUILD YOUR SOFTWARE FACTORY</p>
+        <h2 id="factory-title">Eight subsystems.<br>One local daemon.</h2>
+      </div>
+      <p class="section-lead">Every capability below is implemented and shipping in Rigwell {{VERSION}}—accessible from the multi-window desktop app, terminal UI, headless CLI, or ACP/JSON-RPC.</p>
+    </div>
 
-  <section class="architecture-section" aria-labelledby="architecture-title"><div class="wrap architecture-grid"><div><p class="eyebrow">Local at the center</p><h2 id="architecture-title">One service.<br>Several ways in.</h2><p>Multi-window desktop, terminal, headless CLI, ACP, JSON-RPC, and SDK clients all connect to Rigwell's local daemon. Repositories remain ordinary files and Git branches.</p><p>Cloud models and configured code hosts receive only the context sent to them. Remote SSH machines, MCP connectors, and sync participate only when configured.</p><a class="text-link" href="{{BASE}}docs/user-manual.html#architecture">Explore the architecture &amp; Mermaid diagrams <span aria-hidden="true">→</span></a></div><div class="architecture-visual" role="img" aria-label="Multi-window Desktop, CLI/TUI, and ACP/JSON-RPC/SDK clients connect to Rigwell's local daemon, which orchestrates Sessions, Workstreams and PR Auto-Fix, Continuous Goals and Memory, and the Local Auto-Model Router over repository/WebSearch/MCP tools, model adapters and code hosts, and local storage."><div class="diagram-clients"><span>Desktop<br><small>Multi-window · Split-pane</small></span><span>CLI &amp; TUI<br><small>doctor · mcp · loop</small></span><span>ACP &amp; SDK<br><small>json · stream-json</small></span></div><span class="diagram-line" aria-hidden="true"></span><div class="diagram-core"><span class="eyebrow">Your machine</span><strong>Rigwell local daemon</strong><p>Sessions · Workstreams &amp; PR Auto-Fix · Goals &amp; Memory · Auto-Model Router</p></div><span class="diagram-line" aria-hidden="true"></span><div class="diagram-clients bottom"><span>Repo, WebSearch &amp; MCP</span><span>Models &amp; Code hosts</span><span>Profiles &amp; Savings</span></div></div></div></section>
+    <div class="factory-grid">
+      <!-- Card 1: Workstreams -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini">
+            <div class="ui-mini-row"><span class="tag ok">LEAD</span><span>spec-plan.md</span><span class="mono-dim">approved</span></div>
+            <div class="ui-mini-row"><span class="tag blue">WRITER</span><span>worktree/feat-api</span><span class="mono-dim">running</span></div>
+            <div class="ui-mini-row"><span class="tag amb">VERIFIER</span><span>bun test · 42/42</span><span class="mono-dim">verified</span></div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>Workstreams</h3>
+          <p>Persistent multi-agent teams with isolated Git worktrees, structured Workstream Tasks, remote SSH members, and shared-folder version history.</p>
+          <a class="arrow-link" href="{{BASE}}docs/workstreams.html">WORKSTREAMS <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
 
-  <section id="get-started" class="wrap getting-started" aria-labelledby="start-title"><div><p class="eyebrow">Start with one useful change</p><h2 id="start-title">Open a project.<br>Ask a precise question.</h2><p>Install the signed desktop package for Windows, macOS, or Linux, connect a model, and choose your project folder. Begin with a read-only explanation, then review the plan for your first change.</p><a class="button" href="{{BASE}}docs/user-manual.html#new-user-guide">Open the user manual <span aria-hidden="true">→</span></a></div><div class="start-panel"><span class="code-label">From a source checkout</span><pre><code>git clone https://github.com/scottconverse/rigwell.git
-cd rigwell
-bun install
-bun src/cli/main.ts doctor
-bun src/cli/main.ts --help</code></pre><p>Bun 1.4.4, Git and ripgrep. Desktop development also uses Node 22.</p><a href="{{BASE}}docs/user-manual.html#technical-user-guide">Technical setup, CLI &amp; ACP guide →</a></div></section>
+      <!-- Card 2: Missions -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini">
+            <div class="ui-pipe">
+              <span>PLAN</span><i>→</i><span>WORKER</span><i>→</i><span class="hi">VALIDATOR</span>
+            </div>
+            <div class="ui-bar"><i style="width:78%"></i></div>
+            <div class="ui-mini-foot"><span>features.json</span><span>readiness-report</span></div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>Staged Missions</h3>
+          <p>Long-horizon execution with separate orchestrator, worker, and independent validator models, bounded retries, and pre-flight readiness checks.</p>
+          <a class="arrow-link" href="{{BASE}}docs/mission-readiness.html">MISSIONS <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
 
-  <section class="wrap release-status" aria-labelledby="status-title"><div><p class="eyebrow">All three platforms at {{VERSION}}</p><h2 id="status-title">Signed, packaged,<br>and verified.</h2></div><div><dl class="platforms"><div><dt>Windows x64</dt><dd><a href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-setup-{{VERSION}}-x64.exe">rigwell-setup-{{VERSION}}-x64.exe</a> — Authenticode-signed, Smart-App-Control-clean NSIS installer with every binary and plugin signed by Scott Converse.</dd></div><div><dt>macOS arm64</dt><dd><a href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/Rigwell-{{VERSION}}-arm64.pkg">Rigwell-{{VERSION}}-arm64.pkg</a> — Developer ID signed, Apple-notarized, and stapled installer package for clean Gatekeeper installation.</dd></div><div><dt>Linux x64</dt><dd><a href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-{{VERSION}}-x86_64.AppImage">AppImage</a> and <a href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-{{VERSION}}-amd64.deb">Debian package (.deb)</a> — full {{VERSION}} feature parity with signed AppImage update and rollback checks.</dd></div></dl><p><a href="{{BASE}}docs/release-{{VERSION}}.html">What changed in {{VERSION}} and how it was verified →</a></p><p class="fine-print"><a href="{{BASE}}docs/workstreams.html#limits-and-recovery">Workstream handoff timing and recovery</a></p><p class="fine-print">Connector accounts, Bitbucket/Azure DevOps tokens, remote SSH hosts, and phone networks require your own configuration. Hosted Stax is next-version work.</p><a class="text-link" href="{{BASE}}docs/install.html">Installation, signing checks &amp; rollback →</a></div></section>
+      <!-- Card 3: Local Auto-Model Router -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini">
+            <div class="ui-mini-row"><span class="tag ok">LOCAL $0</span><span>Qwen4-35B · low</span><span class="mono-dim">routine</span></div>
+            <div class="ui-mini-row"><span class="tag blue">CLOUD</span><span>DeepSeek · high</span><span class="mono-dim">arch</span></div>
+            <div class="ui-mini-foot"><span>model: "auto"</span><span>Savings Analytics</span></div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>Local Auto-Model Router</h3>
+          <p>Score each turn locally, route routine coding to free local models, escalate complex reasoning to cloud, and track estimated spend savings.</p>
+          <a class="arrow-link" href="{{BASE}}docs/analytics.html">ANALYTICS <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
 
-  <section class="wrap faq" aria-labelledby="faq-title"><h2 id="faq-title">A few useful answers.</h2><div><details><summary>Does everything run offline?</summary><p>The coordination service, Auto-Model Router classifier logic, and stored work run locally. Cloud models, <code>WebSearch</code>, and configured external services receive only the data sent to them. For local inference, connect a compatible local endpoint such as Ollama, LM Studio, or llama.cpp.</p></details><details><summary>Can I use my coding subscription?</summary><p>Supported official coding clients can use their own signed-in accounts and native tools. Rigwell does not copy their tokens. Account entitlements and provider terms still apply, and native tool permissions differ from direct-adapter execution. Unresolved Claude approvals appear in Rigwell with allow-once and cancel controls.</p></details><details><summary>How does the Local Auto-Model Router work?</summary><p>Configure candidate models and a small classifier model in <code>settings.json</code>, then select <code>auto</code>. Per request, Rigwell scores candidates, picks the cheapest qualifying model, keeps the rest as ordered fallbacks, and tracks estimated savings in Analytics.</p></details><details><summary>Where are my data and settings?</summary><p>The default Rigwell home is <code>~/.rigwell</code>. Named profiles separate settings, sessions, Automation Memory, and credential namespaces. Repositories and worktrees stay in their configured folders. Sync and sharing are explicit.</p></details><details><summary>How can I contribute?</summary><p>Start with the contributor guide, run the affected checks, and keep changes scoped. CI uses fake provider services. Real-model qualification is kept separate from ordinary tests.</p><a href="{{BASE}}docs/contributing.html">Contributor guide →</a></details></div></section>
+      <!-- Card 4: PR Review & Auto-Fix -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini">
+            <div class="ui-mini-row"><span class="tag amb">CI FAIL</span><span>test/auth.test.ts</span><span class="mono-dim">patch #1</span></div>
+            <div class="ui-mini-row"><span class="tag ok">LAYERS</span><span>moved-code diff</span><span class="mono-dim">clean</span></div>
+            <div class="ui-mini-foot"><span>GitHub · GitLab</span><span>review manifest</span></div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>PR Review &amp; Auto-Fix</h3>
+          <p>Semantic PR Layer Manifests, moved-code diff detection, inline review workflows, and automated PR Auto-Fix loops for failing checks.</p>
+          <a class="arrow-link" href="{{BASE}}docs/review.html">CODE REVIEW <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
 
-  <section class="final-cta"><div class="wrap"><p class="eyebrow">Your next change has a place to start</p><h2>Put the work<br>in Rigwell.</h2><div class="actions"><a class="button" href="https://github.com/scottconverse/rigwell/releases/tag/v{{VERSION}}">Get Rigwell {{VERSION}} <span aria-hidden="true">↓</span></a><a class="text-link" href="https://github.com/scottconverse/rigwell">Explore the source <span aria-hidden="true">↗</span></a></div></div></section>
+      <!-- Card 5: Automations & Loops -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini">
+            <div class="ui-loop">
+              <span>CRON</span><span>GOAL</span><span>MEMORY</span><span>HOOK</span>
+            </div>
+            <div class="ui-mini-foot"><span>rigwell loop</span><span>127.0.0.1/hooks</span></div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>Automations &amp; Loops</h3>
+          <p>Scheduled background runs, <code>rigwell loop</code>, Continuous Session Goals, Automation Memory, and local webhook receivers with spend caps.</p>
+          <a class="arrow-link" href="{{BASE}}docs/automations.html">AUTOMATIONS <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <!-- Card 6: Multi-Tab Browser QA -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini">
+            <div class="ui-tabs"><span class="active">localhost:3000</span><span>:5173</span><span>+</span></div>
+            <div class="ui-mini-row"><span class="tag blue">QA</span><span>DOM + screenshot check</span><span class="mono-dim">pass</span></div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>Multi-Tab Browser QA</h3>
+          <p>Embedded multi-tab browser with automatic localhost dev-server discovery so agents inspect live UIs and catch visual defects before hand-off.</p>
+          <a class="arrow-link" href="{{BASE}}docs/browser.html">BROWSER QA <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <!-- Card 7: Headless CLI, ACP & SDK -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini mono-block">
+            <div>$ rigwell exec --output-format json</div>
+            <div>$ rigwell doctor &amp;&amp; rigwell mcp list</div>
+            <div class="mono-dim">stream-json · ACP · JSON-RPC · SDK</div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>Headless CLI, ACP &amp; SDK</h3>
+          <p>Scriptable <code>exec</code> (<code>json</code>, <code>stream-json</code>, <code>acp</code>), tool and worktree flags, plus standalone <code>doctor</code>, <code>mcp</code>, and <code>loop</code> CLIs.</p>
+          <a class="arrow-link" href="{{BASE}}docs/user-manual.html#cli-and-tui-essentials">CLI &amp; ACP <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <!-- Card 8: Local Wiki & Evaluations -->
+      <article class="fcard">
+        <div class="fcard-visual">
+          <div class="ui-mini">
+            <div class="ui-mini-row"><span class="tag blue">WIKI</span><span>architecture + citations</span><span class="mono-dim">synced</span></div>
+            <div class="ui-mini-row"><span class="tag ok">EVAL</span><span>model A vs model B</span><span class="mono-dim">scored</span></div>
+          </div>
+        </div>
+        <div class="fcard-body">
+          <h3>Auto-Wiki &amp; Evaluations</h3>
+          <p>Generate and refresh local repository wikis with source citations and dependency diagrams, and benchmark models on repeatable local evals.</p>
+          <a class="arrow-link" href="{{BASE}}docs/wiki.html">WIKI &amp; EVALS <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 5. INTEGRATIONS / STACK BAND -->
+  <section class="section wrap" aria-labelledby="stack-title">
+    <div class="split-band">
+      <div class="split-copy">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>STACK &amp; CONNECTIONS</p>
+        <h2 id="stack-title">Plugs into the stack you already run.</h2>
+        <p>Connect your existing code hosts, MCP servers, local model servers, and remote SSH boxes—without migrating your repositories or surrendering credentials to a third-party cloud.</p>
+        <a class="arrow-link" href="{{BASE}}docs/connectors.html">VIEW CONNECTORS &amp; AUTH <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="stack-grid" aria-label="Supported tools and integrations">
+        <span>GitHub</span>
+        <span>GitLab</span>
+        <span>Bitbucket</span>
+        <span>Azure DevOps</span>
+        <span>MCP Servers</span>
+        <span>SSH Remotes</span>
+        <span>Ollama</span>
+        <span>llama.cpp</span>
+        <span>LM Studio</span>
+        <span>Git Worktrees</span>
+        <span>Bun &amp; Node</span>
+        <span>8 UI Languages</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. DARK ANCHOR BAND: BUILT FOR SOLO DEVS & SMALL TEAMS -->
+  <section class="section wrap" aria-labelledby="builders-title">
+    <div class="dark-band">
+      <div class="dark-band-head">
+        <p class="eyebrow dark"><span class="dot" aria-hidden="true"></span>BUILT FOR INDEPENDENT BUILDERS</p>
+        <h2 id="builders-title">Enterprise-grade agent workflows.<br>Built for one desk or a five-person team.</h2>
+        <p>Most software-factory tools lock multi-agent orchestration behind enterprise sales calls and cloud seats. Rigwell gives individuals and small businesses the full local harness from day one.</p>
+      </div>
+      <div class="dark-grid">
+        <article>
+          <h3>Solo Founders &amp; Indie Builders</h3>
+          <p>Pair a cloud architect with free local Qwen or Inkling workers on your own GPU. Ship features across backend, tests, and UI without burning API budgets on routine edits.</p>
+        </article>
+        <article>
+          <h3>Small Engineering Teams</h3>
+          <p>Coordinate parallel Workstreams, offload builds to remote SSH machines, and review semantic PR layers—no per-seat SaaS subscription required.</p>
+        </article>
+        <article>
+          <h3>Local-First &amp; Privacy-Minded</h3>
+          <p>The daemon, sessions, profiles, Automation Memory, and router live in <code>~/.rigwell</code>. No Rigwell account required; cloud providers see only the turns you send them.</p>
+        </article>
+        <article>
+          <h3>Multi-Window &amp; Split-Pane Native</h3>
+          <p>Open independent windows, tile chat, terminal, browser QA, and diffs side by side, and switch among 8 UI languages in one fast desktop app.</p>
+        </article>
+        <article>
+          <h3>Explicit Spend &amp; Safety Controls</h3>
+          <p>Configure daily/monthly spend limits, command risk approvals, secret-scan guards before commits, and isolated Git worktree write boundaries.</p>
+        </article>
+        <article>
+          <h3>Open Source (AGPL-3.0-only)</h3>
+          <p>Inspect every line of the daemon, extend Rigwell with custom skills and plugins, or drive it headlessly from scripts via CLI, ACP, and JSON-RPC.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. NUMBERED OPERATIONS / WORKFLOWS -->
+  <section id="workflows" class="section wrap" aria-labelledby="workflows-title">
+    <div class="ops-layout">
+      <div class="ops-sticky">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>DELIVERY LOOP</p>
+        <h2 id="workflows-title">From rough idea to verified PR—on one machine.</h2>
+        <p>Start with a single session or run a full multi-agent pipeline. Every stage keeps artifacts, diffs, and approvals transparent.</p>
+        <a class="arrow-link" href="{{BASE}}docs/user-manual.html">READ THE USER MANUAL <span aria-hidden="true">→</span></a>
+      </div>
+      <ol class="ops-list">
+        <li>
+          <span class="ops-num">01</span>
+          <div>
+            <h3>Spec &amp; Scope</h3>
+            <p>Use Spec Mode to plan changes before editing a single file, or point a Mission at a repository with pre-flight readiness checks.</p>
+            <a class="arrow-link" href="{{BASE}}docs/user-manual.html#new-user-guide">Learn more <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li>
+          <span class="ops-num">02</span>
+          <div>
+            <h3>Parallel Workstream Execution</h3>
+            <p>Assign isolated Git worktrees and structured Workstream Tasks to local or remote SSH members while the lead tracks progress.</p>
+            <a class="arrow-link" href="{{BASE}}docs/workstreams.html">Learn more <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li>
+          <span class="ops-num">03</span>
+          <div>
+            <h3>Visual Browser &amp; Test Verification</h3>
+            <p>Run unit and integration suites alongside live localhost previews in the embedded multi-tab browser so agents verify what they ship.</p>
+            <a class="arrow-link" href="{{BASE}}docs/browser.html">Learn more <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li>
+          <span class="ops-num">04</span>
+          <div>
+            <h3>Layered PR Review &amp; Auto-Fix</h3>
+            <p>Inspect semantic PR Layer Manifests and moved-code diffs, let PR Auto-Fix resolve failing CI checks, and push only after your approval.</p>
+            <a class="arrow-link" href="{{BASE}}docs/review.html">Learn more <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li>
+          <span class="ops-num">05</span>
+          <div>
+            <h3>Scheduled Loops &amp; Background Automations</h3>
+            <p>Run recurring code reviews, QA passes, wiki refreshes, and Continuous Session Goals backed by Automation Memory.</p>
+            <a class="arrow-link" href="{{BASE}}docs/automations.html">Learn more <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li>
+          <span class="ops-num">06</span>
+          <div>
+            <h3>Model Routing &amp; Local Benchmarks</h3>
+            <p>Configure per-model reasoning effort, ordered fallbacks, and local evaluations to keep quality high and inference costs low.</p>
+            <a class="arrow-link" href="{{BASE}}docs/evaluations.html">Learn more <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 8. SIGNED THREE-PLATFORM DOWNLOADS -->
+  <section id="platforms" class="section wrap" aria-labelledby="platforms-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>DOWNLOAD RIGWELL {{VERSION}}</p>
+        <h2 id="platforms-title">Signed, notarized,<br>and verified across all three platforms.</h2>
+      </div>
+      <p class="section-lead">Every release ships with <code>SHA256SUMS.txt</code> and clean native installer signing. <a href="{{BASE}}docs/install.html">Install &amp; verification guide →</a></p>
+    </div>
+
+    <div class="platform-grid">
+      <article class="platform-card">
+        <span class="platform-os">WINDOWS x64</span>
+        <h3>NSIS Installer (.exe)</h3>
+        <p>Authenticode-signed by Scott Converse with every embedded binary and NSIS plugin signed for Smart-App-Control-clean installation.</p>
+        <a class="btn btn-primary btn-block" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-setup-{{VERSION}}-x64.exe">rigwell-setup-{{VERSION}}-x64.exe ↓</a>
+      </article>
+      <article class="platform-card">
+        <span class="platform-os">MACOS ARM64</span>
+        <h3>Signed Package (.pkg)</h3>
+        <p>Signed with Developer ID certificates, Apple-notarized, and stapled so Gatekeeper verifies it cleanly with zero bypass steps.</p>
+        <a class="btn btn-primary btn-block" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/Rigwell-{{VERSION}}-arm64.pkg">Rigwell-{{VERSION}}-arm64.pkg ↓</a>
+      </article>
+      <article class="platform-card">
+        <span class="platform-os">LINUX x64</span>
+        <h3>AppImage &amp; Debian (.deb)</h3>
+        <p>Full {{VERSION}} parity across desktop, TUI, and CLI, with signed AppImage update verification and built-in rollback.</p>
+        <div class="platform-links">
+          <a class="btn btn-primary" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-{{VERSION}}-x86_64.AppImage">AppImage ↓</a>
+          <a class="btn btn-outline" href="https://github.com/scottconverse/rigwell/releases/download/v{{VERSION}}/rigwell-{{VERSION}}-amd64.deb">.deb ↓</a>
+        </div>
+      </article>
+    </div>
+    <p class="platform-note">Connector accounts, Bitbucket/Azure DevOps tokens, remote SSH hosts, and cloud API keys require your own configuration. Full changelog in <a href="{{BASE}}docs/release-{{VERSION}}.html">Rigwell {{VERSION}} release notes</a>.</p>
+  </section>
+
+  <!-- 9. COMPACT FAQ -->
+  <section class="section wrap faq-section" aria-labelledby="faq-title">
+    <div class="faq-head">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>QUESTIONS</p>
+      <h2 id="faq-title">Straight answers.</h2>
+    </div>
+    <div class="faq-list">
+      <details>
+        <summary>Can I run Rigwell 100% locally with zero cloud calls?</summary>
+        <p>Yes. The daemon, session storage, Auto-Model Router classifier, and Workstreams all run locally. Point your model profiles at Ollama, <code>llama.cpp</code>, or LM Studio and disable cloud providers or <code>WebSearch</code> to keep every token on your hardware.</p>
+      </details>
+      <details>
+        <summary>Can I mix free local models with cloud frontier models?</summary>
+        <p>Yes—that is one of Rigwell's core workflows. Set a cloud model as your session default or Mission orchestrator, assign local models as Workstream members or Mission workers with per-model <code>reasoningEffort</code>, and configure ordered <code>fallbackModels</code>.</p>
+      </details>
+      <details>
+        <summary>Can I use my existing coding subscription?</summary>
+        <p>Supported official coding clients (such as Claude Code CLI and Codex CLI) keep their own signed-in accounts and native tools. Rigwell never copies their tokens; it coordinates sessions and Workstreams around them.</p>
+      </details>
+      <details>
+        <summary>Where do my repositories, sessions, and settings live?</summary>
+        <p>Settings, transcripts, Automation Memory, and named profiles live in <code>~/.rigwell</code>. Repositories and worktrees remain ordinary local Git folders on disk. Sync and sharing are strictly opt-in.</p>
+      </details>
+      <details>
+        <summary>Is Rigwell free and open source?</summary>
+        <p>Yes. Rigwell is licensed under <code>AGPL-3.0-only</code> with no required account, no telemetry, and no per-seat license fee. You pay only for whichever cloud model APIs you choose to connect.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 10. PRE-FOOTER DARK CTA CARD -->
+  <section class="section wrap prefooter-wrap" aria-labelledby="cta-title">
+    <div class="prefooter-card">
+      <div class="prefooter-grid" aria-hidden="true"></div>
+      <div class="prefooter-content">
+        <p class="eyebrow dark"><span class="dot" aria-hidden="true"></span>START LOCAL. SHIP FAST.</p>
+        <h2 id="cta-title">Ready to run your own<br>software factory?</h2>
+        <div class="prefooter-actions">
+          <a class="btn btn-light" href="https://github.com/scottconverse/rigwell/releases/tag/v{{VERSION}}">GET RIGWELL {{VERSION}} <span aria-hidden="true">↓</span></a>
+          <a class="btn btn-dark-outline" href="https://github.com/scottconverse/rigwell">EXPLORE THE SOURCE <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
-<footer class="wrap footer"><a class="brand" href="{{BASE}}"><span class="brand-mark" aria-hidden="true">r.</span>rigwell</a><p>A local workbench for coding agents.</p><nav aria-label="Footer navigation"><a href="{{BASE}}docs/user-manual.html">Manual</a><a href="{{BASE}}docs/release-{{VERSION}}.html">Release {{VERSION}}</a><a href="{{BASE}}docs/contributing.html">Contribute</a><a href="https://github.com/scottconverse/rigwell/issues">Issues</a><a href="https://github.com/scottconverse/rigwell/blob/main/LICENSE">AGPL-3.0-only</a><a href="{{BASE}}third-party-notices.txt">Third-party notices</a></nav></footer>
+
+<footer class="wrap footer-shell">
+  <div class="footer-dark">
+    <div class="footer-brand">
+      <a class="brand brand-light" href="{{BASE}}"><span class="brand-mark light" aria-hidden="true">r.</span><span class="brand-word">RIGWELL</span></a>
+      <p>The local-first software factory for solo developers and small teams.</p>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <h4>Product</h4>
+        <a href="#factory">Factory subsystems</a>
+        <a href="#models">Model routing</a>
+        <a href="#workflows">Delivery loop</a>
+        <a href="#platforms">Downloads ({{VERSION}})</a>
+      </div>
+      <div>
+        <h4>Documentation</h4>
+        <a href="{{BASE}}docs/user-manual.html">User manual</a>
+        <a href="{{BASE}}docs/install.html">Install &amp; signing</a>
+        <a href="{{BASE}}docs/release-{{VERSION}}.html">Release {{VERSION}}</a>
+        <a href="{{BASE}}docs/workstreams.html">Workstreams</a>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <a href="https://github.com/scottconverse/rigwell">GitHub repository</a>
+        <a href="{{BASE}}docs/contributing.html">Contributing</a>
+        <a href="https://github.com/scottconverse/rigwell/issues">Issues</a>
+        <a href="https://github.com/scottconverse/rigwell/blob/main/LICENSE">AGPL-3.0-only</a>
+        <a href="{{BASE}}third-party-notices.txt">Third-party notices</a>
+      </div>
+    </div>
+  </div>
+</footer>
 </body>
 </html>
