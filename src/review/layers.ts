@@ -2,6 +2,7 @@
 // with deterministic heuristic summaries, risk ratings, and moved-code counts.
 import type { DiffLine } from "./local.ts";
 import { detectMovedCode, type MovedCodeResult } from "./moved-code.ts";
+import { detectAddedDependencies, type AddedDependency } from "./dependency-gate.ts";
 
 export type LayerRisk = "low" | "medium" | "high";
 
@@ -18,6 +19,7 @@ export interface PrLayerManifest {
   title: string;
   summary: string;
   layers: PrLayer[];
+  addedDependencies?: AddedDependency[];
 }
 
 export interface LayerFileInput {
@@ -250,12 +252,30 @@ export function buildPrLayerManifest(
     };
   }
 
+  const depGate = detectAddedDependencies(files);
+  if (depGate.added.length > 0) {
+    const names = depGate.added.map((d) => (d.spec ? `${d.name}@${d.spec}` : d.name)).join(", ");
+    layers.unshift({
+      id: "dependency-alert",
+      title: "New Dependencies",
+      rationale: `${depGate.added.length} newly added ${depGate.added.length === 1 ? "dependency" : "dependencies"} (${names}). Verify each package was explicitly requested before merging.`,
+      risk: "high",
+      files: depGate.files,
+      movedBlocksCount: 0,
+    });
+    highestRisk = "high";
+  }
+
   const totalMoved = movedCode.blocks.length;
   const movedSummary =
     totalMoved > 0
       ? ` Detected ${totalMoved} moved code ${totalMoved === 1 ? "block" : "blocks"} (${movedCode.movedLinesCount} lines).`
       : "";
-  const summary = `${files.length} changed ${files.length === 1 ? "file" : "files"} (+${totalAdded}/-${totalRemoved} lines) organized into ${layers.length} review ${layers.length === 1 ? "layer" : "layers"}; highest risk: ${highestRisk}.${movedSummary}`;
+  const depSummary =
+    depGate.added.length > 0
+      ? ` Flagged ${depGate.added.length} newly added ${depGate.added.length === 1 ? "dependency" : "dependencies"}.`
+      : "";
+  const summary = `${files.length} changed ${files.length === 1 ? "file" : "files"} (+${totalAdded}/-${totalRemoved} lines) organized into ${layers.length} review ${layers.length === 1 ? "layer" : "layers"}; highest risk: ${highestRisk}.${movedSummary}${depSummary}`;
 
-  return { title, summary, layers };
+  return { title, summary, layers, ...(depGate.added.length > 0 ? { addedDependencies: depGate.added } : {}) };
 }

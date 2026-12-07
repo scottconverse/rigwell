@@ -1,5 +1,6 @@
 // Code-host connections share the normal credential store and registered OAuth clients.
 import { lookupCredential, removeCredential, storeCredential } from "../storage/credentials.ts";
+import { OP_PREFIX, lookupOnePasswordSecret } from "../storage/onepassword.ts";
 import { loadSettings, type RigwellSettings } from "../storage/settings.ts";
 import { ErrorCodes, RpcError } from "../protocol/rpc.ts";
 import { parseOAuthProviders } from "./config.ts";
@@ -128,7 +129,7 @@ const config = (provider: CodeProvider, settings: RigwellSettings) => parseOAuth
 /** Shared by PR creation and later code-host features; refresh OAuth before use. */
 export async function codeProviderToken(provider: CodeProvider, settings: RigwellSettings = loadSettings({ cwd: process.cwd() }).settings): Promise<string | undefined> {
   const token = lookupCredential(provider);
-  if (token) return token;
+  if (token) return token.startsWith(OP_PREFIX) ? lookupOnePasswordSecret(token) : token;
   const cfg = config(provider, settings);
   if (cfg && loadToken(provider)) return authManager().accessToken(cfg);
   return undefined;

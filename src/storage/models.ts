@@ -2,6 +2,7 @@
 import type { BedrockConfig, ModelConfig, ProviderKind, ReasoningEffort } from "../core/types.ts";
 import type { RigwellSettings } from "./settings.ts";
 import { KEYCHAIN_PREFIX, lookupCredential } from "./credentials.ts";
+import { OP_PREFIX, isOnePasswordRef, lookupOnePasswordSecret } from "./onepassword.ts";
 import { parseOAuthProviders, type OAuthProviderConfig } from "../auth/config.ts";
 import { isAbsolute } from "node:path";
 import { modelAllowed } from "./org.ts";
@@ -130,6 +131,12 @@ export function validateCustomModels(
         const stored = name ? lookupCredential(name) : undefined;
         if (!stored) return bad(`no stored credential named ${JSON.stringify(name)} (store it with: rigwell credential set ${name || "<name>"})`);
         apiKey = stored;
+      } else if (raw.apiKey.startsWith(OP_PREFIX)) {
+        const ref = raw.apiKey.trim();
+        if (!isOnePasswordRef(ref)) return bad(`invalid 1Password reference ${JSON.stringify(ref)} (expected op://vault/item/field)`);
+        const resolved = lookupOnePasswordSecret(ref);
+        if (!resolved) return bad(`could not read 1Password secret ${JSON.stringify(ref)} (ensure 1Password CLI 'op' is installed and signed in)`);
+        apiKey = resolved;
       } else {
       if (PLACEHOLDER.test(raw.apiKey.trim())) return bad("apiKey looks like a placeholder");
       apiKey = expand(raw.apiKey, envs, missing);
