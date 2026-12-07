@@ -35,6 +35,19 @@ document.querySelectorAll('[data-copy-target]').forEach((btn) => {
   });
 });
 
+// Interactive technical code tabs
+document.querySelectorAll('.code-showcase').forEach((box) => {
+  const tabs = box.querySelectorAll('.code-tab');
+  const panels = box.querySelectorAll('.code-panel');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-tab');
+      tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      panels.forEach((p) => { p.hidden = p.getAttribute('data-panel') !== target; });
+    });
+  });
+});
+
 // Docs mobile table-of-contents toggle
 const docsNav = document.querySelector('.docs-nav');
 if (docsNav && !document.querySelector('.docs-mobile-nav')) {
