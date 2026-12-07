@@ -94,11 +94,21 @@ export function validateCustomModels(
       return bad(`unsupported provider ${JSON.stringify(raw.provider)} (supported: ${PROVIDERS.join(", ")})`);
     if (raw.apiProvider !== undefined && (typeof raw.apiProvider !== "string" || !raw.apiProvider.trim())) return bad("apiProvider must be a non-empty string");
     if (raw.executionBackend !== undefined) {
-      if (!(["claude-cli", "codex-cli"] as unknown[]).includes(raw.executionBackend)) return bad("unsupported executionBackend");
-      if (raw.provider !== (raw.executionBackend === "claude-cli" ? "anthropic" : "openai")) return bad("executionBackend does not match provider");
-      if ([raw.apiKey, raw.apiKeyHelper, raw.credentialSource, raw.bedrock, raw.extraHeaders, raw.extraArgs].some((v) => v !== undefined)) return bad("signed-in CLI profiles cannot include API credentials, routing headers or request overrides");
+      if (!(["claude-cli", "codex-cli", "acp"] as unknown[]).includes(raw.executionBackend)) return bad("unsupported executionBackend");
+      if (raw.executionBackend === "acp") {
+        if (!Array.isArray(raw.command) || raw.command.length === 0 || !raw.command.every((c) => typeof c === "string" && c.trim().length > 0)) {
+          return bad("executionBackend 'acp' requires a non-empty command array (no shell expansion)");
+        }
+        if ([raw.apiKey, raw.apiKeyHelper, raw.credentialSource, raw.bedrock, raw.extraHeaders, raw.extraArgs].some((v) => v !== undefined)) {
+          return bad("ACP profiles cannot include API credentials, routing headers or request overrides");
+        }
+      } else {
+        if (raw.provider !== (raw.executionBackend === "claude-cli" ? "anthropic" : "openai")) return bad("executionBackend does not match provider");
+        if ([raw.apiKey, raw.apiKeyHelper, raw.credentialSource, raw.bedrock, raw.extraHeaders, raw.extraArgs].some((v) => v !== undefined)) return bad("signed-in CLI profiles cannot include API credentials, routing headers or request overrides");
+      }
     }
-    if (raw.cliExecutable !== undefined && (!raw.executionBackend || typeof raw.cliExecutable !== "string" || !isAbsolute(raw.cliExecutable))) return bad("cliExecutable requires a signed-in CLI backend and an absolute path");
+    if (raw.command !== undefined && raw.executionBackend !== "acp") return bad("command is only supported when executionBackend is 'acp'");
+    if (raw.cliExecutable !== undefined && ((raw.executionBackend !== "claude-cli" && raw.executionBackend !== "codex-cli") || typeof raw.cliExecutable !== "string" || !isAbsolute(raw.cliExecutable))) return bad("cliExecutable requires a signed-in CLI backend and an absolute path");
     for (const k of ["chatCompletionRequest", "chatCompletionRequestByProvider"] as const)
       if (raw[k] !== undefined && (typeof raw[k] !== "object" || raw[k] === null || Array.isArray(raw[k]))) return bad(`${k} must be an object`);
     // credentialSource (spec 12.2): a connected account plan instead of a key. Not combinable with apiKey or apiKeyHelper.
@@ -170,6 +180,7 @@ export function validateCustomModels(
     models.push({
       ...(raw.executionBackend ? { executionBackend: raw.executionBackend } : {}),
       ...(raw.cliExecutable ? { cliExecutable: raw.cliExecutable } : {}),
+      ...(raw.executionBackend === "acp" && Array.isArray(raw.command) ? { command: raw.command.map((c) => String(c)) } : {}),
       id: `custom:${displayName.trim().replace(/\s+/g, "-")}-${index}`,
       model: raw.model,
       displayName,

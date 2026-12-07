@@ -1,4 +1,5 @@
 import type { ModelAdapter, ModelConfig } from "../core/types.ts";
+import { AcpClientAdapter } from "./acp-client.ts";
 import { AnthropicAdapter } from "./anthropic.ts";
 import { NativeCliAdapter } from "./native-cli.ts";
 import { BedrockAnthropicAdapter, BedrockConverseAdapter } from "./bedrock.ts";
@@ -6,7 +7,7 @@ import { ChatCompletionsAdapter } from "./chat.ts";
 import { GoogleAdapter } from "./google.ts";
 import { OpenAIResponsesAdapter } from "./openai.ts";
 
-export { AnthropicAdapter, BedrockAnthropicAdapter, BedrockConverseAdapter, ChatCompletionsAdapter, GoogleAdapter, OpenAIResponsesAdapter };
+export { AcpClientAdapter, AnthropicAdapter, BedrockAnthropicAdapter, BedrockConverseAdapter, ChatCompletionsAdapter, GoogleAdapter, OpenAIResponsesAdapter };
 export { streamWithRetry } from "./retry.ts";
 export type { RetryOptions, RetryReason } from "./retry.ts";
 export { closeOpenAIWs } from "./openai-ws.ts";
@@ -17,6 +18,7 @@ export { closeOpenAIWs } from "./openai-ws.ts";
  * None of the Bedrock adapters retry: the harness does (spec 4.6.9).
  */
 export function createAdapter(model: ModelConfig): ModelAdapter {
+  if (model.executionBackend === "acp") return new AcpClientAdapter();
   if (model.executionBackend) return new NativeCliAdapter();
   switch (model.provider) {
     case "anthropic": return model.bedrock ? new BedrockAnthropicAdapter() : new AnthropicAdapter();

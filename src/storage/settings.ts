@@ -17,8 +17,9 @@ export interface CustomModelEntry {
   displayName?: string;
   provider?: string;
   baseUrl?: string;
-  executionBackend?: "claude-cli" | "codex-cli";
+  executionBackend?: "claude-cli" | "codex-cli" | "acp";
   cliExecutable?: string;
+  command?: string[];
   /** AWS settings (spec 12.2), checked in models.ts. */
   bedrock?: unknown;
   apiKey?: string;

@@ -144,7 +144,7 @@ export function CustomModels() {
         {list.map((m, i) => (
           <li key={i} className="srv">
             <span className="srv-name">{m.displayName ?? m.model}</span>
-            <span className="muted small">{m.provider} / {m.executionBackend ? "Signed-in official client" : `${m.baseUrl} / ${m.credentialSource ? `Account: ${m.credentialSource}` : keyHint(m.apiKey ?? "")}`}</span>
+            <span className="muted small">{m.provider} / {m.executionBackend === "acp" ? `Local ACP agent (${Array.isArray(m.command) ? m.command.join(" ") : ""})` : m.executionBackend ? "Signed-in official client" : `${m.baseUrl} / ${m.credentialSource ? `Account: ${m.credentialSource}` : keyHint(m.apiKey ?? "")}`}</span>
             <span className="spacer" />
             <button aria-label={`Edit ${m.displayName ?? m.model}`} onClick={() => { setEditing({ index: i, form: toForm(m) }); setError(""); }}>Edit</button>
             <button className="danger" aria-label={`Remove ${m.displayName ?? m.model}`} onClick={() => void save({ customModels: list.filter((_, j) => j !== i) }).then(() => app.refresh())}>Remove</button>
@@ -159,9 +159,12 @@ export function CustomModels() {
             <select aria-label="Provider" value={f.provider} onChange={(e) => { const p = PROVIDERS.find((x) => x.id === e.target.value)!; set({ provider: p.id, baseUrl: !f.baseUrl || PROVIDERS.some((x) => x.baseUrl === f.baseUrl) ? p.baseUrl : f.baseUrl, ...(p.id === "bedrock-converse" ? { bedrock: f.bedrock ?? { awsRegion: "us-east-1", awsAuthMethod: "profile", awsProfile: "default" }, credentialSource: "", apiKey: "" } : { bedrock: undefined }), noImageSupport: p.id === "generic-chat-completion-api" }); }}>{PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
           <label className="field"><span>Model name</span><input aria-label="Model name" value={f.model} onChange={(e) => set({ model: e.target.value })} /></label>
           <label className="field"><span>Display name</span><input aria-label="Display name" value={f.displayName} onChange={(e) => set({ displayName: e.target.value })} /></label>
-          {(f.provider === "anthropic" || f.provider === "openai") && <label className="field"><span>Execution</span><select aria-label="Model execution" value={f.executionBackend ?? ""} onChange={(e) => set({ executionBackend: e.target.value as "" | "claude-cli" | "codex-cli", apiKey: "", credentialSource: "" })}>
-            <option value="">Direct API</option><option value={f.provider === "anthropic" ? "claude-cli" : "codex-cli"}>Signed-in official client</option>
-          </select><span className="muted small">Rigwell manages the session. The signed-in client runs native tools and enforces its own permissions.</span></label>}
+          <label className="field"><span>Execution</span><select aria-label="Model execution" value={f.executionBackend ?? ""} onChange={(e) => set({ executionBackend: e.target.value as "" | "claude-cli" | "codex-cli" | "acp", apiKey: "", credentialSource: "" })}>
+            <option value="">Direct API</option>
+            {(f.provider === "anthropic" || f.provider === "openai") && <option value={f.provider === "anthropic" ? "claude-cli" : "codex-cli"}>Signed-in official client</option>}
+            <option value="acp">Local ACP agent (stdio)</option>
+          </select><span className="muted small">{f.executionBackend === "acp" ? "Rigwell spawns the ACP command directly over stdio (no shell expansion) and bridges permission prompts." : "Rigwell manages the session. The signed-in client runs native tools and enforces its own permissions."}</span></label>
+          {f.executionBackend === "acp" && <label className="field"><span>ACP command</span><input aria-label="ACP command" placeholder="rigwell acp (or /path/to/agent --acp)" value={f.command ?? ""} onChange={(e) => set({ command: e.target.value })} /></label>}
           {!f.executionBackend && <label className="field"><span>Base URL</span><input aria-label="Base URL" value={f.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} /></label>}
           {!f.executionBackend && f.provider !== "bedrock-converse" && <>
             <label className="field"><span>Authentication</span>
