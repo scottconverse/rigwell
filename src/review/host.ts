@@ -4,6 +4,7 @@ import { codeRepo, type CodeRepo } from "../worktree/pr.ts";
 import { gitOk } from "../worktree/git.ts";
 import { diffLines, type ReviewComment, type ReviewFile, type ReviewSnapshot } from "./local.ts";
 import { semanticDiff } from "./semantic.ts";
+import { fetchExtendedPrDetail, fetchExtendedPrSnapshot, publishExtendedPrReview } from "./providers-extended.ts";
 
 export interface ReviewHostDeps {
   which?: (command: string) => string | null;
@@ -26,11 +27,14 @@ export class ReviewHost {
   static async open(cwd: string, deps: ReviewHostDeps = {}) {
     const remote = await gitOk(cwd, ["remote", "get-url", "origin"]);
     const repo = (deps.repo ?? codeRepo)(remote);
-    if (!repo) throw new Error("PR review requires a GitHub or GitLab origin");
+    if (!repo) throw new Error("PR review requires a GitHub, GitLab, Bitbucket, Azure DevOps, or Forgejo origin");
     return new ReviewHost(repo, cwd, deps);
   }
   get root() { return this.repo.provider === "github" ? `/repos/${this.repo.project}` : `/projects/${encodeURIComponent(this.repo.project)}`; }
   async request(route: string, body?: unknown): Promise<any> {
+    if (this.repo.provider !== "github" && this.repo.provider !== "gitlab") {
+      throw new Error(`Direct CLI request is only used for GitHub/GitLab; use snapshot/publish for ${this.repo.provider}`);
+    }
     const token = await codeProviderToken(this.repo.provider, loadSettings({ cwd: this.cwd }).settings);
     const command = (this.deps.which ?? Bun.which)(this.repo.provider === "github" ? "gh" : "glab");
     if (command) {
@@ -70,7 +74,12 @@ export class ReviewHost {
     }
     throw new Error("Review checks exceed 3000 records");
   }
-  detail(number: number) { return this.request(`${this.root}/${this.repo.provider === "github" ? "pulls" : "merge_requests"}/${number}`); }
+  detail(number: number) {
+    if (this.repo.provider !== "github" && this.repo.provider !== "gitlab") {
+      return fetchExtendedPrDetail(this.repo, this.cwd, number, { fetch: this.deps.fetch, apiRoot: this.deps.apiRoot });
+    }
+    return this.request(`${this.root}/${this.repo.provider === "github" ? "pulls" : "merge_requests"}/${number}`);
+  }
   async content(path: string, ref: string) {
     const route = this.repo.provider === "github" ? `${this.root}/contents/${path.split("/").map(encodeURIComponent).join("/")}` : `${this.root}/repository/files/${encodeURIComponent(path)}`;
     const file = await this.request(`${route}?ref=${encodeURIComponent(ref)}`);
@@ -79,6 +88,9 @@ export class ReviewHost {
     return Buffer.from(file.content, "base64").toString("utf8");
   }
   async snapshot(number: number): Promise<ReviewSnapshot> {
+    if (this.repo.provider !== "github" && this.repo.provider !== "gitlab") {
+      return fetchExtendedPrSnapshot(this.repo, this.cwd, number, { fetch: this.deps.fetch, apiRoot: this.deps.apiRoot });
+    }
     const gh = this.repo.provider === "github", raw = await this.detail(number);
     const base = gh ? raw.base?.sha : raw.diff_refs?.base_sha, head = gh ? raw.head?.sha : raw.diff_refs?.head_sha;
     if (!base || !head) throw new Error("PR diff references are not ready; retry once the provider has prepared them");
@@ -116,6 +128,9 @@ export class ReviewHost {
   async publish(snapshot: ReviewSnapshot, event: "COMMENT" | "APPROVE" | "REQUEST_CHANGES", body: string, comments: ReviewComment[]) {
     const pr = snapshot.pr!;
     if (pr.provider !== this.repo.provider || pr.project !== this.repo.project) throw new Error("Repository changed; reload the review");
+    if (this.repo.provider !== "github" && this.repo.provider !== "gitlab") {
+      return publishExtendedPrReview(this.repo, this.cwd, snapshot, event, body, comments, { fetch: this.deps.fetch, apiRoot: this.deps.apiRoot });
+    }
     const current = await this.detail(pr.number);
     if ((this.repo.provider === "github" ? current.head?.sha : current.diff_refs?.head_sha) !== snapshot.head || !["open", "opened"].includes(current.state)) throw new Error("PR changed or closed; reload and confirm the review again");
     const prefix = `${this.root}/${this.repo.provider === "github" ? "pulls" : "merge_requests"}/${pr.number}`;

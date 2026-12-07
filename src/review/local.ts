@@ -11,7 +11,7 @@ export interface ReviewSnapshot {
   semantic: Awaited<ReturnType<typeof semanticDiff>>;
   comments: { path?: string; line?: number; side?: string; body: string; author?: string; url?: string }[];
   checks: { name: string; state: string }[];
-  pr?: { provider: "github" | "gitlab"; project: string; number: number; url: string; title: string; state: string; start?: string };
+  pr?: { provider: "github" | "gitlab" | "bitbucket" | "azure-devops" | "forgejo"; project: string; number: number; url: string; title: string; state: string; start?: string };
 }
 
 export function diffLines(patch: string): DiffLine[] {

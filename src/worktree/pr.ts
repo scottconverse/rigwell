@@ -5,7 +5,8 @@ import { loadSettings } from "../storage/settings.ts";
 import { ErrorCodes, RpcError } from "../protocol/rpc.ts";
 import { git, gitOk } from "./git.ts";
 
-export interface CodeRepo { provider: "github" | "gitlab"; project: string; host: string }
+export type RepoProvider = "github" | "gitlab" | "bitbucket" | "azure-devops" | "forgejo";
+export interface CodeRepo { provider: RepoProvider; project: string; host: string; org?: string; repoName?: string }
 export interface PrStatus {
   state: "none" | "open" | "merged" | "closed";
   url?: string;
@@ -30,9 +31,26 @@ export function codeRepo(remote: string): CodeRepo | null {
   try { url = new URL(normalized); } catch { return null; }
   if (!["https:", "ssh:"].includes(url.protocol)) return null;
   const host = url.hostname.toLowerCase();
-  const provider = host === "github.com" ? "github" : host === "gitlab.com" ? "gitlab" : null;
-  const project = url.pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
-  return provider && project.split("/").length >= 2 ? { provider, project, host } : null;
+  const cleanPath = url.pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
+  const parts = cleanPath.split("/").filter(Boolean);
+
+  if (host === "github.com" && parts.length >= 2) return { provider: "github", project: `${parts[0]}/${parts[1]}`, host };
+  if (host === "gitlab.com" && parts.length >= 2) return { provider: "gitlab", project: cleanPath, host };
+  if (host === "bitbucket.org" && parts.length >= 2) return { provider: "bitbucket", project: `${parts[0]}/${parts[1]}`, host };
+
+  // Azure DevOps HTTPS: https://dev.azure.com/{org}/{project}/_git/{repo}
+  if (host === "dev.azure.com" && parts.length >= 4 && parts[2] === "_git") {
+    return { provider: "azure-devops", project: `${parts[0]}/${parts[1]}/${parts[3]}`, host, org: parts[0], repoName: parts[3] };
+  }
+  // Azure DevOps SSH: ssh://git@ssh.dev.azure.com/v3/{org}/{project}/{repo}
+  if (host === "ssh.dev.azure.com" && parts.length >= 4 && parts[0] === "v3") {
+    return { provider: "azure-devops", project: `${parts[1]}/${parts[2]}/${parts[3]}`, host: "dev.azure.com", org: parts[1], repoName: parts[3] };
+  }
+  // Forgejo / Gitea (Codeberg or hosts containing forgejo/gitea)
+  if ((host === "codeberg.org" || /(^|\.)(forgejo|gitea)\b/.test(host)) && parts.length >= 2) {
+    return { provider: "forgejo", project: `${parts[0]}/${parts[1]}`, host };
+  }
+  return null;
 }
 
 async function run(cmd: string[], cwd: string, env?: Record<string, string>) {
@@ -51,7 +69,11 @@ async function checkout(cwd: string, d: PrDeps) {
   return { branch, remote, repo: (d.repo ?? codeRepo)(remote), sha: await gitOk(cwd, ["rev-parse", "HEAD"]) };
 }
 
-function cli(repo: CodeRepo, d: PrDeps) { return (d.which ?? Bun.which)(repo.provider === "github" ? "gh" : "glab"); }
+function cli(repo: CodeRepo, d: PrDeps) {
+  if (repo.provider === "github") return (d.which ?? Bun.which)("gh");
+  if (repo.provider === "gitlab") return (d.which ?? Bun.which)("glab");
+  return null;
+}
 async function command(cmd: string[], cwd: string, d: PrDeps, provider: CodeRepo["provider"]) {
   const token = await d.token?.(provider);
   const env: Record<string, string> | undefined = token ? provider === "github" ? { GH_TOKEN: token, GH_HOST: "github.com" } : { GITLAB_TOKEN: token, GITLAB_HOST: "gitlab.com", GITLAB_API_HOST: "gitlab.com", GITLAB_API_PROTOCOL: "https" } : undefined;
@@ -60,12 +82,13 @@ async function command(cmd: string[], cwd: string, d: PrDeps, provider: CodeRepo
   return r.stdout.trim();
 }
 async function api(repo: CodeRepo, route: string, d: PrDeps, body?: unknown): Promise<any> {
-  const token = await (d.token ?? ((p) => codeProviderToken(p as CodeRepo["provider"])))(repo.provider);
-  if (!token) throw new Error(`Connect ${repo.provider} or install and sign in with ${repo.provider === "github" ? "gh" : "glab"}`);
-  const root = d.apiRoot?.(repo) ?? (repo.provider === "github" ? "https://api.github.com" : "https://gitlab.com/api/v4");
+  const token = await (d.token ?? ((p) => p === "forgejo" ? undefined : codeProviderToken(p as any)))(repo.provider);
+  if (!token) throw new Error(`Connect ${repo.provider}${repo.provider === "github" || repo.provider === "gitlab" ? ` or install and sign in with ${repo.provider === "github" ? "gh" : "glab"}` : ""}`);
+  const root = d.apiRoot?.(repo) ?? (repo.provider === "github" ? "https://api.github.com" : repo.provider === "gitlab" ? "https://gitlab.com/api/v4" : repo.provider === "bitbucket" ? "https://api.bitbucket.org/2.0" : repo.provider === "azure-devops" ? `https://${repo.host}` : `https://${repo.host}/api/v1`);
+  const authHeader = repo.provider === "azure-devops" ? `Basic ${Buffer.from(`:${token}`).toString("base64")}` : `Bearer ${token}`;
   const r = await (d.fetch ?? fetch)(root + route, {
     method: body === undefined ? "GET" : "POST",
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+    headers: { Authorization: authHeader, Accept: "application/json", "Content-Type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000),
   });
   if (!r.ok) throw new Error(`${repo.provider} API returned HTTP ${r.status}`);
@@ -84,7 +107,7 @@ function status(raw: any, provider: CodeRepo["provider"]): PrStatus {
 }
 
 export async function getPrStatus(cwd: string, d: PrDeps = {}): Promise<PrStatus> {
-  d = { ...d, token: d.token ?? ((p) => codeProviderToken(p as CodeRepo["provider"], loadSettings({ cwd }).settings)) };
+  d = { ...d, token: d.token ?? ((p) => p === "forgejo" ? undefined : codeProviderToken(p as any, loadSettings({ cwd }).settings)) };
   const remote = (await git(cwd, ["remote", "get-url", "--push", "origin"])).stdout.trim();
   const r = (d.repo ?? codeRepo)(remote);
   if (!r) return { state: "none", checks: [] };
@@ -130,7 +153,7 @@ export async function createPr(cwd: string, input: PrInput, approve?: ApprovePr,
   const c = await checkout(cwd, d);
   if (!c.repo) throw new Error("Origin must be a GitHub or GitLab repository");
   const tool = cli(c.repo, d);
-  const token = await (d.token ?? ((p) => codeProviderToken(p as CodeRepo["provider"], loadSettings({ cwd }).settings)))(c.repo.provider);
+  const token = await (d.token ?? ((p) => p === "forgejo" ? undefined : codeProviderToken(p as any, loadSettings({ cwd }).settings)))(c.repo.provider);
   if (!tool && !token) throw new Error(`Connect ${c.repo.provider} before pushing a PR branch`);
   d = { ...d, token: () => token };
   const base = input.base ?? ((await git(cwd, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).stdout.trim().replace(/^origin\//, "") || "main");
