@@ -502,6 +502,11 @@ export class Session {
   activeEffort(): ReasoningEffort {
     return this.specMode && this.settings.specModeReasoningEffort ? this.settings.specModeReasoningEffort : this.settings.reasoningEffort;
   }
+  /** Effort for a concrete request model: respects customModels[].reasoningEffort when routing ("auto") or falling back to a different model. */
+  effectiveEffort(model: ModelConfig): ReasoningEffort {
+    if (model.id !== this.activeModelId() && model.reasoningEffort) return model.reasoningEffort;
+    return this.activeEffort();
+  }
 
   /** The permission mode name hooks see (spec 5.6). */
   permissionMode(): PermissionModeName {
@@ -714,8 +719,8 @@ export class Session {
 
   private routedSettings() {
     const r = this.routed!;
-    const eff = this.activeEffort();
-    return { modelId: r.modelId, reasoningEffort: eff, reason: r.reason, fallbacks: r.fallbacks.map((f) => ({ modelId: f, reasoningEffort: eff })) };
+    const effFor = (id: string): ReasoningEffort => this.deps.resolveModel(id)?.reasoningEffort ?? this.activeEffort();
+    return { modelId: r.modelId, reasoningEffort: effFor(r.modelId), reason: r.reason, fallbacks: r.fallbacks.map((f) => ({ modelId: f, reasoningEffort: effFor(f) })) };
   }
 
   /** Everything the UI shows: messages replaced by a summary, then the live history. */
@@ -1153,7 +1158,7 @@ export class Session {
         await this.push({
           id: messageId, role: "assistant", content, modelId: model.id, apiProvider: model.provider,
           ...(this.routed && this.activeModelId() === AUTO_MODEL_ID ? { routerId: AUTO_MODEL_ID } : {}),
-          reasoningEffort: this.activeEffort(), ...(done.openaiReasoning?.length ? { openaiReasoning: done.openaiReasoning } : {}),
+          reasoningEffort: this.effectiveEffort(model), ...(done.openaiReasoning?.length ? { openaiReasoning: done.openaiReasoning } : {}),
           ...(done.openaiPhase ? { openaiPhase: done.openaiPhase } : {}),
         });
         this.lastCallContext = {
@@ -1712,7 +1717,7 @@ export class Session {
       } } : {}),
       model, sessionId: this.id, mode: this.effectiveMode(), tools: this.tools(),
       messages: model.executionBackend ? this.messages.map((m) => /^repl-tool-(call|result):native-/.test(m.id) ? { ...m, visibility: undefined } : m) : this.messages,
-      reasoningEffort: this.activeEffort(), signal,
+      reasoningEffort: this.effectiveEffort(model), signal,
       extraSystem: [...(prof.promptVariant ? [prof.promptVariant] : []), ...(this.deps.extraSystem ?? [])],
       systemPrompt: this.deps.systemPrompt, toolDescriptions: prof.toolDescriptionOverrides, cacheStrategy: prof.cache.strategy, openai: openaiFields(prof),
       ...(this.deps.cacheKey ? { cacheKey: this.deps.cacheKey } : {}),
@@ -2513,7 +2518,7 @@ export class Session {
     const childId = crypto.randomUUID();
     const store = sub.openChild({ id: childId, cwd: opts.cwd, title: opts.description, callingSessionId: this.id, callingToolUseId: toolUseId, agentName: opts.agentName, depth: opts.depth });
     const settings: SessionSettings = {
-      modelId: opts.modelId, reasoningEffort: (opts.reasoningEffort as ReasoningEffort | undefined) ?? this.settings.reasoningEffort,
+      modelId: opts.modelId, reasoningEffort: (opts.reasoningEffort as ReasoningEffort | undefined) ?? this.deps.resolveModel(opts.modelId)?.reasoningEffort ?? this.settings.reasoningEffort,
       interactionMode: "auto", autonomyLevel: opts.autonomy,
     };
     let timedOut = false;
