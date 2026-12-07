@@ -12,9 +12,9 @@ a backup of your Rigwell profile when upgrading.
 
 ## Windows
 
-Current release: [signed Windows 0.6.3 installer](https://github.com/scottconverse/rigwell/releases/download/v0.6.3/rigwell-setup-0.6.3-x64.exe). See [0.6.3 release notes](release-0.6.3.md).
+Current release: [signed Windows 0.7.0 installer](https://github.com/scottconverse/rigwell/releases/download/v0.7.0/rigwell-setup-0.7.0-x64.exe). See [0.7.0 release notes](release-0.7.0.md).
 
-Run `rigwell-setup-0.6.3-x64.exe`. Every program file and installer plugin is Authenticode-signed for Smart-App-Control-clean installation. The NSIS installer installs for the current
+Run `rigwell-setup-0.7.0-x64.exe`. Every program file and installer plugin is Authenticode-signed for Smart-App-Control-clean installation. The NSIS installer installs for the current
 user and lets you choose its destination. Verify the installer signature in
 Properties > Digital Signatures: the publisher must be Scott Converse. The
 release receipt records the expected SHA-256 and timestamp. A missing or invalid
@@ -33,9 +33,9 @@ data migrations.
 
 ## macOS
 
-Current release: [signed, Apple-notarized macOS 0.6.3 installer (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.6.3/Rigwell-0.6.3-arm64.pkg).
+Current release: [signed, Apple-notarized macOS 0.7.0 installer (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.7.0/Rigwell-0.7.0-arm64.pkg).
 
-Double-click `Rigwell-0.6.3-arm64.pkg` and follow the standard macOS Installer
+Double-click `Rigwell-0.7.0-arm64.pkg` and follow the standard macOS Installer
 prompts. The package is signed with Developer ID certificates, notarized by
 Apple, and stapled so Gatekeeper verifies it cleanly without bypass steps.
 Open `Rigwell.app` from `/Applications` to configure account or local-model
@@ -44,18 +44,18 @@ access. Keep the `.pkg` until the upgrade has been checked.
 You can verify the package signature and notarization ticket from Terminal:
 
 ```sh
-pkgutil --check-signature Rigwell-0.6.3-arm64.pkg
-xcrun stapler validate Rigwell-0.6.3-arm64.pkg
+pkgutil --check-signature Rigwell-0.7.0-arm64.pkg
+xcrun stapler validate Rigwell-0.7.0-arm64.pkg
 ```
 
 ## Linux
 
-Current release: [Linux 0.6.3 AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.6.3/rigwell-0.6.3-x86_64.AppImage) and [Linux 0.6.3 Debian package](https://github.com/scottconverse/rigwell/releases/download/v0.6.3/rigwell-0.6.3-amd64.deb).
+Current release: [Linux 0.7.0 AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.7.0/rigwell-0.7.0-x86_64.AppImage) and [Linux 0.7.0 Debian package](https://github.com/scottconverse/rigwell/releases/download/v0.7.0/rigwell-0.7.0-amd64.deb).
 
 Install the Debian package with your package manager:
 
 ```sh
-sudo apt install ./rigwell-0.6.3-amd64.deb
+sudo apt install ./rigwell-0.7.0-amd64.deb
 ```
 
 Alternatively, make the AppImage executable and run it from a directory you

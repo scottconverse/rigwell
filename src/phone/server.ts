@@ -1,6 +1,7 @@
 import { constants, randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { PhoneStore, phoneInterfaces, sameSecret, validatePhoneConfig, type PhoneConfig } from "./store.ts";
+import { detectTailscale, tailscalePhoneUrl } from "./tailscale.ts";
 import { MOBILE_HTML, MOBILE_JS } from "./web.ts";
 
 interface Connection { feed(message: string): void; close(): void }
@@ -16,7 +17,12 @@ export class PhoneAccess {
   private attempts = new Map<string, { at: number; count: number }>();
   private generation = 0;
   constructor(readonly store: PhoneStore, private open: (write: (message: string) => void) => Connection, private log?: (m: string) => void) {}
-  status() { return { ...this.store.config(), listening: !!this.server, url: this.url, fingerprint: this.fingerprint, interfaces: phoneInterfaces(), devices: this.store.list() }; }
+  status() {
+    const cfg = this.store.config();
+    const tailscale = detectTailscale();
+    const tailscaleUrl = this.server ? tailscalePhoneUrl(tailscale, this.server.port ?? cfg.port) : undefined;
+    return { ...cfg, listening: !!this.server, url: this.url, fingerprint: this.fingerprint, interfaces: phoneInterfaces(), devices: this.store.list(), tailscale, ...(tailscaleUrl ? { tailscaleUrl } : {}) };
+  }
   async restore() { const config = this.store.config(); if (config.remoteAccessEnabled) try { await this.start(config); } catch (e) { this.log?.(`[phone] TLS listener unavailable: ${(e as Error).message}`); } }
   async configure(input: unknown) {
     const config = validatePhoneConfig(input), previous = this.store.config(); this.stop();
