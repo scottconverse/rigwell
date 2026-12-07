@@ -571,9 +571,10 @@ export function createConnection(write: (line: string) => void, opts: Connection
         if (!modelId || !modelOk(env, modelId)) {
           throw new RpcError(ErrorCodes.INVALID_PARAMS, modelId ? `Unknown model: ${modelId}` : "No models configured: add customModels to settings.json");
         }
+        const selectedModel = findModel(env.models, modelId);
         const settings: SessionSettings = {
           modelId,
-          reasoningEffort: pick<ReasoningEffort>(p.reasoningEffort, EFFORTS, "reasoningEffort") ?? (d.reasoningEffort as ReasoningEffort) ?? "high",
+          reasoningEffort: pick<ReasoningEffort>(p.reasoningEffort, EFFORTS, "reasoningEffort") ?? selectedModel?.reasoningEffort ?? (d.reasoningEffort as ReasoningEffort) ?? "high",
           interactionMode: pick<InteractionMode>(p.interactionMode, MODES, "interactionMode") ?? (d.interactionMode as InteractionMode) ?? "auto",
           autonomyLevel: opts.forced?.autonomyLevel ?? pick<AutonomyLevel>(p.autonomyLevel, AUTONOMY, "autonomyLevel") ?? handoff?.autonomyLevel ?? (d.autonomyLevel as AutonomyLevel) ?? "off",
           ...(env.s.compactionModel && findModel(env.models, env.s.compactionModel) ? { compactionModelId: env.s.compactionModel } : {}),
@@ -651,9 +652,11 @@ export function createConnection(write: (line: string) => void, opts: Connection
         const env = environment(cwd);
         const merged = { ...savedParams(saved), ...p };
         toolIdsFrom(merged); systemPromptFrom(merged); outputFormatFrom(merged.structuredOutputFormat, "structuredOutputFormat");
+        const loadedModelId = opts.forced?.modelId ?? (saved.model as string) ?? env.models[0]?.id;
+        const loadedModel = loadedModelId ? findModel(env.models, loadedModelId) : undefined;
         const settings: SessionSettings = {
-          modelId: opts.forced?.modelId ?? (saved.model as string) ?? env.models[0]?.id,
-          reasoningEffort: (saved.reasoningEffort as ReasoningEffort) ?? "high",
+          modelId: loadedModelId,
+          reasoningEffort: (saved.reasoningEffort as ReasoningEffort) ?? loadedModel?.reasoningEffort ?? "high",
           interactionMode: (saved.interactionMode as InteractionMode) ?? "auto",
           autonomyLevel: opts.forced?.autonomyLevel ?? (saved.autonomyLevel as AutonomyLevel) ?? "off",
           ...(typeof saved.compactionModelId === "string" ? { compactionModelId: saved.compactionModelId } : {}),
@@ -760,8 +763,15 @@ export function createConnection(write: (line: string) => void, opts: Connection
           interactionMode: pick<InteractionMode>(p.interactionMode, MODES, "interactionMode"),
           autonomyLevel: pick<AutonomyLevel>(p.autonomyLevel, AUTONOMY, "autonomyLevel"),
         };
-        if (patch.modelId !== undefined && !modelOk(environment(s.cwd), patch.modelId)) {
-          throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown model: ${patch.modelId}`);
+        if (patch.modelId !== undefined) {
+          const nextEnv = environment(s.cwd);
+          if (!modelOk(nextEnv, patch.modelId)) {
+            throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown model: ${patch.modelId}`);
+          }
+          if (patch.reasoningEffort === undefined && patch.modelId !== s.settings.modelId) {
+            const nextModel = findModel(nextEnv.models, patch.modelId);
+            if (nextModel?.reasoningEffort) patch.reasoningEffort = nextModel.reasoningEffort;
+          }
         }
         if (p.compactionModelId !== undefined) {
           const cm = p.compactionModelId;
