@@ -25,6 +25,7 @@ const USAGE = `Usage:
   rigwell exec --input-format stream-jsonrpc --output-format stream-jsonrpc [options]
   rigwell exec --output-format <text|json|stream-json|acp> [options] ["<prompt>"]
   rigwell exec [options] "<prompt>"
+  rigwell acp [options]            start Agent Client Protocol (ACP) stdio server
   rigwell doctor [--json] [--verbose] [--timeout <ms>] [--checks <list|all>]
   rigwell mcp list|add|remove|auth|permissions [options]
   rigwell loop create|list|pause|resume|cancel [options]
@@ -338,6 +339,11 @@ async function main() {
     }
     if (a.prompt !== undefined || a.promptFile !== undefined || !process.stdin.isTTY) return execPrompt(a);
     return execJsonRpc(a);
+  }
+  if (cmd === "acp") {
+    const a = parseExec(["--output-format", "acp", ...argv]);
+    const { runAcpStdio } = await import("./acp.ts");
+    process.exit(await runAcpStdio({ ...a, log }));
   }
   if (cmd === "doctor") process.exit(await (await import("./doctor.ts")).doctorMain(argv));
   if (cmd === "mcp") process.exit(await (await import("./mcp.ts")).mcpMain(argv));

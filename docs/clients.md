@@ -43,3 +43,17 @@ socket path and URL in `$RIGWELL_HOME/daemon.json` (mode 0600). Wrong or missing
 `--daemon`, `--socket <path>` or `--url ws://... [--token t]` attach to a running daemon instead. Type `/help` for keys and commands.
 
 The TUI and the desktop app show the harness's trust question (a panel / the folder trust dialog), the AskUser question, and any prompt a resumed session still waits on.
+
+## Agent Client Protocol (ACP)
+
+`rigwell acp [options]` (shorthand for `rigwell exec --output-format acp`) runs a vendor-neutral ACP v1 JSON-RPC 2.0 server over stdio backed by Rigwell's local daemon connection. Any ACP-compatible editor or host (such as Zed, Neovim ACP plugins, JetBrains ACP bridges, or other ACP clients) can drive Rigwell without a cloud account or telemetry:
+
+```sh
+rigwell acp --auto low --cwd /path/to/repo
+```
+
+Supported ACP methods: `initialize`, `session/new`, `session/load`, `session/resume`, `session/fork`, `session/list`, `session/prompt`, `session/cancel`, `session/close`, `session/set_mode`, `session/set_model`, and `session/set_title`.
+
+- **Modes advertised:** `auto`, `spec`, `mission`, `off`, `low`, `medium`, `high`.
+- **Models advertised:** Every configured entry in `~/.rigwell/settings.json` (`customModels[]`, Ollama, `llama.cpp`, LM Studio, direct cloud APIs, and `auto`).
+- **ACP Registry manifest:** See `docs/acp-registry.json` for the machine-readable manifest used to register Rigwell in the official ACP Registry (`agentclientprotocol.com`).
