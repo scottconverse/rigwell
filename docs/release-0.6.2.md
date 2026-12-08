@@ -15,7 +15,7 @@ In 0.6.1, setting `"reasoningEffort": "low"` on a local model entry in `customMo
 3. **Auto-Router, fallback, and subagents (`Session.effectiveEffort`):** When `model: "auto"` routes a turn, a fallback triggers, or a subagent spawns on a different model, Rigwell honors that concrete target model's `customModels[].reasoningEffort` instead of blindly inheriting the primary model's effort.
 4. **Session reload (`load_session`):** Restores the saved session's `reasoningEffort`, falling back to the loaded model's `reasoningEffort` before `"high"`.
 
-> **Note for `llama-server` (`llama.cpp`) users:** Rigwell sends `reasoning_effort` in the OpenAI-compatible request body, which Ollama honors natively. Some `llama-server` builds ignore the OpenAI `reasoning_effort` string unless you also pass `--reasoning-budget <tokens>` on the `llama-server` command line.
+> **Note for `llama-server` (`llama.cpp`) users:** Rigwell sends `reasoning_effort` in the OpenAI-compatible request body, which Ollama honors natively. Some `llama-server` builds ignore the OpenAI `reasoning_effort` string unless you also pass `--reasoning-budget <tokens>` on the `llama-server` command line. Update: since 0.8.2 Rigwell reads llama-server's `/props` effort levels; see the [0.8.2 release notes](release-0.8.2.md).
 
 ## Verification
 

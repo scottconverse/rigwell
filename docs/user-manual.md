@@ -1,6 +1,6 @@
 # Rigwell user manual
 
-For **Rigwell 0.8.1** across **Windows x64**, **macOS arm64**, and **Linux x64**. See the [0.8.1 release notes](release-0.8.1.md) for everything new and how it was verified. Rigwell is a local workspace for AI-assisted coding: a desktop app, terminal interface, headless CLI/ACP bridge, and agent service, with persistent Workstreams, Missions, repository tools, PR review and auto-fix, local auto-model routing, and multi-tab browser preview. You choose the model connection. Your machine runs the coordination service; a cloud model still receives the context sent to it.
+For **Rigwell 0.8.2** across **Windows x64**, **macOS arm64**, and **Linux x64**. See the [0.8.2 release notes](release-0.8.2.md) for everything new and how it was verified. Rigwell is a local workspace for AI-assisted coding: a desktop app, terminal interface, headless CLI/ACP bridge, and agent service, with persistent Workstreams, Missions, repository tools, PR review and auto-fix, local auto-model routing, and multi-tab browser preview. You choose the model connection. Your machine runs the coordination service; a cloud model still receives the context sent to it.
 
 This manual covers first use, everyday work, nontechnical review, technical operation and architecture. Feature-specific reference guides are linked where more configuration detail is useful.
 
@@ -36,13 +36,13 @@ Do not paste credentials into a chat or a repository file. Use Settings and the 
 
 ### Install and open
 
-Download **Rigwell 0.8.1** for your platform and keep the release's checksum information with the installer:
+Download **Rigwell 0.8.2** for your platform and keep the release's checksum information with the installer:
 
 | Platform | Download & installation | Trust & signing |
 | --- | --- | --- |
-| Windows x64, 0.8.1 | [rigwell-setup-0.8.1-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.1/rigwell-setup-0.8.1-x64.exe) — run the NSIS setup executable, choose the install folder, and open Rigwell from its shortcut. | Every program file and installer plugin is Authenticode-signed by Scott Converse with a trusted timestamp for Smart-App-Control-clean installation without SmartScreen warnings. |
-| macOS arm64, 0.8.1 | [Rigwell-0.8.1-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.1/Rigwell-0.8.1-arm64.pkg) — double-click the `.pkg` installer to install `Rigwell.app` into `/Applications`. | Signed with Developer ID certificates, Apple-notarized, and stapled so Gatekeeper verifies it cleanly with no bypass steps or scary warnings. |
-| Linux x64, 0.8.1 | [rigwell-0.8.1-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.1/rigwell-0.8.1-x86_64.AppImage) or [rigwell-0.8.1-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.1/rigwell-0.8.1-amd64.deb) — install the `.deb` with `sudo apt install`, or make the AppImage executable and run it. | Signed AppImage updates are verified against the embedded release public key before replacement, with built-in rollback. |
+| Windows x64, 0.8.2 | [rigwell-setup-0.8.2-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-setup-0.8.2-x64.exe) — run the NSIS setup executable, choose the install folder, and open Rigwell from its shortcut. | Every program file and installer plugin is Authenticode-signed by Scott Converse with a trusted timestamp for Smart-App-Control-clean installation without SmartScreen warnings. |
+| macOS arm64, 0.8.2 | [Rigwell-0.8.2-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/Rigwell-0.8.2-arm64.pkg) — double-click the `.pkg` installer to install `Rigwell.app` into `/Applications`. | Signed with Developer ID certificates, Apple-notarized, and stapled so Gatekeeper verifies it cleanly with no bypass steps or scary warnings. |
+| Linux x64, 0.8.2 | [rigwell-0.8.2-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-0.8.2-x86_64.AppImage) or [rigwell-0.8.2-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-0.8.2-amd64.deb) — install the `.deb` with `sudo apt install`, or make the AppImage executable and run it. | Signed AppImage updates are verified against the embedded release public key before replacement, with built-in rollback. |
 
 On Windows, use Properties > Digital Signatures to confirm the Scott Converse publisher. On macOS, you can optionally verify the package with `pkgutil --check-signature` and `xcrun stapler validate`. See the [installation guide](install.md) for platform details and rollback instructions.
 
@@ -83,6 +83,10 @@ The key is kept in the credential store, not in the settings file, and is not sh
 A model that is already saved shows **Already saved.** Models that Rigwell uses now are marked **This app uses this**. **Test all connections** checks every sign-in again and looks for local servers again.
 
 Limits: "Use whatever model is loaded" is not offered, so pick a model by name. A saved local model shows only its model id as its name. When a connection gets a new key, the old key stays in the credential store. See the [0.5.2 release notes](release-0.5.2.md).
+
+#### Reasoning effort on llama-server
+
+When you set a reasoning effort for a custom or local model served by llama-server (llama.cpp) through the OpenAI-compatible `generic-chat-completion-api` backend, Rigwell reads `GET <server root>/props` for the chat template's accepted effort levels. With those levels known, **off** or **none** sends `reasoning_effort: "none"`, and a level the template rejects is sent as the nearest accepted level on `minimal < low < medium < high < xhigh < max`, ties going higher (for example `medium` becomes `high` on a Qwen4 template). The probe stops after 1.5 seconds and never fails a turn, and the result is cached per server. Other servers (OpenAI-compatible cloud APIs, Ollama, LM Studio, older llama-server builds that do not report these levels) are unchanged.
 
 ### Check your session profile and effort
 
@@ -177,6 +181,8 @@ When your last message scrolls out of view, a copy stays at the top of the trans
 ### Workstreams
 
 To start a Workstream from a template, click `+` next to `Workstreams` in the sidebar. Your role picks which template cards show, and `Show all cards` lists every template. Pick your role and a template, or `Or begin with a blank workstream`. Give it a name, choose the working folder, and click `Create workstream`. Rigwell opens a new session with the first message filled in. Click Send. The lead session proposes the plan, and no member starts before you approve it.
+
+![Workstream start page with the Sales role picked](https://scottconverse.github.io/rigwell/assets/workstream-templates.png)
 
 See the [Workstreams reference](workstreams.md) for member controls, delivery priorities, budgets and recovery.
 
@@ -517,7 +523,7 @@ Use **Report a bug** to create a local diagnostic archive. It is not uploaded au
 
 ## Limits of this release
 
-Rigwell **0.8.1** ships signed, packaged installers across all three platforms: a signed Smart-App-Control-clean Windows NSIS `.exe`, a signed, Apple-notarized, stapled macOS arm64 `.pkg`, and Linux x64 `.AppImage` and `.deb` packages. See the [0.8.1 release notes](release-0.8.1.md) for current verification and upgrade details, and the [0.5.2 release notes](release-0.5.2.md) for earlier Model setup notes. Real connector registrations, Bitbucket/Azure DevOps credentials, remote SSH hosts, phone networks, email delivery, and Bedrock access depend on your own environment and credentials.
+Rigwell **0.8.2** ships signed, packaged installers across all three platforms: a signed Smart-App-Control-clean Windows NSIS `.exe`, a signed, Apple-notarized, stapled macOS arm64 `.pkg`, and Linux x64 `.AppImage` and `.deb` packages. See the [0.8.2 release notes](release-0.8.2.md) for current verification and upgrade details, and the [0.5.2 release notes](release-0.5.2.md) for earlier Model setup notes. Real connector registrations, Bitbucket/Azure DevOps credentials, remote SSH hosts, phone networks, email delivery, and Bedrock access depend on your own environment and credentials.
 
 The current evaluation subsystem is smaller than Stax. Compatibility with real Stax exports has not been verified. A hosted Stax option and later open-source reuse assessment belong to the [next-version list](next-version.md), not this release.
 
@@ -538,7 +544,7 @@ The current evaluation subsystem is smaller than Stax. Compatibility with real S
 
 ## Reference library
 
-For the current release: [0.8.1 release notes](release-0.8.1.md).
+For the current release: [0.8.2 release notes](release-0.8.2.md).
 
 For installation and daily use: [Install](install.md), [Authentication](auth.md), [Desktop](desktop.md), [Review](review.md), [Clients](clients.md).
 
