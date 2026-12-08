@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { ChatCompletionsAdapter, buildChatBody, resetReasoningCapsCache } from "../../src/adapters/chat.ts";
+import { ChatCompletionsAdapter, buildChatBody, resetReasoningCapsCache, setReasoningCapsTtlForTests } from "../../src/adapters/chat.ts";
 import { createAdapter, streamWithRetry } from "../../src/adapters/index.ts";
 import { ModelError, type Message, type ReasoningEffort } from "../../src/core/types.ts";
 import { resolveModels } from "../../src/storage/models.ts";
@@ -259,6 +259,35 @@ describe("llama-server reasoning_effort caps", () => {
     await collect(new ChatCompletionsAdapter().stream(request(M(srv.url), [userMsg("hi")], { reasoningEffort: "off" })));
     expect("reasoning_effort" in srv.requests[0]).toBe(false);
     expect(srv.propsRequests).toBe(1);
+  });
+
+  test("stream: /props 503 is retried after the short negative TTL, then the caps apply", async () => {
+    // llama-server answers 503 while a model loads; the failure must not stick for the positive TTL.
+    srv = await startFakeChat([{ text: "ok" }, { text: "ok" }], { props: [{ status: 503, body: {} }, QWEN4_PROPS] });
+    setReasoningCapsTtlForTests(60_000, 10);
+    const m = M(srv.url);
+    const a = new ChatCompletionsAdapter();
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "medium" })));
+    expect(srv.requests[0].reasoning_effort).toBe("medium"); // no caps yet: unchanged behaviour
+    await Bun.sleep(30); // past the negative TTL
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "medium" })));
+    expect(srv.requests[1].reasoning_effort).toBe("high"); // caps re-probed and remapped
+    expect(srv.propsRequests).toBe(2);
+  });
+
+  test("stream: a caller abort during the /props probe caches nothing, so the next turn probes again", async () => {
+    srv = await startFakeChat([{ text: "ok" }], { props: QWEN4_PROPS });
+    const m = M(srv.url);
+    const a = new ChatCompletionsAdapter();
+    const ac = new AbortController();
+    ac.abort(); // user pressed stop before the probe resolved
+    try {
+      await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "off", signal: ac.signal })));
+    } catch { /* the aborted turn is expected to fail */ }
+    // The aborted probe never reached the server, and its failure must not be cached: the next turn probes.
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "off" })));
+    expect(srv.propsRequests).toBe(1); // probed again rather than reusing the aborted answer
+    expect(srv.requests[0].reasoning_effort).toBe("none");
   });
 
   test("stream: undefined effort never probes /props", async () => {
