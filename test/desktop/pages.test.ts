@@ -12,7 +12,7 @@ import { actionCall, bulkRename, groupByProject, managementRows, normalizeSessio
 import { moveTab, pushClosed, stepTab } from "../../desktop/renderer/lib/tabs.ts";
 import { addUsage, fmt, percentUsed, total, zero } from "../../desktop/renderer/lib/usage.ts";
 import { deleteLocalProfile, listProfileViews, parseProfileText, readUserSettings, saveLocalProfile, trustFolder, updateUserSettings } from "../../desktop/main/user-settings.ts";
-import { draftFor, homeRoute, loadRole, ROLES, TEMPLATES } from "../../desktop/renderer/lib/workstream-templates.ts";
+import { draftFor, homeRoute, loadRole, ROLES, TEMPLATES, templatesFor } from "../../desktop/renderer/lib/workstream-templates.ts";
 import { CI_INTRO, CI_WORKFLOWS, workflowRoute } from "../../desktop/renderer/lib/ci-workflows.ts";
 import { SETUP_LABELS, setupSteps } from "../../desktop/renderer/lib/setup-steps.ts";
 
@@ -304,12 +304,56 @@ describe("app model over a fake broker", () => {
 });
 
 describe("New workstream templates", () => {
-  test("five templates in order, nine roles including Founder", () => {
-    expect(TEMPLATES.map((t) => t.name)).toEqual([
+  test("nineteen templates in order, nine roles including Founder", () => {
+    expect(TEMPLATES).toHaveLength(19);
+    expect(TEMPLATES.slice(0, 5).map((t) => t.name)).toEqual([
       "Client Engagement", "Security Check-up", "Product From Scratch", "Market and Competitor Study", "Business Operations Setup",
     ]);
     expect(ROLES).toHaveLength(9);
     expect(ROLES).toContain("Founder");
+  });
+
+  test("template names are unique", () => {
+    const names = TEMPLATES.map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  test("each role gets 3 to 5 cards, Something else gets all 19", () => {
+    for (const r of ROLES) {
+      if (r === "Something else") {
+        expect(templatesFor(r)).toHaveLength(19);
+        continue;
+      }
+      const n = templatesFor(r).length;
+      expect(n).toBeGreaterThanOrEqual(3);
+      expect(n).toBeLessThanOrEqual(5);
+    }
+  });
+
+  test("cards for Design and Engineering, in template order", () => {
+    expect(templatesFor("Design").map((t) => t.name)).toEqual([
+      "User Research Synthesis", "Design Review", "Design System Audit", "Landing Page",
+    ]);
+    expect(templatesFor("Engineering").map((t) => t.name)).toEqual([
+      "Security Check-up", "Product From Scratch", "Bug Hunt and Fix", "Code Cleanup",
+    ]);
+  });
+
+  test("every template has real roles and safe line art", () => {
+    for (const t of TEMPLATES) {
+      expect(t.roles.length).toBeGreaterThan(0);
+      for (const r of t.roles) expect(ROLES).toContain(r);
+      expect(t.art).toContain("var(--accent)");
+      expect(t.art).not.toContain("<script");
+      expect(t.art).not.toMatch(/\son\w+=/);
+      expect(t.art).not.toContain("<text");
+    }
+  });
+
+  test("every summary ends with a period, and draftFor reads a new card", () => {
+    for (const t of TEMPLATES) expect(t.summary.endsWith(".")).toBe(true);
+    const bug = TEMPLATES.find((t) => t.name === "Bug Hunt and Fix")!;
+    expect(draftFor("Bug Hunt and Fix", "Engineering", bug)).toBe(`Propose a Workstream named "Bug Hunt and Fix". My role: Engineering. Goal: find, reproduce and fix bugs in a codebase, with a test for each fix. Plan the members and their roles, then ask me to approve.`);
   });
 
   test("draftFor writes the lead-session first message", () => {

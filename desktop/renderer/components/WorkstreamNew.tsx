@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Machine } from "../../../src/machines/store.ts";
 import { app, useApp } from "../lib/app-model.ts";
-import { draftFor, homeRoute, loadRole, ROLES, saveRole, TEMPLATES, type Role, type WsTemplate } from "../lib/workstream-templates.ts";
+import { draftFor, homeRoute, loadRole, ROLES, saveRole, TEMPLATES, templatesFor, type Role, type WsTemplate } from "../lib/workstream-templates.ts";
 import { useAddFolder } from "./Home.tsx";
 
 export function WorkstreamNew({ go }: { go(route: string): void }) {
@@ -9,6 +9,7 @@ export function WorkstreamNew({ go }: { go(route: string): void }) {
   const adder = useAddFolder((p) => { setFolder(p); setFolderOpen(false); });
   const [role, setRole] = useState<Role>(() => loadRole());
   const [roleOpen, setRoleOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [picked, setPicked] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [template, setTemplate] = useState<WsTemplate | undefined>();
@@ -60,6 +61,8 @@ export function WorkstreamNew({ go }: { go(route: string): void }) {
     go(homeRoute(folder, draftFor(name, role, template), machine || undefined));
   };
 
+  const shown = showAll || role === "Something else" ? TEMPLATES : templatesFor(role);
+
   if (!picked) return (
     <section className="page ws-new">
       <h1>Start your workstream as{" "}
@@ -68,7 +71,7 @@ export function WorkstreamNew({ go }: { go(route: string): void }) {
           {roleOpen && (
             <div className="menu" role="menu">
               {ROLES.map((r) => (
-                <button key={r} className="menu-item" role="menuitem" onClick={() => { setRole(r); saveRole(r); setRoleOpen(false); }}>
+                <button key={r} className="menu-item" role="menuitem" onClick={() => { setRole(r); saveRole(r); setRoleOpen(false); setShowAll(false); }}>
                   {r === role ? `${r}   Your role ✓` : r}
                 </button>
               ))}
@@ -77,13 +80,18 @@ export function WorkstreamNew({ go }: { go(route: string): void }) {
         </span>
       </h1>
       <div className="ws-templates">
-        {TEMPLATES.map((t) => (
+        {shown.map((t) => (
           <button key={t.name} className="ws-card" onClick={() => start(t, t.name)}>
             <div className="ws-art"><svg width="84" height="44" viewBox="0 0 84 44" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: t.art }} /></div>
             <div className="ws-card-body"><b>{t.name}</b><div className="ws-card-sum">{t.summary}</div></div>
           </button>
         ))}
       </div>
+      {role !== "Something else" && (
+        <button className="ws-show-all" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? `Show only ${role} cards` : `Show all cards (${TEMPLATES.length})`}
+        </button>
+      )}
       <button className="ws-card ws-blank" onClick={() => start(undefined, "New workstream")}>
         <span className="ws-blank-plus">+</span>
         <span><b>Or begin with a blank workstream</b><div className="ws-card-sum">Begin empty and state the goal in the chat</div></span>
