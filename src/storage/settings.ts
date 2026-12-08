@@ -87,6 +87,8 @@ export interface RigwellSettings {
   sandbox?: SandboxSettings;
   /** WebSearch tool provider configuration. */
   webSearch?: { provider?: "tavily" | "brave" | "serper" | "duckduckgo"; apiKey?: string; timeoutMs?: number };
+  /** Opt-in read-only Linear / Jira issue tracker configuration (GetIssue, ListIssues, exec --issue). */
+  issueTrackers?: import("../connectors/issues/types.ts").IssueTrackersSettings;
   env?: Record<string, string>;
   trustedFolders?: Record<string, { trustedAt?: number | string }>;
   [k: string]: unknown;

@@ -21,6 +21,7 @@ import { hostId, isValidSessionId, rigwellHome } from "../storage/paths.ts";
 import { createAdapter } from "../adapters/index.ts";
 import { streamWithRetry } from "../adapters/retry.ts";
 import { toolsForSession } from "../tools/registry.ts";
+import { hasConfiguredIssueTracker } from "../connectors/issues/index.ts";
 import { decide } from "../permissions/gate.ts";
 import { DEFAULT_COMMAND_LISTS } from "../permissions/lists.ts";
 import { discardSessionWorktree, handleWorktreeMethod, onSessionArchived, onSessionTitleUpdated, runSessionSetup, startSessionWorktree, worktreeSettings, type SessionWorktree } from "../worktree/connect.ts";
@@ -261,7 +262,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
       beforeTurn: remoteMember?.beforeTurn ?? opts.beforeTurn, onUsage: remoteMember?.onUsage ?? opts.onUsage, maxToolIds: remoteMember?.maxToolIds ?? opts.maxToolIds,
       toolsFor: (o) => {
         const extra = opts.extraTools?.() ?? [], names = new Set(extra.map((t) => t.name));
-        const base = [...toolsForSession(o).filter((t) => !names.has(t.name)), ...extra];
+        const base = [...toolsForSession({ ...o, includeIssueTools: hasConfiguredIssueTracker(env.s.issueTrackers) }).filter((t) => !names.has(t.name)), ...extra];
         const wrapped = opts.wrapTools ? opts.wrapTools(base) : base;
         return remoteWorker ? remoteWorker.wrap(wrapped) : remoteMember ? remoteMember.wrap(wrapped) : wrapped;
       }, decide: ownerCap && !autonomyAllowed("high", maxAutonomy)

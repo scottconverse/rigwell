@@ -5,6 +5,7 @@ import type { AutonomyLevel, TokenUsage, Tool } from "../core/types.ts";
 import { createConnection, type ConnectionOptions } from "../daemon/connection.ts";
 import { loadMcpConfig } from "../mcp/config.ts";
 import { mcpLlmName } from "../mcp/manager.ts";
+import { fetchIssueByKey, formatIssueContext, hasConfiguredIssueTracker } from "../connectors/issues/index.ts";
 import { isFolderTrusted, loadSettings } from "../storage/settings.ts";
 import { toolsForSession, type FileEditProfile } from "../tools/registry.ts";
 
@@ -25,6 +26,8 @@ export interface ExecModeFlags {
   appendSystemPrompt?: string;
   appendSystemPromptFile?: string;
   promptFile?: string;
+  /** Optional Linear/Jira issue key (`ENG-123` or `linear:ENG-123` / `jira:PROJ-42`) to prepend as context. */
+  issue?: string;
   worktree?: string | true;
   disableBuiltinSkills?: boolean;
 }
@@ -208,6 +211,10 @@ export function parseExecModeFlags(argv: string[]): { flags: ExecModeFlags; rest
       flags.promptFile = needVal(k, argv[++i]);
     } else if (k.startsWith("--file=")) {
       flags.promptFile = k.slice("--file=".length);
+    } else if (k === "--issue") {
+      flags.issue = needVal(k, argv[++i]);
+    } else if (k.startsWith("--issue=")) {
+      flags.issue = k.slice("--issue=".length);
     } else if (k === "--worktree") {
       const next = argv[i + 1];
       if (next !== undefined && !next.startsWith("-") && /^[A-Za-z0-9._/-]+$/.test(next) && argv.length > i + 2) {
@@ -248,7 +255,16 @@ async function readAllStdin(stdin?: AsyncIterable<Uint8Array | string> | string)
  * 2. Combines with positional `args.prompt` if both are present, or returns positional `args.prompt`.
  * 3. When neither is given and `inputFormat` is not a stream format, reads piped stdin (when not a TTY).
  */
-export async function resolvePrompt(args: Pick<ExecModeArgs, "cwd" | "prompt" | "promptFile" | "inputFormat" | "stdin" | "stdinIsTTY">): Promise<string | undefined> {
+export async function resolvePrompt(
+  args: Pick<ExecModeArgs, "cwd" | "prompt" | "promptFile" | "issue" | "settings" | "inputFormat" | "stdin" | "stdinIsTTY">,
+): Promise<string | undefined> {
+  let issueText: string | undefined;
+  if (args.issue?.trim()) {
+    const loaded = loadSettings({ cwd: args.cwd, runtimeSettingsPath: args.settings });
+    const record = await fetchIssueByKey(args.issue.trim(), loaded.settings.issueTrackers);
+    issueText = formatIssueContext(record);
+  }
+
   let fileText: string | undefined;
   if (args.promptFile !== undefined) {
     const filePath = resolve(args.cwd, args.promptFile);
@@ -262,21 +278,24 @@ export async function resolvePrompt(args: Pick<ExecModeArgs, "cwd" | "prompt" | 
   }
 
   const positional = args.prompt?.trim() ? args.prompt : undefined;
+  let body: string | undefined;
   if (fileText !== undefined && positional !== undefined) {
-    return `${fileText.trimEnd()}\n\n${positional}`;
-  }
-  if (fileText !== undefined) return fileText.trimEnd();
-  if (positional !== undefined) return positional;
-
-  // For non-stream input formats, fall back to piped stdin.
-  if (args.inputFormat !== "stream-json" && args.inputFormat !== "stream-jsonrpc") {
+    body = `${fileText.trimEnd()}\n\n${positional}`;
+  } else if (fileText !== undefined) {
+    body = fileText.trimEnd();
+  } else if (positional !== undefined) {
+    body = positional;
+  } else if (args.inputFormat !== "stream-json" && args.inputFormat !== "stream-jsonrpc") {
     const isTTY = args.stdin !== undefined ? false : (args.stdinIsTTY ?? Boolean(process.stdin.isTTY));
     if (!isTTY) {
       const text = (await readAllStdin(args.stdin)).trim();
-      if (text) return text;
+      if (text) body = text;
     }
   }
-  return undefined;
+
+  if (issueText && body) return `${issueText}\n\n${body}`;
+  if (issueText) return issueText;
+  return body;
 }
 
 /**
