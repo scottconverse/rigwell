@@ -30,6 +30,30 @@ export interface ChatProfile {
 
 const isOff = (e: string | undefined) => !e || e === "off" || e === "none";
 
+/** llama-server `GET /props` chat_template_caps: effort levels the loaded template accepts/rejects. */
+export interface ReasoningCaps { levels: string[]; rejected: string[] }
+
+/** Effort scale used to pick a replacement when the template rejects the requested level. */
+const EFFORT_SCALE = ["minimal", "low", "medium", "high", "xhigh", "max"];
+
+/**
+ * Nearest accepted level to `eff` on EFFORT_SCALE; a tie picks the higher one. Unknown level names are ignored,
+ * and an empty accepted list means "send nothing".
+ */
+function nearestLevel(eff: string, levels: string[]): string | undefined {
+  const at = EFFORT_SCALE.indexOf(eff);
+  if (at < 0) return undefined;
+  let best: string | undefined;
+  let bestAt = -1, bestDist = Infinity;
+  for (const lvl of levels) {
+    const i = EFFORT_SCALE.indexOf(lvl);
+    if (i < 0) continue;
+    const d = Math.abs(i - at);
+    if (d < bestDist || (d === bestDist && i > bestAt)) { best = lvl; bestAt = i; bestDist = d; }
+  }
+  return best;
+}
+
 /** Per api-provider quirk profiles (spec 4.6.6). */
 export const CHAT_PROFILES: Record<string, ChatProfile> = {
   default: { replay: "field" },
@@ -119,7 +143,7 @@ function overrides(m: ModelConfig, profile: ChatProfile, effort: string | undefi
   return { ...(profile.reasoningParams?.(effort) ?? {}), ...(m.chatCompletionRequest ?? {}), ...(byProvider ?? {}) };
 }
 
-export function buildChatBody(req: ModelRequest): Obj {
+export function buildChatBody(req: ModelRequest, caps?: ReasoningCaps): Obj {
   const m = req.model;
   const profile = profileFor(m.apiProvider);
   const body: Obj = {
@@ -135,10 +159,73 @@ export function buildChatBody(req: ModelRequest): Obj {
     body.tool_choice = "auto";
   }
   const eff = req.reasoningEffort;
-  if (eff && !isOff(eff) && eff !== "dynamic") body.reasoning_effort = eff === "max" ? "high" : eff;
+  if (caps && (eff === "off" || eff === "none")) {
+    // llama-server treats "none" and "off" the same (thinking off). With no field the loaded template would default
+    // to its own effort (Qwen4: "high", thinking stays on), so send "none" explicitly.
+    body.reasoning_effort = "none";
+  } else if (eff && !isOff(eff) && eff !== "dynamic") {
+    if (caps && caps.rejected.includes(eff)) {
+      // The loaded chat template rejects this level (Qwen4 400s on "medium"). Remap to the nearest accepted level so
+      // thinking still respects the user's choice; an empty accepted list sends nothing.
+      const remapped = nearestLevel(eff, caps.levels);
+      if (remapped !== undefined) body.reasoning_effort = remapped;
+    } else {
+      body.reasoning_effort = eff === "max" ? "high" : eff;
+    }
+  }
   const merged: Obj = { ...body, ...overrides(m, profile, eff), ...(m.extraArgs ?? {}) };
   for (const k of profile.unsupported ?? []) delete merged[k];
   return merged;
+}
+
+/** How long a /props answer (positive or negative) is reused, per server root. */
+const CAPS_TTL_MS = 5 * 60_000;
+const capsCache = new Map<string, { caps?: ReasoningCaps; expires: number }>();
+
+/** Clears the /props capability cache (tests, and after a model reload would change the template). */
+export function resetReasoningCapsCache(): void {
+  capsCache.clear();
+}
+
+/** llama-server serves /props at the server root, not under /v1 (Rigwell base URLs usually end in /v1). */
+function propsRoot(baseUrl: string): string {
+  const b = baseUrl.replace(/\/+$/, "");
+  return b.endsWith("/v1") ? b.slice(0, -3).replace(/\/+$/, "") : b;
+}
+
+const stringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+/**
+ * Reads llama-server's chat template effort capabilities. Never throws: any error, timeout, non-200, bad JSON or
+ * missing/invalid arrays yields undefined (caps ignored, today's body unchanged). Results are cached per root.
+ */
+async function probeReasoningCaps(
+  root: string, headers: Record<string, string>, signal: AbortSignal | undefined,
+): Promise<ReasoningCaps | undefined> {
+  const now = Date.now();
+  const hit = capsCache.get(root);
+  if (hit && hit.expires > now) return hit.caps;
+
+  let caps: ReasoningCaps | undefined;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 1500);
+  try {
+    const res = await fetch(`${root}/props`, {
+      method: "GET", headers, signal: AbortSignal.any(signal ? [ctl.signal, signal] : [ctl.signal]),
+    });
+    if (res.ok) {
+      const capsRaw = safeJson(await res.text())?.chat_template_caps;
+      const levels = capsRaw?.reasoning_effort_levels;
+      const rejected = capsRaw?.reasoning_effort_rejected;
+      if (stringArray(levels) && stringArray(rejected)) caps = { levels, rejected };
+    }
+  } catch {
+    caps = undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+  capsCache.set(root, { caps, expires: Date.now() + CAPS_TTL_MS });
+  return caps;
 }
 
 function stopReasonOf(finish: string | undefined, hasToolCall: boolean): "end_turn" | "tool_use" | "max_tokens" | "other" {
@@ -164,6 +251,12 @@ export class ChatCompletionsAdapter implements ModelAdapter {
     };
     const url = apiUrl(m.baseUrl, "chat/completions");
 
+    // llama-server (default profile) advertises the loaded template's effort levels via /props; probe only when the
+    // user picked an effort. The probe never fails the turn: on any problem caps stay undefined.
+    const caps = profile === CHAT_PROFILES.default && req.reasoningEffort !== undefined
+      ? await probeReasoningCaps(propsRoot(m.baseUrl), headers, req.signal)
+      : undefined;
+
     let next = 0;
     let reasoningIdx = -1, textIdx = -1;
     let reasoningText = "", text = "";
@@ -176,7 +269,7 @@ export class ChatCompletionsAdapter implements ModelAdapter {
     const close = function* (i: number): Generator<StreamEvent> { if (open.delete(i)) yield { type: "block_stop", index: i }; };
 
     const events = sseRequest(
-      url, { headers, body: JSON.stringify(buildChatBody(req)) }, req.signal,
+      url, { headers, body: JSON.stringify(buildChatBody(req, caps)) }, req.signal,
       req.limits?.hardLimitMs ?? this.opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, req.limits?.idleTimeoutMs,
     );
     for await (const sse of events) {

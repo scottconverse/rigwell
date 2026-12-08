@@ -56,5 +56,5 @@ export function chatPrefix(body: any): PrefixModel {
 
 export function startFakeChat(script: (FakeChatTurnSpec | ((body: any, index: number) => FakeChatTurnSpec))[], opts: FakeOptions = {}): Promise<FakeServer> {
   return startFake(script as FakeTurn[], render, (_s, message) => ({ error: { message, type: "server_error", code: null } }),
-    opts.simulateCache ? { model: chatPrefix, sim: new PrefixCache("automatic") } : undefined);
+    opts.simulateCache ? { model: chatPrefix, sim: new PrefixCache("automatic") } : undefined, opts.props);
 }

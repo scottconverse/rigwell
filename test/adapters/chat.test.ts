@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { ChatCompletionsAdapter, buildChatBody } from "../../src/adapters/chat.ts";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { ChatCompletionsAdapter, buildChatBody, resetReasoningCapsCache } from "../../src/adapters/chat.ts";
 import { createAdapter, streamWithRetry } from "../../src/adapters/index.ts";
-import { ModelError, type Message } from "../../src/core/types.ts";
+import { ModelError, type Message, type ReasoningEffort } from "../../src/core/types.ts";
 import { resolveModels } from "../../src/storage/models.ts";
 import { startFakeChat } from "../fakes/fake-chat.ts";
 import type { FakeServer } from "../fakes/types.ts";
@@ -204,6 +204,68 @@ describe("ChatCompletionsAdapter", () => {
     const delays: number[] = [];
     await collect(streamWithRetry(new ChatCompletionsAdapter(), request(M(srv.url), [userMsg("hi")]), { ...fast, onRetry: (_a, _r, d) => delays.push(d) }));
     expect(delays[0]).toBeGreaterThanOrEqual(5000);
+  });
+});
+
+describe("llama-server reasoning_effort caps", () => {
+  // Real values from a Qwen4 GGUF on llama-server build 13004: "medium" is a 400, "max" is rejected.
+  const QWEN4 = { levels: ["low", "high", "xhigh"], rejected: ["minimal", "medium", "max"] };
+  const QWEN4_PROPS = { body: { chat_template_caps: { reasoning_effort_levels: QWEN4.levels, reasoning_effort_rejected: QWEN4.rejected } } };
+  const bodyEffort = (eff: ReasoningEffort | undefined, caps?: Parameters<typeof buildChatBody>[1]) =>
+    (buildChatBody(request(M("http://x"), [userMsg("x")], { reasoningEffort: eff }), caps) as any).reasoning_effort;
+
+  beforeEach(() => resetReasoningCapsCache());
+  afterEach(() => resetReasoningCapsCache());
+
+  test("with caps: off/none send \"none\", rejected levels remap to the nearest accepted one", () => {
+    expect(bodyEffort("off", QWEN4)).toBe("none");
+    expect(bodyEffort("none", QWEN4)).toBe("none");
+    expect(bodyEffort(undefined, QWEN4)).toBeUndefined();
+    expect("reasoning_effort" in (buildChatBody(request(M("http://x"), [userMsg("x")]), QWEN4) as any)).toBe(false);
+    expect(bodyEffort("medium", QWEN4)).toBe("high");   // tie low/high -> higher
+    expect(bodyEffort("minimal", QWEN4)).toBe("low");
+    expect(bodyEffort("max", QWEN4)).toBe("xhigh");
+    expect(bodyEffort("low", QWEN4)).toBe("low");
+    expect(bodyEffort("high", QWEN4)).toBe("high");
+    expect(bodyEffort("medium", { levels: [], rejected: ["medium"] })).toBeUndefined();
+  });
+
+  test("without caps behaviour is unchanged: off sends nothing, medium stays medium", () => {
+    expect(bodyEffort("off")).toBeUndefined();
+    expect(bodyEffort(undefined)).toBeUndefined();
+    expect(bodyEffort("medium")).toBe("medium");
+    expect(bodyEffort("max")).toBe("high");
+  });
+
+  test("extraArgs still wins over the caps remap", () => {
+    const m = M("http://x", { extraArgs: { reasoning_effort: "low" } });
+    const b = buildChatBody(request(m, [userMsg("x")], { reasoningEffort: "medium" }), QWEN4) as any;
+    expect(b.reasoning_effort).toBe("low");
+  });
+
+  test("stream: /props caps remap \"medium\" to \"high\" and \"off\" to \"none\" (base URL ending in /v1)", async () => {
+    srv = await startFakeChat([{ text: "ok" }, { text: "ok" }], { props: QWEN4_PROPS });
+    const m = M(`${srv.url}/v1`);
+    const a = new ChatCompletionsAdapter();
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "medium" })));
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "off" })));
+    expect(srv.requests[0].reasoning_effort).toBe("high");
+    expect(srv.requests[1].reasoning_effort).toBe("none");
+    expect(srv.propsRequests).toBe(1); // second turn reuses the cached caps for the same root
+  });
+
+  test("stream: /props 404 -> effort \"off\" posts no field (probe happened, turn unaffected)", async () => {
+    srv = await startFakeChat([{ text: "ok" }]);
+    await collect(new ChatCompletionsAdapter().stream(request(M(srv.url), [userMsg("hi")], { reasoningEffort: "off" })));
+    expect("reasoning_effort" in srv.requests[0]).toBe(false);
+    expect(srv.propsRequests).toBe(1);
+  });
+
+  test("stream: undefined effort never probes /props", async () => {
+    srv = await startFakeChat([{ text: "ok" }], { props: QWEN4_PROPS });
+    await collect(new ChatCompletionsAdapter().stream(request(M(srv.url), [userMsg("hi")])));
+    expect(srv.propsRequests).toBe(0);
+    expect("reasoning_effort" in srv.requests[0]).toBe(false);
   });
 });
 

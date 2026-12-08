@@ -59,9 +59,17 @@ export class PrefixCache {
   }
 }
 
+/** Scripted answer for GET <root>/props (llama-server capability probe). Absent: 404. */
+export interface FakeProps {
+  status?: number;
+  body?: unknown;
+}
+
 export interface FakeOptions {
   /** Report cache usage computed from the request bodies (off by default: usage then comes from the script). */
   simulateCache?: boolean;
+  /** Serve GET <root>/props; any other /props request is a 404 that does not consume a scripted turn. */
+  props?: FakeProps;
 }
 
 export type FakeTurn = FakeTurnSpec | ((body: any, index: number) => FakeTurnSpec);
@@ -72,6 +80,8 @@ export interface FakeServer {
   requests: any[];
   /** Lower-cased request headers, in order. */
   headers: Record<string, string>[];
+  /** How many GET /props probes the server has answered (present on servers built by startFake). */
+  readonly propsRequests?: number;
   stop(): void;
 }
 
@@ -95,13 +105,23 @@ export async function startFake(
   render: (turn: FakeTurnSpec, idx: number) => string[],
   defaultError: (status: number, msg: string) => any,
   cache?: { model: (body: any) => PrefixModel; sim: PrefixCache },
+  props?: FakeProps,
 ): Promise<FakeServer> {
   const requests: any[] = [];
   const headers: Record<string, string>[] = [];
+  let propsRequests = 0;
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(req) {
+      // llama-server capability probe: answered here, never recorded as a chat request or a scripted turn.
+      if (req.method === "GET" && new URL(req.url).pathname.endsWith("/props")) {
+        propsRequests++;
+        const status = props?.status ?? (props ? 200 : 404);
+        return new Response(JSON.stringify(props?.body ?? {}), {
+          status, headers: { "content-type": "application/json" },
+        });
+      }
       const body = await req.json().catch(() => ({}));
       const idx = requests.length;
       requests.push(body);
@@ -149,5 +169,9 @@ export async function startFake(
       return new Response(stream, { headers: { "content-type": "text/event-stream", ...(turn.headers ?? {}) } });
     },
   });
-  return { url: `http://127.0.0.1:${server.port}`, requests, headers, stop: () => void server.stop(true) };
+  return {
+    url: `http://127.0.0.1:${server.port}`, requests, headers,
+    get propsRequests() { return propsRequests; },
+    stop: () => void server.stop(true),
+  };
 }
