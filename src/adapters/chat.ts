@@ -164,13 +164,15 @@ export function buildChatBody(req: ModelRequest, caps?: ReasoningCaps): Obj {
     // to its own effort (Qwen4: "high", thinking stays on), so send "none" explicitly.
     body.reasoning_effort = "none";
   } else if (eff && !isOff(eff) && eff !== "dynamic") {
-    if (caps && caps.rejected.includes(eff)) {
-      // The loaded chat template rejects this level (Qwen4 400s on "medium"). Remap to the nearest accepted level so
-      // thinking still respects the user's choice; an empty accepted list sends nothing.
+    // Check the level actually sent, not the requested one: "max" is sent as "high", so a template that rejects only
+    // "high" must not receive it. A rejected value is remapped from the ORIGINAL effort to the nearest accepted level
+    // so thinking still respects the user's choice; an empty accepted list sends nothing.
+    const send = eff === "max" ? "high" : eff;
+    if (caps && caps.rejected.includes(send)) {
       const remapped = nearestLevel(eff, caps.levels);
       if (remapped !== undefined) body.reasoning_effort = remapped;
     } else {
-      body.reasoning_effort = eff === "max" ? "high" : eff;
+      body.reasoning_effort = send;
     }
   }
   const merged: Obj = { ...body, ...overrides(m, profile, eff), ...(m.extraArgs ?? {}) };
@@ -179,14 +181,18 @@ export function buildChatBody(req: ModelRequest, caps?: ReasoningCaps): Obj {
 }
 
 /**
- * How long a /props answer is reused, per server root: a good answer for 5 minutes. A failure (server still loading a
- * model: 503; our own timeout; aborted; bad JSON) is retried after 30 seconds, so a short outage does not pin the old
- * behaviour for minutes.
+ * How long a /props answer is reused, per server root. A good answer lasts 5 minutes. A definitive miss (404/405/401/
+ * 403, or a 200 without the caps arrays: this is not a llama-server with effort caps, e.g. an OpenAI-compatible cloud
+ * or vLLM) lasts an hour, so such endpoints are not probed on every short cache cycle. A transient failure (server
+ * still loading a model: 503; our own timeout; network error) is retried after 30 seconds so a short outage does not
+ * pin the old behaviour for minutes.
  */
 const CAPS_TTL_MS = 5 * 60_000;
 const CAPS_NEGATIVE_TTL_MS = 30_000;
+const CAPS_DEFINITIVE_TTL_MS = 60 * 60_000;
 let capsPositiveTtlMs = CAPS_TTL_MS;
 let capsNegativeTtlMs = CAPS_NEGATIVE_TTL_MS;
+let capsDefinitiveTtlMs = CAPS_DEFINITIVE_TTL_MS;
 const capsCache = new Map<string, { caps?: ReasoningCaps; expires: number }>();
 
 /** Clears the /props capability cache (tests, and after a model reload would change the template). */
@@ -194,12 +200,14 @@ export function resetReasoningCapsCache(): void {
   capsCache.clear();
   capsPositiveTtlMs = CAPS_TTL_MS;
   capsNegativeTtlMs = CAPS_NEGATIVE_TTL_MS;
+  capsDefinitiveTtlMs = CAPS_DEFINITIVE_TTL_MS;
 }
 
 /** Overrides the /props cache lifetimes (tests only; no arguments restores the production defaults). */
-export function setReasoningCapsTtlForTests(positiveMs?: number, negativeMs?: number): void {
+export function setReasoningCapsTtlForTests(positiveMs?: number, negativeMs?: number, definitiveMs?: number): void {
   capsPositiveTtlMs = positiveMs ?? CAPS_TTL_MS;
   capsNegativeTtlMs = negativeMs ?? CAPS_NEGATIVE_TTL_MS;
+  capsDefinitiveTtlMs = definitiveMs ?? CAPS_DEFINITIVE_TTL_MS;
 }
 
 /** llama-server serves /props at the server root, not under /v1 (Rigwell base URLs usually end in /v1). */
@@ -222,6 +230,7 @@ async function probeReasoningCaps(
   if (hit && hit.expires > now) return hit.caps;
 
   let caps: ReasoningCaps | undefined;
+  let definitive = false;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 1500);
   try {
@@ -233,6 +242,11 @@ async function probeReasoningCaps(
       const levels = capsRaw?.reasoning_effort_levels;
       const rejected = capsRaw?.reasoning_effort_rejected;
       if (stringArray(levels) && stringArray(rejected)) caps = { levels, rejected };
+      else definitive = true; // a 200 without the caps arrays: this server has no effort caps
+    } else {
+      try { await res.body?.cancel(); } catch { /* body already released or unreadable */ }
+      // "No such endpoint" / "not authorized" will not change on a retry: this is not a llama-server with caps.
+      if (res.status === 404 || res.status === 405 || res.status === 401 || res.status === 403) definitive = true;
     }
   } catch {
     caps = undefined;
@@ -242,7 +256,8 @@ async function probeReasoningCaps(
   // The caller cancelled (user pressed stop): leave the cache untouched so the next turn probes again instead of
   // serving the aborted answer for minutes.
   if (signal?.aborted) return caps;
-  capsCache.set(root, { caps, expires: Date.now() + (caps ? capsPositiveTtlMs : capsNegativeTtlMs) });
+  const ttl = caps ? capsPositiveTtlMs : definitive ? capsDefinitiveTtlMs : capsNegativeTtlMs;
+  capsCache.set(root, { caps, expires: Date.now() + ttl });
   return caps;
 }
 

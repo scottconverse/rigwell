@@ -224,10 +224,15 @@ describe("llama-server reasoning_effort caps", () => {
     expect("reasoning_effort" in (buildChatBody(request(M("http://x"), [userMsg("x")]), QWEN4) as any)).toBe(false);
     expect(bodyEffort("medium", QWEN4)).toBe("high");   // tie low/high -> higher
     expect(bodyEffort("minimal", QWEN4)).toBe("low");
-    expect(bodyEffort("max", QWEN4)).toBe("xhigh");
+    expect(bodyEffort("max", QWEN4)).toBe("high"); // "max" is sent as "high", which this template accepts
     expect(bodyEffort("low", QWEN4)).toBe("low");
     expect(bodyEffort("high", QWEN4)).toBe("high");
     expect(bodyEffort("medium", { levels: [], rejected: ["medium"] })).toBeUndefined();
+  });
+
+  test("with caps: the rejected check uses the sent value, and a remap uses the original effort", () => {
+    // "max" is sent as "high"; a template that rejects only "high" must not receive it.
+    expect(bodyEffort("max", { levels: ["low", "xhigh"], rejected: ["high"] })).toBe("xhigh");
   });
 
   test("without caps behaviour is unchanged: off sends nothing, medium stays medium", () => {
@@ -259,6 +264,21 @@ describe("llama-server reasoning_effort caps", () => {
     await collect(new ChatCompletionsAdapter().stream(request(M(srv.url), [userMsg("hi")], { reasoningEffort: "off" })));
     expect("reasoning_effort" in srv.requests[0]).toBe(false);
     expect(srv.propsRequests).toBe(1);
+  });
+
+  test("stream: a definitive /props 404 miss uses the long TTL, not the short transient one", async () => {
+    srv = await startFakeChat([{ text: "ok" }, { text: "ok" }, { text: "ok" }]);
+    setReasoningCapsTtlForTests(60_000, 10, 50); // positive, transient, definitive
+    const m = M(srv.url);
+    const a = new ChatCompletionsAdapter();
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "medium" })));
+    expect(srv.propsRequests).toBe(1);
+    await Bun.sleep(30); // past the transient TTL, still inside the definitive one
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "medium" })));
+    expect(srv.propsRequests).toBe(1); // 404 means "no effort caps here": not re-probed
+    await Bun.sleep(40); // past the definitive TTL
+    await collect(a.stream(request(m, [userMsg("hi")], { reasoningEffort: "medium" })));
+    expect(srv.propsRequests).toBe(2);
   });
 
   test("stream: /props 503 is retried after the short negative TTL, then the caps apply", async () => {
