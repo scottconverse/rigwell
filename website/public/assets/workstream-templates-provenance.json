@@ -1,0 +1,7 @@
+{
+  "capturedAt": "2026-12-08T22:01:00.000Z",
+  "renderer": "desktop/renderer/components/WorkstreamNew.tsx",
+  "source": "dcbeab4d95e2295f44e128860084fd8298f8000e",
+  "data": "Sales role picked; template cards from desktop/renderer/lib/workstream-templates.ts; no daemon, no sessions, no inference",
+  "capture": "headless Chromium 1500x900 rendering the actual WorkstreamNew component and desktop/renderer/styles.css in a browser fixture (not the packaged Electron app), dark theme, cropped to the page content"
+}
