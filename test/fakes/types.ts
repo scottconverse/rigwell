@@ -68,8 +68,8 @@ export interface FakeProps {
 export interface FakeOptions {
   /** Report cache usage computed from the request bodies (off by default: usage then comes from the script). */
   simulateCache?: boolean;
-  /** Serve GET <root>/props; any other /props request is a 404 that does not consume a scripted turn. */
-  props?: FakeProps;
+  /** Serve GET <root>/props; an array scripts a different answer per probe (the last one repeats). */
+  props?: FakeProps | FakeProps[];
 }
 
 export type FakeTurn = FakeTurnSpec | ((body: any, index: number) => FakeTurnSpec);
@@ -105,20 +105,22 @@ export async function startFake(
   render: (turn: FakeTurnSpec, idx: number) => string[],
   defaultError: (status: number, msg: string) => any,
   cache?: { model: (body: any) => PrefixModel; sim: PrefixCache },
-  props?: FakeProps,
+  props?: FakeProps | FakeProps[],
 ): Promise<FakeServer> {
   const requests: any[] = [];
   const headers: Record<string, string>[] = [];
   let propsRequests = 0;
+  const propsAnswers = props === undefined ? undefined : Array.isArray(props) ? props : [props];
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(req) {
       // llama-server capability probe: answered here, never recorded as a chat request or a scripted turn.
       if (req.method === "GET" && new URL(req.url).pathname.endsWith("/props")) {
+        const answer = propsAnswers?.[Math.min(propsRequests, propsAnswers.length - 1)];
         propsRequests++;
-        const status = props?.status ?? (props ? 200 : 404);
-        return new Response(JSON.stringify(props?.body ?? {}), {
+        const status = answer?.status ?? (answer ? 200 : 404);
+        return new Response(JSON.stringify(answer?.body ?? {}), {
           status, headers: { "content-type": "application/json" },
         });
       }

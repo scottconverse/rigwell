@@ -178,13 +178,28 @@ export function buildChatBody(req: ModelRequest, caps?: ReasoningCaps): Obj {
   return merged;
 }
 
-/** How long a /props answer (positive or negative) is reused, per server root. */
+/**
+ * How long a /props answer is reused, per server root: a good answer for 5 minutes. A failure (server still loading a
+ * model: 503; our own timeout; aborted; bad JSON) is retried after 30 seconds, so a short outage does not pin the old
+ * behaviour for minutes.
+ */
 const CAPS_TTL_MS = 5 * 60_000;
+const CAPS_NEGATIVE_TTL_MS = 30_000;
+let capsPositiveTtlMs = CAPS_TTL_MS;
+let capsNegativeTtlMs = CAPS_NEGATIVE_TTL_MS;
 const capsCache = new Map<string, { caps?: ReasoningCaps; expires: number }>();
 
 /** Clears the /props capability cache (tests, and after a model reload would change the template). */
 export function resetReasoningCapsCache(): void {
   capsCache.clear();
+  capsPositiveTtlMs = CAPS_TTL_MS;
+  capsNegativeTtlMs = CAPS_NEGATIVE_TTL_MS;
+}
+
+/** Overrides the /props cache lifetimes (tests only; no arguments restores the production defaults). */
+export function setReasoningCapsTtlForTests(positiveMs?: number, negativeMs?: number): void {
+  capsPositiveTtlMs = positiveMs ?? CAPS_TTL_MS;
+  capsNegativeTtlMs = negativeMs ?? CAPS_NEGATIVE_TTL_MS;
 }
 
 /** llama-server serves /props at the server root, not under /v1 (Rigwell base URLs usually end in /v1). */
@@ -224,7 +239,10 @@ async function probeReasoningCaps(
   } finally {
     clearTimeout(timer);
   }
-  capsCache.set(root, { caps, expires: Date.now() + CAPS_TTL_MS });
+  // The caller cancelled (user pressed stop): leave the cache untouched so the next turn probes again instead of
+  // serving the aborted answer for minutes.
+  if (signal?.aborted) return caps;
+  capsCache.set(root, { caps, expires: Date.now() + (caps ? capsPositiveTtlMs : capsNegativeTtlMs) });
   return caps;
 }
 
