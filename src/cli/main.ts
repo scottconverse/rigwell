@@ -27,6 +27,7 @@ const USAGE = `Usage:
   rigwell exec [options] "<prompt>"
   rigwell acp [options]            start Agent Client Protocol (ACP) stdio server
   rigwell acp-registry list|install|remove <id> [options]  manage SHA-256 verified ACP agents
+  rigwell prd-check "<request>" [--prd <path>] [--model <id>] [--inbox] [--json]  evaluate request against PRD.md
   rigwell doctor [--json] [--verbose] [--timeout <ms>] [--checks <list|all>]
   rigwell mcp list|add|remove|auth|permissions [options]
   rigwell loop create|list|pause|resume|cancel [options]
@@ -54,6 +55,7 @@ Options for exec:
   -o, --output-format <fmt>    output format: text|json|stream-json|stream-jsonrpc|acp (default: text)
   --input-format <fmt>         input format: stream-json|stream-jsonrpc
   -f, --file <path>            read prompt from file
+  --issue <KEY>                prepend Linear/Jira issue context (e.g. ENG-123 or jira:PROJ-42)
   --auto <low|medium|high>     autonomy level (default: off, read-only)
   --skip-permissions-unsafe    run every tool call without asking (not with --auto)
   -m, --model <id>             model id, e.g. custom:My-Model-0
@@ -101,6 +103,7 @@ function parseExec(argv: string[]): ExecArgs {
       case "--input-format": a.inputFormat = val() as ExecInputFormat; break;
       case "-o": case "--output-format": a.outputFormat = val() as ExecOutputFormat; break;
       case "-f": case "--file": a.promptFile = resolve(val()); break;
+      case "--issue": a.issue = val(); break;
       case "--list-tools": a.listTools = true; break;
       case "--only-tools": a.onlyTools = [...(a.onlyTools ?? []), ...splitToolList(val())]; break;
       case "--add-tools": a.addTools = [...(a.addTools ?? []), ...splitToolList(val())]; break;
@@ -338,7 +341,7 @@ async function main() {
     if (a.outputFormat === "json") {
       process.exit(await runExecJson({ ...a, log }));
     }
-    if (a.prompt !== undefined || a.promptFile !== undefined || !process.stdin.isTTY) return execPrompt(a);
+    if (a.prompt !== undefined || a.promptFile !== undefined || a.issue !== undefined || !process.stdin.isTTY) return execPrompt(a);
     return execJsonRpc(a);
   }
   if (cmd === "acp") {
@@ -347,6 +350,7 @@ async function main() {
     process.exit(await runAcpStdio({ ...a, log }));
   }
   if (cmd === "acp-registry") process.exit(await (await import("./acp-registry.ts")).acpRegistryMain(argv));
+  if (cmd === "prd-check") process.exit(await (await import("./prd-check.ts")).prdCheckMain(argv));
   if (cmd === "doctor") process.exit(await (await import("./doctor.ts")).doctorMain(argv));
   if (cmd === "mcp") process.exit(await (await import("./mcp.ts")).mcpMain(argv));
   if (cmd === "loop") process.exit(await (await import("./loop.ts")).loopMain(argv));
