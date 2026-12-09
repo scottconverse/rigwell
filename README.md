@@ -2,7 +2,7 @@
 
 Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or headless CLI/ACP interface to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes, and create or auto-fix pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
 
-[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.8.2 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-setup-0.8.2-x64.exe) · [macOS 0.8.2 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/Rigwell-0.8.2-arm64.pkg) · [Linux 0.8.2 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-0.8.2-x86_64.AppImage) · [Linux 0.8.2 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-0.8.2-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
+[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.8.3 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/rigwell-setup-0.8.3-x64.exe) · [macOS 0.8.3 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/Rigwell-0.8.3-arm64.pkg) · [Linux 0.8.3 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/rigwell-0.8.3-x86_64.AppImage) · [Linux 0.8.3 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/rigwell-0.8.3-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
 
 ## What it does
 
@@ -14,11 +14,11 @@ Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or 
 
 ## Quick start
 
-Download **Rigwell 0.8.2** for your platform:
+Download **Rigwell 0.8.3** for your platform:
 
-- **Windows (x64):** [rigwell-setup-0.8.2-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-setup-0.8.2-x64.exe) — signed, Smart-App-Control-clean NSIS installer.
-- **macOS (arm64):** [Rigwell-0.8.2-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/Rigwell-0.8.2-arm64.pkg) — signed, Apple-notarized, stapled installer package.
-- **Linux (x64):** [rigwell-0.8.2-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-0.8.2-x86_64.AppImage) or [rigwell-0.8.2-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.2/rigwell-0.8.2-amd64.deb).
+- **Windows (x64):** [rigwell-setup-0.8.3-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/rigwell-setup-0.8.3-x64.exe) — signed, Smart-App-Control-clean NSIS installer.
+- **macOS (arm64):** [Rigwell-0.8.3-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/Rigwell-0.8.3-arm64.pkg) — signed, Apple-notarized, stapled installer package.
+- **Linux (x64):** [rigwell-0.8.3-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/rigwell-0.8.3-x86_64.AppImage) or [rigwell-0.8.3-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.3/rigwell-0.8.3-amd64.deb).
 
 Then follow the [installation guide](docs/install.md) and [first-task walkthrough](docs/user-manual.md#new-user-guide). Configure a model connection before starting a task. Do not paste credentials into a conversation.
 
@@ -49,15 +49,17 @@ On Windows, if Electron is missing after installation, run `node node_modules/el
 
 The [full user manual](docs/user-manual.md) includes new-user onboarding, a nontechnical-user guide, everyday workflows, technical configuration, troubleshooting, recovery and architecture with Mermaid diagrams.
 
-[0.8.2 Release Notes](docs/release-0.8.2.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
+[0.8.3 Release Notes](docs/release-0.8.3.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
 
 To build the public site, run `bun run site:build` and `bun run site:preview`, then open `http://127.0.0.1:4173/rigwell/`. See [website maintenance](website/README.md).
 
 ## Project status
 
-The current release is **0.8.2** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
+The current release is **0.8.3** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
 
-Version **0.8.2** fixes **reasoning effort on llama-server**: Rigwell reads the server's `/props` effort levels and sends `reasoning_effort: "none"` for off/none and the nearest accepted level for a rejected one, leaving other servers unchanged (Decision 560). It also adds **Workstream templates per role**: the start page shows 19 template cards for the picked role, with a **Show all cards** toggle (Decision 561). See the [0.8.2 release notes](docs/release-0.8.2.md) for full details and verification.
+Version **0.8.3** makes the **Model setup** page follow Rigwell's dark and light themes and signs the Linux update in every release; see the [0.8.3 release notes](docs/release-0.8.3.md).
+
+Version **0.8.2** fixed **reasoning effort on llama-server**: Rigwell reads the server's `/props` effort levels and sends `reasoning_effort: "none"` for off/none and the nearest accepted level for a rejected one, leaving other servers unchanged (Decision 560). It also adds **Workstream templates per role**: the start page shows 19 template cards for the picked role, with a **Show all cards** toggle (Decision 561). See the [0.8.2 release notes](docs/release-0.8.2.md) for full details and verification.
 
 Version **0.8.1** added clean-room **Linear & Jira** read-only issue adapters and a minimal 1-model **`PRD.md` refusal gate** (Decision 559); see the [0.8.1 release notes](docs/release-0.8.1.md).
 
