@@ -181,9 +181,9 @@ export function Composer(props: {
                 {m.steer && <span className="waiting-tag">Next step</span>}
                 {!m.local && (
                   <span className="waiting-actions">
-                    <button type="button" className="waiting-btn" aria-label="Edit waiting message" onClick={() => props.onEditQueued?.(m)}>Edit</button>
-                    <button type="button" className="waiting-btn" aria-label="Delete waiting message" onClick={() => props.onDeleteQueued?.(m)}>Delete</button>
-                    {!m.steer && <button type="button" className="waiting-btn" aria-label="Steer now" onClick={() => props.onSteerQueued?.(m)}>Steer now</button>}
+                    <button type="button" className="waiting-btn" onClick={() => props.onEditQueued?.(m)}>Edit</button>
+                    <button type="button" className="waiting-btn" onClick={() => props.onDeleteQueued?.(m)}>Delete</button>
+                    {!m.steer && <button type="button" className="waiting-btn" onClick={() => props.onSteerQueued?.(m)}>Steer now</button>}
                   </span>
                 )}
               </li>

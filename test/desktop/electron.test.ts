@@ -207,11 +207,11 @@ maybe("desktop app end to end", () => {
     await composerEnter("waiting-edit-me");
     await page.locator(".waiting-item").first().waitFor({ timeout: 20_000 });
     // Delete the first message: it leaves the list and the agent never sees it.
-    await page.locator(".waiting-item").first().getByRole("button", { name: "Delete waiting message" }).click();
+    await page.locator(".waiting-item").first().getByRole("button", { name: "Delete", exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll(".waiting-item").length === 1);
     expect(await page.locator(".waiting-item").first().innerText()).toContain("waiting-edit-me");
     // Edit the second: it leaves the list and its text goes back into the message box.
-    await page.locator(".waiting-item").first().getByRole("button", { name: "Edit waiting message" }).click();
+    await page.locator(".waiting-item").first().getByRole("button", { name: "Edit", exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll(".waiting-item").length === 0);
     await page.waitForFunction(() => document.querySelector('[aria-label="Message"]')?.textContent?.includes("waiting-edit-me"));
     // A third message, steered: it shows the Next step tag.
