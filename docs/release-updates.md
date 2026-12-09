@@ -33,10 +33,39 @@ bun desktop/packaging/sign-update.ts sign /private/update-private.pem /release/r
 bun desktop/packaging/prepare-feed.ts linux 0.1.0 /release/rigwell-0.1.0-x64.tar.gz
 ```
 
+### Required Linux release steps
+
+CI builds the Linux AppImage but does not sign it, because the private key
+never leaves the release owner's PC. The CI `latest-linux.yml` has no
+signature. Do not upload it: the app refuses an unsigned update. (0.8.1 and
+0.8.2 first shipped that way and were fixed after release.)
+
+On the release PC, in the folder that holds every file to upload:
+
+```powershell
+bun desktop/packaging/sign-update.ts sign credman C:/release/rigwell-0.9.0-x86_64.AppImage
+bun desktop/packaging/prepare-feed.ts linux 0.9.0 C:/release/rigwell-0.9.0-x86_64.AppImage
+```
+
+Then add the `.sig` file and the new `latest-linux.yml` to `SHA256SUMS.txt`, and
+run the guard on the exact folder you will upload:
+
+```powershell
+bun desktop/packaging/check-release.ts C:/release
+```
+
+Publish only when it prints `OK`. It refuses a Linux artifact with no signed
+feed entry, a signature that does not verify against the key the app embeds,
+a missing or different `.sig`, a wrong size or hash, and a `SHA256SUMS.txt`
+that is missing, wrong or incomplete. Upload the `.sig` file with the release.
+
 Official builds embed the public half of the release key. The private half is
 held outside the checkout under the release owner's local application data,
-with a directory ACL restricted to that owner and SYSTEM on Windows. Back up
-that key securely; do not add it to Git or upload it with release artifacts.
+with a directory ACL restricted to that owner and SYSTEM on Windows. A copy is
+stored in Windows Credential Manager as the Generic credential
+`Rigwell update signing key`; `sign-update.ts sign credman <file>` reads it
+there and never prints it. Back up that key securely; do not add it to Git or
+upload it with release artifacts.
 Custom distributions can select their own key in settings or the environment.
 The verified archive is parsed without filesystem extraction: only the expected
 regular payload is accepted, with checked lengths, header checksum and zero
