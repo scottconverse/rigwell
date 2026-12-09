@@ -38,7 +38,7 @@ bun desktop/packaging/prepare-feed.ts linux 0.1.0 /release/rigwell-0.1.0-x64.tar
 CI builds the Linux AppImage but does not sign it, because the private key
 never leaves the release owner's PC. The CI `latest-linux.yml` has no
 signature. Do not upload it: the app refuses an unsigned update. (0.8.1 and
-0.8.2 first shipped that way and were fixed after release.)
+0.8.2 shipped that way. 0.8.2 was signed after release; 0.8.1 was not.)
 
 On the release PC, in the folder that holds every file to upload:
 
