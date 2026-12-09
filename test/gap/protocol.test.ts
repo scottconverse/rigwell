@@ -111,6 +111,48 @@ describe("queuePlacement", () => {
   }, 30000);
 });
 
+describe("remove_queued_message / steer_queued_message", () => {
+  test("a removed message leaves every list and never reaches the model", async () => {
+    const { model, repo } = await setup([{ toolCalls: [{ name: "Execute", input: { command: "sleep 0.4", riskLevel: "low", riskReason: "wait" } }] }, { text: "done" }]);
+    const d = driver({ canPrompt: false });
+    await d.call("initialize_session", { cwd: repo, modelId: "custom:F-0", autonomyLevel: "high" });
+    await d.call("add_user_message", { text: "start", messageId: "t1" });
+    await d.until(() => d.notes("tool_execution_phase_changed").some((n) => n.phase === "executing"));
+    await d.call("add_user_message", { text: "DELETE-ME", messageId: "d1" });
+    await d.call("add_user_message", { text: "pic", messageId: "d2", images: [{ mediaType: "image/png", data: "AA==" }] });
+    expect(d.notes("queued_messages_changed").at(-1).queuedMessages.find((m: any) => m.messageId === "d2").hasAttachments).toBe(true);
+    expect(await d.call("remove_queued_message", { messageId: "d1" })).toEqual({ text: "DELETE-ME", hasAttachments: false });
+    expect(await d.call("remove_queued_message", { messageId: "d2" })).toEqual({ text: "pic", hasAttachments: true });
+    expect(d.notes("queued_messages_changed").at(-1).queuedMessages).toEqual([]);
+    await expect(d.call("remove_queued_message", { messageId: "nope" })).rejects.toThrow(/already sent to the agent/);
+    await d.until(() => d.completed().length >= 1);
+    expect(JSON.stringify(model.requests)).not.toContain("DELETE-ME");
+    await d.call("close_session", {});
+  }, 30000);
+
+  test("Steer now moves a waiting message to the next tool step", async () => {
+    const { model, repo } = await setup([
+      { toolCalls: [{ name: "Execute", input: { command: "sleep 0.4", riskLevel: "low", riskReason: "wait" } }] },
+      { text: "after steer" },
+      { text: "after turn" },
+    ]);
+    const d = driver({ canPrompt: false });
+    await d.call("initialize_session", { cwd: repo, modelId: "custom:F-0", autonomyLevel: "high" });
+    await d.call("add_user_message", { text: "start", messageId: "t1" });
+    await d.until(() => d.notes("tool_execution_phase_changed").some((n) => n.phase === "executing"));
+    await d.call("add_user_message", { text: "STEER-ME", messageId: "s1" });
+    await d.call("add_user_message", { text: "AFTER-TURN", messageId: "s2" });
+    expect(await d.call("steer_queued_message", { messageId: "s1" })).toEqual({});
+    expect(d.notes("queued_messages_changed").at(-1).queuedMessages.find((m: any) => m.messageId === "s1").steer).toBe(true);
+    await expect(d.call("steer_queued_message", { messageId: "nope" })).rejects.toThrow(/can no longer be steered/);
+    await d.until(() => d.completed().length >= 2);
+    expect(JSON.stringify(model.requests[1].messages)).toContain("STEER-ME");
+    expect(JSON.stringify(model.requests[1].messages)).not.toContain("AFTER-TURN");
+    expect(JSON.stringify(model.requests[2].messages)).toContain("AFTER-TURN");
+    await d.call("close_session", {});
+  }, 30000);
+});
+
 describe("initialize_session / load_session params", () => {
   test("tool id lists, systemPrompt forms, disableBuiltinSkills; saved and restored on load", async () => {
     const { model, repo } = await setup([{ text: "a" }, { text: "b" }, { text: "c" }, { text: "d" }]);

@@ -3,7 +3,7 @@
 // Electron, Playwright or an X server are not available.
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -192,6 +192,40 @@ maybe("desktop app end to end", () => {
     writeFileSync(gate, "go");
     await page.locator(".assistant", { hasText: "long finished" }).first().waitFor({ timeout: 30_000 });
   }, 90_000);
+
+  test("waiting messages can be edited, deleted and steered while the agent works", async () => {
+    if (existsSync(gate)) rmSync(gate);
+    await composerSend("LONG running task");
+    await page.locator(".tool.running", { hasText: "Execute" }).first().waitFor({ timeout: 30_000 });
+    // The Send button becomes Stop while the agent works: queue with Enter, as the manual says.
+    const composerEnter = async (text: string) => {
+      const ta = page.getByLabel("Message").first();
+      await ta.fill(text);
+      await ta.press("Enter");
+    };
+    await composerEnter("waiting-delete-me");
+    await composerEnter("waiting-edit-me");
+    await page.locator(".waiting-item").first().waitFor({ timeout: 20_000 });
+    // Delete the first message: it leaves the list and the agent never sees it.
+    await page.locator(".waiting-item").first().getByRole("button", { name: "Delete waiting message" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".waiting-item").length === 1);
+    expect(await page.locator(".waiting-item").first().innerText()).toContain("waiting-edit-me");
+    // Edit the second: it leaves the list and its text goes back into the message box.
+    await page.locator(".waiting-item").first().getByRole("button", { name: "Edit waiting message" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".waiting-item").length === 0);
+    await page.waitForFunction(() => document.querySelector('[aria-label="Message"]')?.textContent?.includes("waiting-edit-me"));
+    // A third message, steered: it shows the Next step tag.
+    await composerEnter("waiting-steer-me");
+    await page.getByRole("button", { name: "Steer now" }).click();
+    await page.locator(".waiting-tag").getByText("Next step").waitFor({ timeout: 20_000 });
+    // Release the tool: the steered message reaches the agent, the deleted one never does.
+    writeFileSync(gate, "go");
+    await page.waitForFunction(() => document.querySelectorAll(".waiting-item").length === 0, undefined, { timeout: LOAD_WAIT });
+    await page.locator(".bubble.user", { hasText: "waiting-steer-me" }).first().waitFor({ timeout: LOAD_WAIT });
+    const transcript = await page.locator(".transcript").first().innerText();
+    expect(transcript).not.toContain("waiting-delete-me");
+    expect(transcript).not.toContain("waiting-edit-me");
+  }, 120_000);
 
   test("killing the daemon restarts it and the session reconnects", async () => {
     const before = daemonPid();

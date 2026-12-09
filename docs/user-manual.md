@@ -176,6 +176,8 @@ Two or more tool calls in a row fold into one line, such as `Activity · 31 even
 
 You can send a message while the agent works. The message goes to a `Waiting` list above the input, and moves into the transcript when the agent takes it. Press `Enter` to add it to the end of the list. Press `Ctrl+Enter` to deliver it after the current tool step. Neither key stops the agent. Only `Stop` or `Esc` stops it. A stop ends the current turn only, so the agent then takes the next waiting message.
 
+Each waiting message has three buttons. `Edit` takes the message off the list and puts its text back in the message box. `Delete` takes it off the list, and the agent never sees it. `Steer now` delivers it after the current tool step, the same as `Ctrl+Enter`; a `Next step` tag then shows on the message. A message the agent is already writing cannot be edited or deleted.
+
 When your last message scrolls out of view, a copy stays at the top of the transcript. Click it to jump back to the message. The transcript also shows a time line, such as `Today 2:14 PM`, after 30 minutes without activity or when the day changes. Older sessions that have no stored time show no time line.
 
 ### Workstreams

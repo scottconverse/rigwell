@@ -4,7 +4,7 @@ import { normalizeModel } from "./models.ts";
 import { actionCall } from "./sessions.ts";
 import { fromMessages, reduce, stampNew, type Item } from "./transcript.ts";
 import { nextHandoff, type HandoffState } from "./handoff.ts";
-import { mergeQueued, type QueuedMessage, type QueuePlacement } from "./queued.ts";
+import { mergeQueued, type QueuedMessage, type QueuePlacement, type ServerQueuedMessage } from "./queued.ts";
 
 export class Store<S> {
   protected state: S;
@@ -83,7 +83,7 @@ export class SessionController extends Store<SessionState> {
   private unacknowledged = new Map<string, string>();
   /** The text this view showed for a message, with its attachment names. */
   private shownText = new Map<string, string>();
-  private serverQueued: { messageId: string; text: string }[] = [];
+  private serverQueued: ServerQueuedMessage[] = [];
 
   constructor(cwd: string) { super(empty(cwd)); }
 
@@ -276,6 +276,23 @@ export class SessionController extends Store<SessionState> {
   }
   interrupt() { void this.conn?.request("interrupt_session").catch(() => {}); }
   async updateSettings(patch: Record<string, unknown>) { await this.conn?.request("update_session_settings", patch); }
+
+  /** Edit: takes a waiting message off the list; its text goes back to the message box. */
+  async removeQueued(messageId: string): Promise<{ text: string; hasAttachments: boolean }> {
+    const r = await this.request<{ text: string; hasAttachments?: boolean }>("remove_queued_message", { messageId });
+    this.unacknowledged.delete(messageId);
+    this.shownText.delete(messageId);
+    this.serverQueued = this.serverQueued.filter((m) => m.messageId !== messageId);
+    this.set({ queued: mergeQueued(this.state.items, this.serverQueued, this.unacknowledged, this.shownText) });
+    return { text: r.text, hasAttachments: r.hasAttachments === true };
+  }
+
+  /** Steer now: the agent gets this waiting message after its current tool step (same as Ctrl+Enter). */
+  async steerQueued(messageId: string): Promise<void> {
+    await this.request("steer_queued_message", { messageId });
+    this.serverQueued = this.serverQueued.map((m) => m.messageId === messageId ? { ...m, steer: true } : m);
+    this.set({ queued: mergeQueued(this.state.items, this.serverQueued, this.unacknowledged, this.shownText) });
+  }
 
   // ---- header menu (spec §14.3): rename, pin, archive
   async rename(title: string) { const c = actionCall("rename", {}, title); await this.request(c.method, c.params); this.set({ title: String(c.params.title) }); }

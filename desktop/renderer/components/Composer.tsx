@@ -56,8 +56,12 @@ export function Composer(props: {
   prefill?: string;
   onPrefillUsed?(): void;
   /** A message taken back out of the send queue: its text and attachments go into the composer. */
-  restore?: { text: string; attachments?: Attachment[]; nonce: number };
+  restore?: { text: string; attachments?: Attachment[]; nonce: number; prepend?: boolean };
   onRestoreUsed?(): void;
+  /** Waiting list buttons. The session view owns the RPC calls and their messages. */
+  onEditQueued?(m: QueuedMessage): void;
+  onDeleteQueued?(m: QueuedMessage): void;
+  onSteerQueued?(m: QueuedMessage): void;
 }) {
   const [text, setText] = useState("");
   const [help, setHelp] = useState(false);
@@ -92,7 +96,11 @@ export function Composer(props: {
   useEffect(() => {
     const r = props.restore;
     if (!editor || !r) return;
-    if (r.text) editor.chain().focus("end").insertContent({ type: "text", text: `${editor.isEmpty ? "" : "\n"}${r.text}` }).run();
+    if (r.text) {
+      // An edited waiting message goes before what is already typed; a restored one goes after.
+      if (r.prepend) editor.chain().focus("start").insertContent({ type: "text", text: `${r.text}${editor.isEmpty ? "" : "\n\n"}` }).run();
+      else editor.chain().focus("end").insertContent({ type: "text", text: `${editor.isEmpty ? "" : "\n"}${r.text}` }).run();
+    }
     if (r.attachments?.length) {
       const room = Math.max(0, MAX_ATTACHMENTS - atts.length);
       if (r.attachments.length > room) setAttachError(`At most ${MAX_ATTACHMENTS} attachments; ${r.attachments.length - room} did not fit.`);
@@ -167,7 +175,19 @@ export function Composer(props: {
         <section className="waiting" aria-label="Waiting list">
           <div className="waiting-head">Waiting ({props.queued.length})</div>
           <ol className="waiting-list">
-            {props.queued.map((m) => <li key={m.messageId} className="waiting-item" title={m.text}>{m.text}</li>)}
+            {props.queued.map((m) => (
+              <li key={m.messageId} className="waiting-item" title={m.text}>
+                <span className="waiting-text">{m.text}</span>
+                {m.steer && <span className="waiting-tag">Next step</span>}
+                {!m.local && (
+                  <span className="waiting-actions">
+                    <button type="button" className="waiting-btn" aria-label="Edit waiting message" onClick={() => props.onEditQueued?.(m)}>Edit</button>
+                    <button type="button" className="waiting-btn" aria-label="Delete waiting message" onClick={() => props.onDeleteQueued?.(m)}>Delete</button>
+                    {!m.steer && <button type="button" className="waiting-btn" aria-label="Steer now" onClick={() => props.onSteerQueued?.(m)}>Steer now</button>}
+                  </span>
+                )}
+              </li>
+            ))}
           </ol>
         </section>
       )}

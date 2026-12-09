@@ -833,11 +833,45 @@ export class Session {
   /** Messages accepted but not yet sent to the model (load_session queuedMessages). */
   queuedMessages(): QueuedUserMessage[] { return [...this.delivering, ...this.steer, ...this.queue]; }
 
+  /** The waiting list as views see it: text only, plus whether it carries files and whether it is steering. */
+  queuedMessageList(includeContent = false): Record<string, unknown>[] {
+    return this.queuedMessages().map((m) => ({
+      text: m.text, messageId: m.messageId, requestId: m.messageId,
+      ...(m.content?.some((b) => b.type !== "text") ? { hasAttachments: true } : {}),
+      ...(this.steer.includes(m) ? { steer: true } : {}),
+      ...(includeContent && m.content ? { content: m.content } : {}),
+    }));
+  }
+
+  /** Edit: takes a waiting message off the list and returns it. A message already being written cannot be taken back. */
+  removeQueued(messageId: string): QueuedUserMessage | undefined {
+    for (const list of [this.steer, this.queue]) {
+      const at = list.findIndex((m) => m.messageId === messageId);
+      if (at < 0) continue;
+      const [entry] = list.splice(at, 1);
+      this.notifyQueued();
+      return entry;
+    }
+    return undefined;
+  }
+
+  /** Steer now: moves a waiting message to the end of the steering list, delivered after the current tool step. */
+  steerQueued(messageId: string): boolean {
+    if (this.steer.some((m) => m.messageId === messageId)) return true;
+    const at = this.queue.findIndex((m) => m.messageId === messageId);
+    if (!this.running || at < 0) return false;
+    const [entry] = this.queue.splice(at, 1);
+    entry.steerAtBoundary = true;
+    this.steer.push(entry);
+    this.notifyQueued();
+    return true;
+  }
+
   /** Tells views the waiting list changed. Attachments stay out of it; `delivered` carries the stored message once. */
   private notifyQueued(delivered?: Message) {
     this.notify({
       type: "queued_messages_changed",
-      queuedMessages: this.queuedMessages().map((m) => ({ text: m.text, messageId: m.messageId, requestId: m.messageId })),
+      queuedMessages: this.queuedMessageList(),
       ...(delivered ? { delivered } : {}),
     });
   }

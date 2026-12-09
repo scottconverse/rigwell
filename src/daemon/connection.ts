@@ -223,7 +223,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
       pendingPermissions: ps.filter((x) => x.kind === "permission").map((x) => x.params),
       pendingAskUserRequests: ps.filter((x) => x.kind === "ask_user").map((x) => x.params),
       pendingPickOptionsRequests: [] as unknown[],
-      queuedMessages: s.queuedMessages().map((m) => ({ text: m.text, messageId: m.messageId, requestId: m.messageId, ...(m.content ? { content: m.content } : {}) })),
+      queuedMessages: s.queuedMessageList(true),
     };
   }
 
@@ -695,6 +695,19 @@ export function createConnection(write: (line: string) => void, opts: Connection
         s.addUserMessage(um.text, typeof p.messageId === "string" ? p.messageId : undefined, typeof p.userMessageSource === "string" ? p.userMessageSource : undefined, {
           content: um.content, placement: um.placement, outputFormat: um.outputFormat,
         });
+        return {};
+      }
+      case "remove_queued_message": {
+        const s = need();
+        if (typeof p.messageId !== "string" || !p.messageId) throw new RpcError(ErrorCodes.INVALID_PARAMS, "messageId must be a non-empty string");
+        const removed = s.removeQueued(p.messageId);
+        if (!removed) throw new RpcError(ErrorCodes.ENTITY_NOT_FOUND, "That message was already sent to the agent");
+        return { text: removed.text, hasAttachments: removed.content?.some((b) => b.type !== "text") === true };
+      }
+      case "steer_queued_message": {
+        const s = need();
+        if (typeof p.messageId !== "string" || !p.messageId) throw new RpcError(ErrorCodes.INVALID_PARAMS, "messageId must be a non-empty string");
+        if (!s.steerQueued(p.messageId)) throw new RpcError(ErrorCodes.ENTITY_NOT_FOUND, "That message can no longer be steered");
         return {};
       }
       case "settle_session": {

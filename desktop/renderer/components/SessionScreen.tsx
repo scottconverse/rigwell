@@ -6,6 +6,7 @@ import { readinessText } from "../lib/missions.ts";
 import { MissionReadiness } from "./MissionReadiness.tsx";
 import { Composer } from "./Composer.tsx";
 import { toParams, type Attachment } from "../lib/attachments.ts";
+import type { QueuedMessage } from "../lib/queued.ts";
 import { ConfirmDialog, Dialog, TextDialog } from "./Dialogs.tsx";
 import { Prompts } from "./Prompts.tsx";
 import { SidePane, type PaneTab } from "./SidePane.tsx";
@@ -64,7 +65,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
   const [prefill, setPrefill] = useState<string>();
   const [readinessDraft, setReadinessDraft] = useState<string>();
   /** A first mission message that was not sent: it goes back into the composer, with its attachments. */
-  const [restore, setRestore] = useState<{ text: string; attachments?: Attachment[]; nonce: number }>();
+  const [restore, setRestore] = useState<{ text: string; attachments?: Attachment[]; nonce: number; prepend?: boolean }>();
   const attempted = useRef(false);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
@@ -80,6 +81,25 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
     pendingMissionSend.delete(sid);
     setRestore({ text: p.text, attachments: p.atts, nonce: Date.now() });
   }, [sid]);
+
+  const note = useCallback((text: string) => { setToast(text); setTimeout(() => setToast(""), 4000); }, []);
+
+  /** Edit: the waiting message leaves the list and its text goes back into the message box. */
+  const editQueued = useCallback(async (m: QueuedMessage) => {
+    try {
+      const r = await ctl.removeQueued(m.messageId);
+      setRestore({ text: r.text, nonce: Date.now(), prepend: true });
+      if (r.hasAttachments) note("Attachments were dropped; attach them again");
+    } catch (e) { note((e as Error).message); }
+  }, [ctl, note]);
+  /** Delete: the message leaves the list and the agent never sees it. */
+  const deleteQueued = useCallback(async (m: QueuedMessage) => {
+    try { await ctl.removeQueued(m.messageId); } catch (e) { note((e as Error).message); }
+  }, [ctl, note]);
+  /** Steer now: the agent gets it after its current tool step, same as Ctrl+Enter. */
+  const steerQueued = useCallback(async (m: QueuedMessage) => {
+    try { await ctl.steerQueued(m.messageId); } catch (e) { note((e as Error).message); }
+  }, [ctl, note]);
 
   /** Mode chip: Mission. The readiness check runs first; a folder that is not ready asks before going on (spec §15.7). */
   const enterMission = useCallback(async (anyway = false) => {
@@ -202,6 +222,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
           settings={state.settings} models={state.models.length ? state.models : a.models} busy={state.working !== "idle"} disabled={state.phase !== "ready"}
           disabledShortcuts={off} autoFocus placeholder="Message the agent" session={ctl} cwd={state.cwd} autoAvailable={!!a.userSettings.autoRouter} onMission={() => void enterMission()}
           onChange={(p) => void ctl.updateSettings({ ...p })} queued={state.queued} onSend={(t, atts, placement) => void ctl.send(t, atts ? toParams(atts) : {}, placement)} onStop={() => ctl.interrupt()}
+          onEditQueued={(m) => void editQueued(m)} onDeleteQueued={(m) => void deleteQueued(m)} onSteerQueued={(m) => void steerQueued(m)}
           extra={<button className="chip" onClick={() => { const last = [...state.items].reverse().find((i) => i.kind === "assistant"); setPrefill(last && last.kind === "assistant" ? `About this: "${last.text.slice(0, 200)}"\n\n` : ""); showTab("side"); }}>Side chat</button>}
         />
         {toast && <div className="toast" role="status">{toast}</div>}
