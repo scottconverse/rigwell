@@ -1,0 +1,38 @@
+/* Rigwell theme for the model-setup-kit screens (kit/styles.css stays a plain copy).
+   The kit reads every color and size from --msk-* variables with light fallbacks.
+   Map them to Rigwell's own theme tokens, so the page follows dark and light themes,
+   and use Rigwell's compact control sizes. */
+.model-setup {
+  --msk-ink: var(--fg);
+  --msk-bg: transparent;
+  --msk-card: var(--bg-panel);
+  --msk-card-alt: var(--bg-sunken);
+  --msk-line: var(--border);
+  --msk-muted: var(--fg-muted);
+  --msk-accent: var(--accent);
+  --msk-accent-ink: var(--accent-fg);
+  --msk-warn: var(--danger);
+  --msk-warn-bg: var(--warn-bg);
+  --msk-ok: var(--ok);
+  --msk-radius: 8px;
+  --msk-font: var(--font-ui);
+  --msk-mono: var(--font-code);
+}
+
+.model-setup .msk-screen { gap: 22px; font-size: var(--size-ui); }
+.model-setup .msk-group-head { border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.model-setup .msk-group-title { font-size: 15px; font-weight: 600; }
+.model-setup .msk-card-title,
+.model-setup .msk-panel-title { font-size: 14px; font-weight: 600; }
+.model-setup .msk-model-name { font-weight: 600; }
+.model-setup .msk-kicker { font-size: 11px; letter-spacing: 0.08em; }
+
+.model-setup .msk-button { min-height: 30px; padding: 4px 12px; border-radius: 6px; }
+.model-setup .msk-button:hover:not(:disabled) { filter: brightness(1.08); }
+.model-setup .msk-quiet { background: var(--bg-panel); border-color: var(--border); color: var(--fg); }
+.model-setup .msk-quiet:hover:not(:disabled) { background: var(--bg-hover); filter: none; }
+
+.model-setup .msk-input { min-height: 30px; padding: 4px 8px; border-radius: 6px; background: var(--bg-sunken); }
+.model-setup .msk-radio { min-height: 30px; }
+.model-setup .msk-chip,
+.model-setup .msk-badge { font-size: 12px; font-weight: 500; }

@@ -5,6 +5,7 @@ import { bridge } from "../../lib/rpc.ts";
 import { ModelSetupScreen } from "./kit/ModelSetupScreen.tsx";
 import { createModelSetupClient } from "./rigwell-client.ts";
 import "./kit/styles.css";
+import "./model-setup.css";
 
 const client = createModelSetupClient({
   request: (method, params) => app.request(method, params),
