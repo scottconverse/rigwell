@@ -296,6 +296,30 @@ maybe("desktop app end to end", () => {
     await page.locator(".side-row", { hasText: "Renamed by test" }).waitFor({ state: "detached", timeout: 15_000 });
   }, 90_000);
 
+  (harnessHasSessionMenu ? test : test.skip)("right-click a session row: Rename, Pin, and Esc closes the menu", async () => {
+    // A fresh session, so the header-menu test's session is not touched.
+    await page.evaluate((r: string) => { location.hash = `#/?folder=${encodeURIComponent(r)}`; }, repo);
+    await page.getByText("Fake Anthropic").first().waitFor({ timeout: 20_000 });
+    await composerSend("right click session");
+    const row = page.locator(".side-row", { hasText: "right click session" }).first();
+    await row.waitFor({ timeout: 30_000 });
+    await row.click({ button: "right" });
+    await page.getByRole("menu", { name: "Session actions" }).waitFor({ timeout: 10_000 });
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    await page.getByRole("dialog", { name: "Rename session" }).getByLabel("Title").fill("Renamed by right-click");
+    await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click();
+    await page.locator(".side-title", { hasText: "Renamed by right-click" }).waitFor({ timeout: 15_000 });
+    const renamed = page.locator(".side-row", { hasText: "Renamed by right-click" }).first();
+    await renamed.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
+    await renamed.locator(".pin").waitFor({ timeout: 15_000 });
+    // Esc closes an open menu without choosing anything.
+    await renamed.click({ button: "right" });
+    await page.getByRole("menu", { name: "Session actions" }).waitFor({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu", { name: "Session actions" }).waitFor({ state: "detached", timeout: 10_000 });
+  }, 90_000);
+
   test("switching theme shows no flash, and the next launch paints in the saved theme from the first frame", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Appearance" }).click();

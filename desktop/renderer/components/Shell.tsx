@@ -1,10 +1,10 @@
 // Sidebar and command palette (spec §14.3).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ago, groupByProject, projectName, runningWorkstreams, sessionStateLabel, sidebarRows, splitPinned, type SessionRow } from "../lib/sessions.ts";
+import { ago, groupByProject, projectName, runningWorkstreams, sessionStateLabel, sidebarRows, splitPinned, type SessionAction, type SessionRow } from "../lib/sessions.ts";
 import { app, useApp } from "../lib/app-model.ts";
 import { SETUP_LABELS, setupSteps } from "../lib/setup-steps.ts";
 import { projectArchiveTargets } from "../lib/sessions.ts";
-import { ConfirmDialog } from "./Dialogs.tsx";
+import { ConfirmDialog, TextDialog } from "./Dialogs.tsx";
 import { useAddFolder } from "./Home.tsx";
 import { MORE_PAGES, PALETTE_PAGES, SETTINGS_PAGES, matchesSettings } from "../lib/nav-pages.ts";
 import { ICONS24, NavIcon } from "./NavIcon.tsx";
@@ -43,9 +43,17 @@ function MoreMenu({ route, go }: { route?: string; go(r: string): void }) {
 }
 
 /** One session in the sidebar. Pinned rows draw a pin icon instead of a star. */
-function SessionRowView({ s, current, child, go }: { s: SessionRow; current?: string; child?: boolean; go(r: string): void }) {
+function SessionRowView({ s, current, child, go, onMenu }: { s: SessionRow; current?: string; child?: boolean; go(r: string): void; onMenu(s: SessionRow, x: number, y: number): void }) {
   return (
-    <button className={`side-row ${child ? "child" : ""} ${s.id === current ? "on" : ""}`} onClick={() => go(`/sessions/${s.id}`)} title={s.cwd}>
+    <button className={`side-row ${child ? "child" : ""} ${s.id === current ? "on" : ""}`} onClick={() => go(`/sessions/${s.id}`)} title={s.cwd}
+      onContextMenu={(e) => { e.preventDefault(); onMenu(s, e.clientX, e.clientY); }}
+      onKeyDown={(e) => {
+        if ((e.shiftKey && e.key === "F10") || e.key === "ContextMenu") {
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          onMenu(s, r.left + 8, r.bottom + 2);
+        }
+      }}>
       <span className="side-title">{s.pinned && <span className="pin" title="Pinned" aria-label="Pinned"><NavIcon d={ICONS24.pin} grid={24} size={12} /></span>}{s.title}{s.source && <span className="badge" aria-label="Session source">{s.source === "slack" ? "Slack" : "Teams"}</span>}</span>
       <span className="side-meta"><span className={`live-state ${s.state ?? "idle"}`} data-testid="session-state">{sessionStateLabel(s)}</span><span className="muted small">{ago(s.updatedAt)}</span></span>
     </button>
@@ -84,6 +92,28 @@ export function Sidebar({ hidden, sessions, current, daemon, route, go, openPale
   const [rowMenu, setRowMenu] = useState<string | null>(null); // project whose row menu is open
   const [archiving, setArchiving] = useState<string | null>(null); // project waiting for the confirmation
   const [note, setNote] = useState("");
+  const [rowMenuFor, setRowMenuFor] = useState<{ row: SessionRow; x: number; y: number } | null>(null); // session row menu
+  const [renaming, setRenaming] = useState<SessionRow | null>(null);
+  const sessionMenuRef = useRef<HTMLDivElement>(null);
+  const openSessionMenu = (row: SessionRow, x: number, y: number) => {
+    const w = 210, h = 140; // the menu's rough size, so it stays inside the window
+    setRowMenuFor({ row, x: Math.max(4, Math.min(x, window.innerWidth - w - 4)), y: Math.max(4, Math.min(y, window.innerHeight - h - 4)) });
+  };
+  const runSessionAction = (row: SessionRow, action: SessionAction, value?: string) =>
+    app.sessionAction(row, action, value)
+      .then(() => { setNote(action === "rename" ? "Renamed" : action === "pin" ? (row.pinned ? "Unpinned" : "Pinned") : "Archived"); setTimeout(() => setNote(""), 2500); })
+      .catch((e) => { setNote((e as Error).message); setTimeout(() => setNote(""), 3500); });
+  useEffect(() => {
+    if (!rowMenuFor) return;
+    sessionMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const outside = (e: MouseEvent) => { if (!sessionMenuRef.current?.contains(e.target as Node)) setRowMenuFor(null); };
+    const close = () => setRowMenuFor(null);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setRowMenuFor(null); };
+    document.addEventListener("mousedown", outside);
+    window.addEventListener("scroll", close, true);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", outside); window.removeEventListener("scroll", close, true); document.removeEventListener("keydown", esc); };
+  }, [rowMenuFor]);
   const [closed, setClosed] = useState<Set<string>>(new Set()); // project groups folded shut
   const toggleGroup = (k: string) => setClosed((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   // Pinned first, archived and subagent sessions hidden (spec §14.3, §12.1).
@@ -109,7 +139,7 @@ export function Sidebar({ hidden, sessions, current, daemon, route, go, openPale
       <div className="side-list">
         {pinned.length > 0 && <div className="side-group">
           <div className="side-sect"><span>Pinned</span></div>
-          {pinned.map((s) => <SessionRowView key={s.id} s={s} current={current} go={go} />)}
+          {pinned.map((s) => <SessionRowView key={s.id} s={s} current={current} go={go} onMenu={openSessionMenu} />)}
         </div>}
         <div className="side-group">
           <div className="side-sect">
@@ -143,7 +173,7 @@ export function Sidebar({ hidden, sessions, current, daemon, route, go, openPale
                   {rowMenu === k && <div className="menu right" role="menu" aria-label="Project menu"><button role="menuitem" className="menu-item" onClick={() => { setRowMenu(null); setArchiving(k); }}>Archive Project</button></div>}
                 </span>
                 <button title="New session in this project" aria-label={`New session in ${projectName(k)}`} onClick={() => go(`/?folder=${encodeURIComponent(k)}`)}>+</button></div>}
-              {(!group || !closed.has(k)) && list.map((s) => <SessionRowView key={s.id} s={s} current={current} child={group} go={go} />)}
+              {(!group || !closed.has(k)) && list.map((s) => <SessionRowView key={s.id} s={s} current={current} child={group} go={go} onMenu={openSessionMenu} />)}
             </div>
           ))}
           {!rows.length && <div className="muted pad">No sessions yet</div>}
@@ -159,6 +189,21 @@ export function Sidebar({ hidden, sessions, current, daemon, route, go, openPale
         <span className="spacer" />
         <button className="side-icon-btn" aria-label="Settings" title="Settings" onClick={() => go("/settings/general")}><NavIcon d={ICONS24.gear} grid={24} /></button>
       </div>
+      {rowMenuFor && <div ref={sessionMenuRef} className="menu session-menu" role="menu" aria-label="Session actions"
+        style={{ position: "fixed", left: rowMenuFor.x, top: rowMenuFor.y, right: "auto", bottom: "auto" }}
+        onKeyDown={(e) => {
+          const items = [...(sessionMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+          const at = items.indexOf(document.activeElement as HTMLElement);
+          if (e.key === "ArrowDown") { e.preventDefault(); items[(at + 1) % items.length]?.focus(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
+          else if (e.key === "Home") { e.preventDefault(); items[0]?.focus(); }
+          else if (e.key === "End") { e.preventDefault(); items.at(-1)?.focus(); }
+        }}>
+        <button role="menuitem" className="menu-item" onClick={() => { const row = rowMenuFor.row; setRowMenuFor(null); setRenaming(row); }}>Rename</button>
+        <button role="menuitem" className="menu-item" onClick={() => { const row = rowMenuFor.row; setRowMenuFor(null); void runSessionAction(row, "pin"); }}>{rowMenuFor.row.pinned ? "Unpin" : "Pin"}</button>
+        <button role="menuitem" className="menu-item" onClick={() => { const row = rowMenuFor.row; setRowMenuFor(null); void runSessionAction(row, "archive"); }}>Archive</button>
+      </div>}
+      {renaming && <TextDialog title="Rename session" label="Title" initial={renaming.title} action="Rename" onCancel={() => setRenaming(null)} onSubmit={(v) => { const row = renaming; setRenaming(null); void runSessionAction(row, "rename", v); }} />}
       {adder.dialog}
       {note && <div className="toast" role="status">{note}</div>}
       {archiving !== null && (

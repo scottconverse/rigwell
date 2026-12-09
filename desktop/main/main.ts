@@ -35,6 +35,7 @@ import { appendDiagnosticLog, installProcessCrashCapture, recordCrash } from "..
 import { rendererCrashReceiver, saveBugReport } from "./bug-report.ts";
 import { UpdateController, type UpdateFetched, type UpdateOffer, type UpdateState } from "./update-state.ts";
 import { guardWindowsInstallation } from "./windows-update.ts";
+import { textMenuItems } from "./context-menu.ts";
 
 // The bundle lives in <app>/dist next to preload.cjs and renderer/. app.getAppPath() is the folder with package.json
 // (also correct inside an asar), which is more reliable than __dirname because bundlers may inline that.
@@ -222,6 +223,12 @@ function createWindow(route = "/"): BrowserWindow {
   win.webContents.once("did-finish-load", showInitially);
   win.on("show", () => updateTray()); win.on("hide", () => updateTray());
   win.webContents.setWindowOpenHandler(({ url }) => { if (isAllowedExternal(url)) void shell.openExternal(url); return { action: "deny" }; });
+  // A right-click in text or a text box gets Cut / Copy / Paste / Select all. The renderer's own menu (the sidebar)
+  // calls preventDefault(), so Electron does not emit this event for it.
+  win.webContents.on("context-menu", (_e, params) => {
+    const items = textMenuItems(params);
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
   win.webContents.on("will-navigate", (e, url) => { if (!isTrustedSender(url, [APP_PAGE])) { e.preventDefault(); if (isAllowedExternal(url)) void shell.openExternal(url); } });
   // A reload or navigation drops this window's daemon connections; its terminals live on in the daemon (spec 17.2).
   win.webContents.on("did-start-navigation", (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { broker.closeWindow(id); viewing.delete(id); } });
