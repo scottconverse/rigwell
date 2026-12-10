@@ -277,6 +277,10 @@ maybe("desktop app end to end", () => {
     for (let i = 0; i < 500; i++) { await sleep(100); try { if (daemonPid() !== before) break; } catch {} } // a starved CI box restarts slowly
     expect(daemonPid()).not.toBe(before);
     await page.waitForSelector(".dot.running", { timeout: 30_000 });
+    // The daemon dot can be green before the session has reconnected: count only after the resumed
+    // transcript is on screen. A reply that was still streaming when the daemon died is not stored,
+    // so the reload drops it; counting before the reload makes the later "one more reply" check miss.
+    await page.locator(".composer[data-ready=true]").first().waitFor({ timeout: 30_000 });
     const hellos = await page.locator(".assistant", { hasText: "hi there" }).count();
     await composerSend("hello again");
     await page.waitForFunction((n: number) => document.querySelectorAll(".assistant").length > 0 && [...document.querySelectorAll(".assistant")].filter((e) => e.textContent?.includes("hi there")).length > n, hellos, { timeout: 40_000 });
