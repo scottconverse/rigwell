@@ -892,7 +892,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
         const s = need();
         if (typeof p.messageId !== "string" || !p.messageId) throw new RpcError(ErrorCodes.INVALID_PARAMS, "messageId is required");
         try {
-          return await rewindSession({ session: s, messageId: p.messageId, restoreFiles: p.restoreFiles === true, force: p.force === true });
+          return await rewindSession({ session: s, messageId: p.messageId, restoreFiles: p.restoreFiles === true, force: p.force === true, inclusive: p.inclusive === true });
         } catch (e) {
           if (!(e instanceof RewindError)) throw e;
           const code = e.code === "not_found" ? ErrorCodes.ENTITY_NOT_FOUND

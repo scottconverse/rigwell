@@ -441,6 +441,13 @@ maybe("desktop app end to end", () => {
     await page.waitForFunction(() => document.querySelector('[aria-label="Message"]')?.textContent?.includes("history two"));
     await page.getByLabel("Message").first().fill("");
 
+    // The service removed the message, not just the view: a reload keeps it gone.
+    await page.reload();
+    await page.waitForSelector(".dot.running", { timeout: 30_000 });
+    await page.locator(".composer[data-ready=true]").first().waitFor({ timeout: 30_000 });
+    await page.locator(".bubble.user", { hasText: "history one" }).first().waitFor({ timeout: 20_000 });
+    expect(await page.locator(".bubble.user", { hasText: "history two" }).count()).toBe(0);
+
     // Edit the first message: the chat shows the edited text and not the old one.
     const first = page.locator(".bubble.user", { hasText: "history one" }).first();
     await first.hover();
@@ -448,6 +455,20 @@ maybe("desktop app end to end", () => {
     const edit = page.getByRole("dialog", { name: "Edit message" });
     await edit.getByLabel("Edited text").fill("history edited");
     await edit.getByRole("button", { name: "Send", exact: true }).click();
+    await page.locator(".bubble.user", { hasText: "history edited" }).first().waitFor({ timeout: 20_000 });
+    // Wait for the edited turn's model request, then check what the agent actually received.
+    for (let i = 0; i < 100 && !JSON.stringify(fake.requests.at(-1)).includes("history edited"); i++) await sleep(100);
+    expect(await page.locator(".bubble.user", { hasText: "history one" }).count()).toBe(0);
+    await page.locator(".assistant", { hasText: "hi there" }).first().waitFor({ timeout: 30_000 });
+    // The agent's context has the edited prompt, not the original one.
+    const lastBody = JSON.stringify(fake.requests.at(-1));
+    expect(lastBody).toContain("history edited");
+    expect(lastBody).not.toContain("history one");
+
+    // A reload shows the same conversation: the original is still gone.
+    await page.reload();
+    await page.waitForSelector(".dot.running", { timeout: 30_000 });
+    await page.locator(".composer[data-ready=true]").first().waitFor({ timeout: 30_000 });
     await page.locator(".bubble.user", { hasText: "history edited" }).first().waitFor({ timeout: 20_000 });
     expect(await page.locator(".bubble.user", { hasText: "history one" }).count()).toBe(0);
 
@@ -458,8 +479,7 @@ maybe("desktop app end to end", () => {
     await edited.getByRole("button", { name: "Fork from here" }).click();
     await page.waitForFunction((u: string) => location.href !== u && location.hash.startsWith("#/sessions/"), url, { timeout: 30_000 });
     await page.locator(".composer[data-ready=true]").first().waitFor({ timeout: 30_000 });
-    await page.locator(".bubble.user", { hasText: "history one" }).first().waitFor({ timeout: 15_000 });
-    expect(await page.locator(".bubble.user", { hasText: "history edited" }).count()).toBe(0);
+    expect(await page.locator(".bubble.user").count()).toBe(0);
     await page.waitForFunction(() => document.querySelector('[aria-label="Message"]')?.textContent?.includes("history edited"), undefined, { timeout: 15_000 });
   }, 150_000);
 

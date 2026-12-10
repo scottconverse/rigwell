@@ -7,7 +7,8 @@
 //
 // Rewind to user message M: the model-visible transcript ends at M (a `rewind` record is appended; no transcript
 // line is deleted), and with restoreFiles every file touched at or after M's boundary goes back to the content it
-// had when M was sent (created files are removed).
+// had when M was sent (created files are removed). With `inclusive` M itself is removed too (Edit and Fork in the
+// desktop app use this, so the edited prompt replaces the original).
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Message, ToolContext } from "../core/types.ts";
@@ -111,6 +112,8 @@ export interface RewindOptions {
   restoreFiles?: boolean;
   /** Restore even files that changed outside the agent since it last wrote them. */
   force?: boolean;
+  /** Remove the target prompt itself as well as everything after it (default false: it stays). */
+  inclusive?: boolean;
 }
 
 const SYNTHETIC_ID = /^(context|notice|deferred)-/;
@@ -203,9 +206,10 @@ export async function rewindSession(o: RewindOptions): Promise<{ removedCount: n
     sweepContent(idx, dropped);
   }
 
-  const removed = s.messages.length - (at + 1);
-  await appendRewind(files, { messageId: o.messageId, removedCount: removed, restoredFiles: restored });
-  s.messages.length = at + 1; // in place: the request builder keeps a reference
+  const inclusive = o.inclusive === true;
+  const removed = s.messages.length - (inclusive ? at : at + 1);
+  await appendRewind(files, { messageId: o.messageId, removedCount: removed, restoredFiles: restored, ...(inclusive ? { inclusive } : {}) });
+  s.messages.length = inclusive ? at : at + 1; // in place: the request builder keeps a reference
   s.builder?.monitor.expectBreak("rewind");
   return { removedCount: removed, restoredFiles: restored };
 }

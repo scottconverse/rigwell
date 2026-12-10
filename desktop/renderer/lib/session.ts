@@ -290,7 +290,8 @@ export class SessionController extends Store<SessionState> {
 
   /** Rewind to one of the user's messages: it and everything after it leave the conversation (service `rewind_session`). */
   async rewind(messageId: string, restoreFiles: boolean): Promise<RewindResult> {
-    const r = await this.request<RewindResult>("rewind_session", { messageId, restoreFiles });
+    // Inclusive: the service removes the chosen message too, so a reload shows the same conversation the view does.
+    const r = await this.request<RewindResult>("rewind_session", { messageId, restoreFiles, inclusive: true });
     const items = cutAtPrompt(this.state.items, messageId);
     this.set({ items, queued: mergeQueued(items, this.serverQueued, this.unacknowledged, this.shownText) });
     return r;

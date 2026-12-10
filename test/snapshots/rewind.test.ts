@@ -75,6 +75,72 @@ test("edit over 3 turns; rewind to turn 2 restores the file and the next request
   await d.call("close_session", {});
 }, 60000);
 
+test("inclusive rewind removes the target message itself, in memory and after a reload", async () => {
+  const { model, repo, c, sessionId } = await setup([say("a1"), say("a2"), say("a3"), say("a4")]);
+  await turn(c, "turn one", "m1");
+  await turn(c, "turn two", "m2");
+  await turn(c, "turn three marker", "m3");
+  const r = await c.call("rewind_session", { messageId: "m2", inclusive: true });
+  expect(r.removedCount).toBeGreaterThan(0);
+  // In memory: the next request has neither the target prompt nor the messages after it.
+  await turn(c, "turn four", "m4");
+  const body = JSON.stringify(model.requests.at(-1));
+  expect(body).toContain("turn one");
+  expect(body).toContain("turn four");
+  expect(body).not.toContain("turn two");
+  expect(body).not.toContain("turn three marker");
+  await c.call("close_session", {});
+
+  // After a reload: the rewind record removed the prompt too. The transcript file keeps every line.
+  const d = inproc();
+  const loaded = await d.call("load_session", { sessionId, cwd: repo });
+  const text = JSON.stringify(loaded.session.messages);
+  expect(text).toContain("turn one");
+  expect(text).toContain("turn four");
+  expect(text).not.toContain("turn two");
+  expect(text).not.toContain("turn three marker");
+  const home = process.env.RIGWELL_HOME!;
+  const rel = readdirSync(path.join(home, "sessions"), { recursive: true }).map(String).find((n) => n.endsWith(`${sessionId}.jsonl`))!;
+  const raw = readFileSync(path.join(home, "sessions", rel), "utf8");
+  expect(raw).toContain("turn two");
+  expect(raw).toContain('"inclusive":true');
+  await d.call("close_session", {});
+}, 60000);
+
+test("inclusive rewind with restoreFiles undoes the target turn's file edit too", async () => {
+  const { repo, c } = await setup([
+    ...editTurn("greet.js", "Helo", "Hello1", "done1"),
+    ...editTurn("greet.js", "Hello1", "Hello2", "done2"),
+  ]);
+  const f = path.join(repo, "greet.js");
+  await turn(c, "one", "m1");
+  await turn(c, "two", "m2");
+  expect(readFileSync(f, "utf8")).toContain("Hello2");
+  const r = await c.call("rewind_session", { messageId: "m2", restoreFiles: true, inclusive: true });
+  expect(r.restoredFiles).toEqual([f]);
+  // The target prompt's own turn started at Hello1, so that is what comes back.
+  expect(readFileSync(f, "utf8")).toContain("Hello1");
+  await c.call("close_session", {});
+}, 30000);
+
+test("inclusive rewind of the first message leaves an empty conversation that accepts a new message", async () => {
+  const { model, repo, c, sessionId } = await setup([say("a1"), say("a2")]);
+  await turn(c, "first prompt", "m1");
+  await c.call("rewind_session", { messageId: "m1", inclusive: true });
+  await turn(c, "start over", "n1");
+  const body = JSON.stringify(model.requests.at(-1));
+  expect(body).toContain("start over");
+  expect(body).not.toContain("first prompt");
+  await c.call("close_session", {});
+
+  const d = inproc();
+  const loaded = await d.call("load_session", { sessionId, cwd: repo });
+  const text = JSON.stringify(loaded.session.messages);
+  expect(text).toContain("start over");
+  expect(text).not.toContain("first prompt");
+  await d.call("close_session", {});
+}, 60000);
+
 test("a created file is removed on rewind", async () => {
   const { repo, c } = await setup([
     () => ({ toolCalls: [{ name: "Create", input: { path: "new/made.txt", content: "hi\n" } }] }), say("created"),

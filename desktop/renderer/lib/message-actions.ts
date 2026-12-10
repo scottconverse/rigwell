@@ -7,8 +7,8 @@ export const messageIdOfItem = (itemId: string): string => itemId.replace(/:\d+$
 
 /**
  * The items left after a rewind: the target message and everything after it are gone.
- * The service keeps the prompt itself (the rewind record ends the conversation at it); the view drops it too,
- * as the TUI does, so its text can go back into the message box without being shown twice.
+ * The service removes the prompt too (`inclusive: true`), so this is the same list a reload shows;
+ * the prompt's text goes back into the message box.
  */
 export function cutAtPrompt<T extends { kind: string; id: string }>(items: T[], messageId: string): T[] {
   const at = items.findIndex((i) => i.kind === "user" && i.id.startsWith(`${messageId}:`));

@@ -394,6 +394,8 @@ export interface RewindRecord {
   messageId: string;
   removedCount: number;
   restoredFiles: string[];
+  /** The target message was removed too (not just the messages after it). */
+  inclusive?: boolean;
 }
 
 export function appendRewind(files: SessionFiles, rec: Omit<RewindRecord, "type" | "id" | "timestamp">): Promise<void> {
@@ -510,7 +512,7 @@ export function loadTranscript(files: SessionFiles): LoadedSession {
       msgs.sort((a, b) => a.seq - b.seq || a.order - b.order);
       const at = msgs.findIndex((x) => x.msg.id === o.messageId);
       if (at >= 0) {
-        const cut = msgs.splice(at + 1);
+        const cut = msgs.splice(o.inclusive === true ? at : at + 1);
         rewound.push(...cut.map((x) => x.msg));
         // A summary whose anchor was rewound away no longer describes the kept messages.
         if (compaction && cut.some((x) => x.msg.id === compaction!.anchorMessage.id)) compaction = undefined;
