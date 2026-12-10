@@ -7,6 +7,7 @@ import path from "node:path";
 import { rigwellHome, sessionsDir, validateSessionId } from "./paths.ts";
 import type { SessionFiles } from "./transcript.ts";
 import { loadIndex, saveIndex, snapshotsDir } from "../snapshots/store.ts";
+import { deleteSessionFromIndex } from "./session-index.ts";
 
 /** True when `target` is strictly inside `root` (the root itself and siblings are refused). */
 function isInside(root: string, target: string): boolean {
@@ -48,4 +49,7 @@ export function deleteSessionFiles(files: SessionFiles): void {
   const logs = path.join(rigwellHome(), "artifacts", "scripts");
   const log = path.join(logs, id);
   if (existsSync(log)) remove(log, logs);
+
+  // The search index keeps copies of the text; the dialog says the history leaves this computer too.
+  deleteSessionFromIndex(id);
 }

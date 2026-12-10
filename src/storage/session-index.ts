@@ -258,6 +258,26 @@ export function ingestTranscript(db: Database, projectKey: string, file: string)
   return true;
 }
 
+/**
+ * Removes every index row for one session (spec 12.1): picker row, spans and their vectors, term filter, ingest tail
+ * and analytics. One transaction, so a deleted session leaves no text behind anywhere in the index.
+ */
+export function deleteSessionIndexRows(db: Database, sessionId: string): void {
+  db.transaction(() => {
+    for (const table of ["analytics_events", "session_analytics", "session_spans", "session_term_filters", "session_ingest"]) {
+      db.query(`DELETE FROM ${table} WHERE session_id = ?`).run(sessionId);
+    }
+    db.query("DELETE FROM sessions WHERE session_id = ?").run(sessionId);
+  })();
+}
+
+/** Deletes a session's index rows when an index database exists. The same opening code as the rest of the file. */
+export function deleteSessionFromIndex(sessionId: string, file = indexDbPath()): void {
+  if (!existsSync(file)) return;
+  const db = openSessionIndex(file);
+  try { deleteSessionIndexRows(db, sessionId); } finally { db.close(); }
+}
+
 /** Ingests every transcript in the project folder(s) and drops rows whose file is gone. `projectKey` limits the scan to one folder. */
 export function refreshIndex(db: Database, projectKey?: string): void {
   if (projectKey === undefined) {
@@ -283,7 +303,7 @@ export function refreshIndex(db: Database, projectKey?: string): void {
       try { ingestTranscript(db, key, path.join(dir, n)); } catch { /* one bad file never stops the picker */ }
     }
     for (const r of db.query("SELECT session_id FROM sessions WHERE project_key = ?").all(key) as { session_id: string }[]) {
-      if (!seen.has(r.session_id)) db.query("DELETE FROM sessions WHERE session_id = ?").run(r.session_id);
+      if (!seen.has(r.session_id)) deleteSessionIndexRows(db, r.session_id);
     }
   }
 }

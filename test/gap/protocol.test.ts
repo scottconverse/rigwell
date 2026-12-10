@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { openSessionIndex, refreshIndex } from "../../src/storage/session-index.ts";
 import { findSession, loadSession } from "../../src/storage/transcript.ts";
 import { startFakeAnthropic } from "../fakes/fake-anthropic.ts";
 import type { FakeServer, FakeTurn } from "../fakes/types.ts";
@@ -255,16 +256,23 @@ describe("session RPCs", () => {
     expect(loadSession(a.sessionId, repo).start.title).toBe("Manual title");
   }, 30000);
 
-  test("delete_session removes the files, the snapshot manifest and the list row", async () => {
+  test("delete_session removes the files, the search index rows and the list row", async () => {
     const { repo } = await setup([{ text: "bye" }]);
     const d = driver({ canPrompt: false });
     const init = await d.call("initialize_session", { cwd: repo, modelId: "custom:F-0" });
-    await d.turn("delete me");
+    await d.turn("delete me about zebrafication");
     await d.call("close_session", {});
     const files = findSession(init.sessionId, repo)!;
     expect(existsSync(files.transcriptPath)).toBe(true);
     const lister = driver({ canPrompt: false });
     expect((await lister.call("list_sessions", { cwd: repo })).sessions.length).toBe(1);
+
+    // The index holds the session's text and answers a search for it.
+    const before = openSessionIndex();
+    refreshIndex(before);
+    expect((before.query("SELECT COUNT(*) AS n FROM session_spans WHERE session_id = ?").get(init.sessionId) as { n: number }).n).toBeGreaterThan(0);
+    before.close();
+    expect((await lister.call("search_sessions", { query: "zebrafication" })).hits.length).toBe(1);
 
     const g = driver({ canPrompt: false });
     await g.call("load_session", { sessionId: init.sessionId, cwd: repo });
@@ -274,7 +282,15 @@ describe("session RPCs", () => {
 
     expect(existsSync(files.transcriptPath)).toBe(false);
     expect(existsSync(files.settingsPath)).toBe(false);
+
+    // Delete itself clears every index table, before any list or search refresh runs.
+    const after = openSessionIndex();
+    for (const table of ["sessions", "session_spans", "session_term_filters", "session_ingest", "session_analytics", "analytics_events"]) {
+      expect(after.query(`SELECT COUNT(*) AS n FROM ${table} WHERE session_id = ?`).get(init.sessionId)).toEqual({ n: 0 });
+    }
+    after.close();
     expect((await lister.call("list_sessions", { cwd: repo })).sessions.length).toBe(0);
+    expect((await lister.call("search_sessions", { query: "zebrafication" })).hits).toEqual([]);
   }, 30000);
 
   test("delete_session refuses while a turn runs", async () => {
