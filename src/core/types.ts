@@ -164,7 +164,17 @@ export interface ModelRequest {
   /** Cache strategy from the model profile; "none" sends no cache markers. Absent: the provider's own. */
   cacheStrategy?: "anthropic-breakpoints" | "openai-auto" | "none";
   /** Stream guards (spec §4.2). Absent: the adapter defaults (no idle limit, 10 minute hard limit). */
-  limits?: { idleTimeoutMs?: number; hardLimitMs?: number };
+  limits?: {
+    idleTimeoutMs?: number;
+    hardLimitMs?: number;
+    /**
+     * Custom/local endpoint (not the vendor's own cloud API): wait this long for the server to start the request
+     * (response headers) instead of applying the idle limit, then count the hard limit from the first reply.
+     */
+    queueWaitMs?: number;
+    /** llama-server prompt progress: probe /props, ask with `return_progress`, and emit `prompt_progress` events. */
+    streamProgress?: boolean;
+  };
   /** Responses API request fields from the model profile (spec 4.6.2). */
   openai?: { textVerbosity?: string; serviceTier?: string; safetyIdentifier?: string | boolean; extendedCache?: boolean; acceptsNone?: boolean };
 }
@@ -180,6 +190,8 @@ export type StreamEvent =
   | { type: "tool_use_start"; index: number; id: string; name: string }
   | { type: "tool_input_delta"; index: number; partialJson: string }
   | { type: "block_stop"; index: number }
+  /** llama-server is reading the prompt (`return_progress`): display only, never part of the reply. */
+  | { type: "prompt_progress"; total: number; processed: number; cache: number }
   | {
       type: "message_done";
       /** Final, assembled content blocks (tool_use inputs parsed). */
@@ -201,8 +213,8 @@ export class ModelError extends Error {
     message: string,
     public opts: {
       status?: number; retryable?: boolean; retryAfterMs?: number;
-      /** Why a "timeout" happened: no bytes for the idle limit, or the response ran past the hard limit. */
-      cause?: "idle" | "hard_limit"; elapsedMs?: number; limitMs?: number;
+      /** Why a "timeout" happened: no bytes for the idle limit, the response ran past the hard limit, or the server never started it. */
+      cause?: "idle" | "hard_limit" | "queue_wait"; elapsedMs?: number; limitMs?: number;
     } = {},
   ) {
     super(message);

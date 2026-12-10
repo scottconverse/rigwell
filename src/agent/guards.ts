@@ -6,6 +6,8 @@ export interface GuardConfig {
   streamIdleTimeoutMs: number;
   /** One response may take this long (hard time limit); only the first cut is retried. */
   hardResponseLimitMs: number;
+  /** Custom/local endpoints: how long the server may take to START a request (send response headers) before it is a stall. */
+  queueWaitTimeoutMs: number;
   /** Responses with no visible output in a row before the turn stops. */
   emptyTurnStop: number;
   /** Same batch of tool calls with the same results: nudge at this count, stop at the next. */
@@ -21,6 +23,7 @@ export interface GuardConfig {
 export const VENDOR_ANTHROPIC_IDLE_MS = 240_000;
 export const DEFAULT_STREAM_IDLE_MS = 120_000;
 export const DEFAULT_LLM_REQUEST_TIMEOUT_MS = 600_000;
+export const DEFAULT_QUEUE_WAIT_TIMEOUT_MS = 900_000;
 
 export const DEFAULT_GUARDS = {
   emptyTurnStop: 3,
@@ -34,6 +37,8 @@ export const DEFAULT_GUARDS = {
 /** Settings shape (user settings.json): `llmRequestTimeout` (ms) and `loopGuards`. */
 export interface GuardSettings {
   llmRequestTimeout?: number;
+  /** Custom/local endpoints: how long to wait for the server to start a request (default 15 minutes). */
+  llmQueueWaitTimeout?: number;
   loopGuards?: Partial<GuardConfig>;
 }
 
@@ -45,9 +50,25 @@ export function isVendorHostedAnthropic(m: ModelConfig): boolean {
   try { return new URL(m.baseUrl).hostname === "api.anthropic.com"; } catch { return false; }
 }
 
+/**
+ * A user-configured endpoint, not the vendor's own cloud API. Vendor cloud: Anthropic at api.anthropic.com, OpenAI at
+ * api.openai.com, Google, and anything on Bedrock. Those keep today's timers. Everything else (localhost, LAN,
+ * OpenAI-compatible clouds the user points at) gets the queue-wait limit and counts the hard limit from the reply.
+ */
+export function isCustomEndpoint(m: ModelConfig): boolean {
+  if (m.bedrock || m.provider === "bedrock-converse") return false;
+  if (m.provider === "google") return false;
+  if (isVendorHostedAnthropic(m)) return false;
+  if (m.provider === "openai") {
+    try { if (new URL(m.baseUrl).hostname === "api.openai.com") return false; } catch { /* not a URL: treat as custom */ }
+  }
+  return true;
+}
+
 export function resolveGuards(s: GuardSettings | undefined, model?: ModelConfig): GuardConfig {
   const o = s?.loopGuards ?? {};
   const requestTimeout = posInt(s?.llmRequestTimeout) ? s!.llmRequestTimeout! : DEFAULT_LLM_REQUEST_TIMEOUT_MS;
+  const queueWait = posInt(s?.llmQueueWaitTimeout) ? s!.llmQueueWaitTimeout! : DEFAULT_QUEUE_WAIT_TIMEOUT_MS;
   const idle = posInt(o.streamIdleTimeoutMs)
     ? o.streamIdleTimeoutMs
     : model && isVendorHostedAnthropic(model)
@@ -57,6 +78,7 @@ export function resolveGuards(s: GuardSettings | undefined, model?: ModelConfig)
   return {
     streamIdleTimeoutMs: idle,
     hardResponseLimitMs: posInt(o.hardResponseLimitMs) ? o.hardResponseLimitMs : requestTimeout,
+    queueWaitTimeoutMs: queueWait,
     emptyTurnStop: pick("emptyTurnStop"), repeatNudgeAt: pick("repeatNudgeAt"), repeatStopAt: pick("repeatStopAt"),
     cycleMinRepeats: pick("cycleMinRepeats"), cycleMinChars: pick("cycleMinChars"),
     minCallsBetweenCompactions: pick("minCallsBetweenCompactions"),

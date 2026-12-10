@@ -143,7 +143,7 @@ function overrides(m: ModelConfig, profile: ChatProfile, effort: string | undefi
   return { ...(profile.reasoningParams?.(effort) ?? {}), ...(m.chatCompletionRequest ?? {}), ...(byProvider ?? {}) };
 }
 
-export function buildChatBody(req: ModelRequest, caps?: ReasoningCaps): Obj {
+export function buildChatBody(req: ModelRequest, caps?: ReasoningCaps, streamProgress?: boolean): Obj {
   const m = req.model;
   const profile = profileFor(m.apiProvider);
   const body: Obj = {
@@ -153,6 +153,8 @@ export function buildChatBody(req: ModelRequest, caps?: ReasoningCaps): Obj {
     stream_options: { include_usage: true },
     max_tokens: req.maxOutputTokens,
     prompt_cache_key: req.cacheKey ?? req.sessionId,
+    // llama-server only: prompt_progress objects while it reads the prompt (never sent to other servers).
+    ...(streamProgress ? { return_progress: true } : {}),
   };
   if (req.tools.length) {
     body.tools = req.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
@@ -193,7 +195,8 @@ const CAPS_DEFINITIVE_TTL_MS = 60 * 60_000;
 let capsPositiveTtlMs = CAPS_TTL_MS;
 let capsNegativeTtlMs = CAPS_NEGATIVE_TTL_MS;
 let capsDefinitiveTtlMs = CAPS_DEFINITIVE_TTL_MS;
-const capsCache = new Map<string, { caps?: ReasoningCaps; expires: number }>();
+interface PropsAnswer { caps?: ReasoningCaps; llama: boolean }
+const capsCache = new Map<string, PropsAnswer & { expires: number }>();
 
 /** Clears the /props capability cache (tests, and after a model reload would change the template). */
 export function resetReasoningCapsCache(): void {
@@ -218,18 +221,24 @@ function propsRoot(baseUrl: string): string {
 
 const stringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
+/** llama-server's /props carries these fields; other OpenAI-compatible servers do not. */
+function looksLikeLlamaServer(j: any): boolean {
+  if (!isObj(j)) return false;
+  return ["model_path", "default_generation_settings", "total_slots", "chat_template", "build_info", "modalities"].some((k) => k in j);
+}
+
 /**
- * Reads llama-server's chat template effort capabilities. Never throws: any error, timeout, non-200, bad JSON or
- * missing/invalid arrays yields undefined (caps ignored, today's body unchanged). Results are cached per root.
+ * Reads llama-server's /props: whether this is a llama-server (for prompt progress) and its chat template effort
+ * capabilities. Never throws: any error, timeout, non-200 or bad JSON yields no caps and llama false. Cached per root.
  */
-async function probeReasoningCaps(
+async function probeProps(
   root: string, headers: Record<string, string>, signal: AbortSignal | undefined,
-): Promise<ReasoningCaps | undefined> {
+): Promise<PropsAnswer> {
   const now = Date.now();
   const hit = capsCache.get(root);
-  if (hit && hit.expires > now) return hit.caps;
+  if (hit && hit.expires > now) return { caps: hit.caps, llama: hit.llama };
 
-  let caps: ReasoningCaps | undefined;
+  let answer: PropsAnswer = { llama: false };
   let definitive = false;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 1500);
@@ -238,27 +247,29 @@ async function probeReasoningCaps(
       method: "GET", headers, signal: AbortSignal.any(signal ? [ctl.signal, signal] : [ctl.signal]),
     });
     if (res.ok) {
-      const capsRaw = safeJson(await res.text())?.chat_template_caps;
+      const j = safeJson(await res.text());
+      const llama = looksLikeLlamaServer(j);
+      const capsRaw = j?.chat_template_caps;
       const levels = capsRaw?.reasoning_effort_levels;
       const rejected = capsRaw?.reasoning_effort_rejected;
-      if (stringArray(levels) && stringArray(rejected)) caps = { levels, rejected };
-      else definitive = true; // a 200 without the caps arrays: this server has no effort caps
+      answer = { llama, ...(stringArray(levels) && stringArray(rejected) ? { caps: { levels, rejected } } : {}) };
+      if (!llama) definitive = true; // a 200 without llama-server fields (e.g. vLLM or an OpenAI-compatible cloud)
     } else {
       try { await res.body?.cancel(); } catch { /* body already released or unreadable */ }
-      // "No such endpoint" / "not authorized" will not change on a retry: this is not a llama-server with caps.
+      // "No such endpoint" / "not authorized" will not change on a retry: this is not a llama-server.
       if (res.status === 404 || res.status === 405 || res.status === 401 || res.status === 403) definitive = true;
     }
   } catch {
-    caps = undefined;
+    answer = { llama: false };
   } finally {
     clearTimeout(timer);
   }
   // The caller cancelled (user pressed stop): leave the cache untouched so the next turn probes again instead of
   // serving the aborted answer for minutes.
-  if (signal?.aborted) return caps;
-  const ttl = caps ? capsPositiveTtlMs : definitive ? capsDefinitiveTtlMs : capsNegativeTtlMs;
-  capsCache.set(root, { caps, expires: Date.now() + ttl });
-  return caps;
+  if (signal?.aborted) return answer;
+  const ttl = answer.caps || answer.llama ? capsPositiveTtlMs : definitive ? capsDefinitiveTtlMs : capsNegativeTtlMs;
+  capsCache.set(root, { ...answer, expires: Date.now() + ttl });
+  return answer;
 }
 
 function stopReasonOf(finish: string | undefined, hasToolCall: boolean): "end_turn" | "tool_use" | "max_tokens" | "other" {
@@ -284,11 +295,14 @@ export class ChatCompletionsAdapter implements ModelAdapter {
     };
     const url = apiUrl(m.baseUrl, "chat/completions");
 
-    // llama-server (default profile) advertises the loaded template's effort levels via /props; probe only when the
-    // user picked an effort. The probe never fails the turn: on any problem caps stay undefined.
-    const caps = profile === CHAT_PROFILES.default && req.reasoningEffort !== undefined
-      ? await probeReasoningCaps(propsRoot(m.baseUrl), headers, req.signal)
+    // llama-server (default profile) advertises the loaded template's effort levels via /props; probe when the user
+    // picked an effort, and when prompt progress is wanted (to be sure it really is a llama-server). The probe never
+    // fails the turn: on any problem caps stay undefined and no progress is requested.
+    const wantProgress = req.limits?.streamProgress === true;
+    const props = profile === CHAT_PROFILES.default && (req.reasoningEffort !== undefined || wantProgress)
+      ? await probeProps(propsRoot(m.baseUrl), headers, req.signal)
       : undefined;
+    const caps = props?.caps;
 
     let next = 0;
     let reasoningIdx = -1, textIdx = -1;
@@ -302,13 +316,20 @@ export class ChatCompletionsAdapter implements ModelAdapter {
     const close = function* (i: number): Generator<StreamEvent> { if (open.delete(i)) yield { type: "block_stop", index: i }; };
 
     const events = sseRequest(
-      url, { headers, body: JSON.stringify(buildChatBody(req, caps)) }, req.signal,
+      url, { headers, body: JSON.stringify(buildChatBody(req, caps, wantProgress && props?.llama === true)) }, req.signal,
       req.limits?.hardLimitMs ?? this.opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, req.limits?.idleTimeoutMs,
+      req.limits?.queueWaitMs ? { queueWaitMs: req.limits.queueWaitMs } : undefined,
     );
     for await (const sse of events) {
       if (sse.data.trim() === "[DONE]") break;
       const data = safeJson(sse.data);
       if (!data) continue;
+      if (data.prompt_progress && typeof data.prompt_progress === "object") {
+        // llama-server reading the prompt: display only, never reply text.
+        const p = data.prompt_progress;
+        yield { type: "prompt_progress", total: Number(p.total) || 0, processed: Number(p.processed) || 0, cache: Number(p.cache) || 0 };
+        continue;
+      }
       if (data.error) {
         const msg = `Chat stream error: ${data.error.message ?? JSON.stringify(data.error)}`;
         const code = String(data.error.code ?? data.error.type ?? "");

@@ -133,7 +133,7 @@ function ActivityGroup({ group }: { group: Extract<TranscriptRow, { kind: "group
 
 const lastUserBubble = (b: HTMLElement) => [...b.querySelectorAll<HTMLElement>(".bubble.user")].at(-1);
 
-export function Transcript({ items, working, actions }: { items: Item[]; working: string; actions?: MessageActions }) {
+export function Transcript({ items, working, promptProgress, actions }: { items: Item[]; working: string; promptProgress?: number; actions?: MessageActions }) {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -227,7 +227,7 @@ export function Transcript({ items, working, actions }: { items: Item[]; working
       {rows.map((r) => r.kind === "divider"
         ? <div key={r.id} className="time-divider" role="separator"><span>{r.label}</span></div>
         : r.kind === "group" ? <ActivityGroup key={r.id} group={r} /> : <ItemRow key={r.item.id} item={r.item} actions={actions} />)}
-      {working !== "idle" && <div className="working" aria-live="polite">{working === "waiting_for_tool_confirmation" ? "Waiting for your approval" : liveStep(items)}<span className="dots" /></div>}
+      {working !== "idle" && <div className="working" aria-live="polite">{working === "waiting_for_tool_confirmation" ? "Waiting for your approval" : promptProgress !== undefined ? `Reading prompt ${promptProgress}%` : liveStep(items)}<span className="dots" /></div>}
       {!atBottom && (
         <button className="jump-latest" aria-label="Jump to latest" title="Jump to latest" onClick={() => {
           jumping.current = true; stick.current = true; setAtBottom(true);

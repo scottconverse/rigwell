@@ -19,7 +19,7 @@ import { ToolCallError } from "../script/bindings.ts";
 import { ScriptService, type ScriptLimits } from "../script/service.ts";
 import { contextBlocks, guardText, todosBlock } from "./prompts.ts";
 import { PROMPT_TEXT } from "./prompt-text.generated.ts";
-import { DEFAULT_GUARDS, RepeatTracker, detectCycle, resolveGuards, type Cycle, type GuardConfig, type GuardSettings } from "./guards.ts";
+import { DEFAULT_GUARDS, RepeatTracker, detectCycle, isCustomEndpoint, resolveGuards, type Cycle, type GuardConfig, type GuardSettings } from "./guards.ts";
 import {
   buildSummarizerRequest, collectSummary, contextTextBlocks, messagesTokens, pickCut, preambleBlocks, preambleMessage,
   resolveCompaction, type CompactionConfig,
@@ -1478,7 +1478,16 @@ export class Session {
   private async streamOnce(model: ModelConfig, messageId: string, signal: AbortSignal): Promise<any> {
     this.syncLease?.assertOwned();
     const g = this.guards(model);
-    const req = { ...this.builder.build(this.buildInput(model, signal)), limits: { idleTimeoutMs: g.streamIdleTimeoutMs, hardLimitMs: g.hardResponseLimitMs } };
+    // Custom/local endpoints: no idle kill while the request waits for a slot, the hard limit counts from the first
+    // reply, and llama-server prompts report progress. Vendor cloud endpoints keep today's timers.
+    const custom = isCustomEndpoint(model);
+    const req = {
+      ...this.builder.build(this.buildInput(model, signal)),
+      limits: {
+        idleTimeoutMs: g.streamIdleTimeoutMs, hardLimitMs: g.hardResponseLimitMs,
+        ...(custom ? { queueWaitMs: g.queueWaitTimeoutMs, streamProgress: true } : {}),
+      },
+    };
     this.setState("thinking");
     let partial = new Map<number, { id: string; name: string; json: string }>();
     let textBlocks = new Set<number>();
@@ -1495,6 +1504,13 @@ export class Session {
       },
     })) {
       switch (ev.type) {
+        case "prompt_progress":
+          // llama-server reading the prompt. A status update only; it never becomes reply text.
+          this.notify({
+            type: "prompt_progress", total: ev.total, processed: ev.processed, cache: ev.cache,
+            percent: ev.total > 0 ? Math.min(100, Math.round((ev.processed / ev.total) * 100)) : 0,
+          });
+          break;
         case "native_tool_metric":
           await this.deps.persistence.appendAnalyticsMetric?.({ kind: "tool", id: ev.id, name: ev.name, status: ev.status, source: "native", model: model.id });
           break;

@@ -48,6 +48,8 @@ export interface SessionState {
   /** Messages sent during a turn that the agent has not taken yet. */
   queued: QueuedMessage[];
   working: string;
+  /** llama-server prompt reading, 0-100; shown in the working status line. */
+  promptProgress?: number;
   settings: { modelId?: string; reasoningEffort?: string; interactionMode?: string; autonomyLevel?: string; tags?: { name: string }[] };
   models: { id: string; displayName?: string; provider?: string }[];
   tokens: { input: number; output: number };
@@ -174,7 +176,13 @@ export class SessionController extends Store<SessionState> {
         break;
       case "daemon.terminal_data": case "daemon.terminal_exit": for (const l of this.terminalListeners) l(n); return;
       case "daemon.side_chat_entry": this.upsertSide(n.entry); return;
-      case "agent_working_state_changed": this.set({ working: n.newState }); return;
+      case "prompt_progress": this.set({ promptProgress: typeof n.percent === "number" ? n.percent : 0 }); return;
+      case "assistant_text_delta": case "thinking_text_delta":
+        // The reply started: prompt reading is over.
+        if (this.state.promptProgress !== undefined) this.set({ promptProgress: undefined });
+        break;
+      case "llm_retry": if (this.state.promptProgress !== undefined) this.set({ promptProgress: undefined }); break;
+      case "agent_working_state_changed": this.set({ working: n.newState, ...(n.newState === "idle" ? { promptProgress: undefined } : {}) }); return;
       case "settings_updated": this.set({ settings: n.settings ?? {} }); return;
       case "session_title_updated": if (typeof n.title === "string" && n.title) this.set({ title: n.title }); return;
       case "session_token_usage_changed": this.set({ tokens: { input: n.tokenUsage?.inputTokens ?? 0, output: n.tokenUsage?.outputTokens ?? 0 } }); return;
@@ -184,7 +192,7 @@ export class SessionController extends Store<SessionState> {
       case "agent_turn_completed":
         this.followHandoff(n);
         this.resolveAllPrompts();
-        this.set({ items: stampNew(this.state.items, reduce(this.state.items, n), Date.now()), working: "idle" });
+        this.set({ items: stampNew(this.state.items, reduce(this.state.items, n), Date.now()), working: "idle", promptProgress: undefined });
         return;
     }
     const items = stampNew(this.state.items, reduce(this.state.items, n), Date.now());

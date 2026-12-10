@@ -154,6 +154,7 @@ export class OpenAIResponsesAdapter implements ModelAdapter {
     const http = async function* (self: OpenAIResponsesAdapter): AsyncGenerator<any> {
       const events = sseRequest(
         url, { headers, body: bodyText }, req.signal, req.limits?.hardLimitMs ?? self.opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, req.limits?.idleTimeoutMs,
+        req.limits?.queueWaitMs ? { queueWaitMs: req.limits.queueWaitMs } : undefined,
       );
       for await (const sse of events) {
         const data = safeJson(sse.data);

@@ -88,6 +88,10 @@ Limits: "Use whatever model is loaded" is not offered, so pick a model by name. 
 
 When you set a reasoning effort for a custom or local model served by llama-server (llama.cpp) through the OpenAI-compatible `generic-chat-completion-api` backend, Rigwell reads `GET <server root>/props` for the chat template's accepted effort levels. With those levels known, **off** or **none** sends `reasoning_effort: "none"`, and a level the template rejects is sent as the nearest accepted level on `minimal < low < medium < high < xhigh < max`, ties going higher (for example `medium` becomes `high` on a Qwen4 template). The probe stops after 1.5 seconds and never fails a turn, and the result is cached per server. Other servers (OpenAI-compatible cloud APIs, Ollama, LM Studio, older llama-server builds that do not report these levels) are unchanged.
 
+#### Waiting in line on a local server
+
+A local server with a limited number of slots makes later requests wait until a slot is free. Rigwell does not treat that wait as a stalled stream. It waits up to `llmQueueWaitTimeout` milliseconds (settings key, default 15 minutes) for the server to start the request, then counts the usual response time limit from the server's first reply. If the server never starts the request, the error says so: "The local server did not start this request within N min (all slots busy?)". These rules apply to custom and local endpoints only; Anthropic, OpenAI, Google and Bedrock keep their current behavior. When the server identifies itself as llama-server, Rigwell also asks for prompt progress, and the chat status shows "Reading prompt N%" while it works through a long prompt.
+
 ### Check your session profile and effort
 
 Before sending a task, check the model profile below the message box. Select the intended profile in the composer and check the adjacent **Reasoning** control if the task specifies an effort level. A model name in the prompt describes a requirement for the agent to follow. The composer selection controls which profile executes the turn.

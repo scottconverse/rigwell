@@ -55,6 +55,15 @@ export async function* parseSSE(body: ReadableStream<Uint8Array>, onChunk?: () =
 export const RESPONSE_LIMIT_HEADER = "x-response-time-limit-ms";
 
 /**
+ * Custom/local endpoint behaviour (vendor cloud keeps today's timers):
+ * - the stream-idle limit does not apply until the response headers arrive (a request waiting for a free llama-server
+ *   slot gets no bytes, not even pings);
+ * - `queueWaitMs` is the limit for those headers instead;
+ * - the hard time limit starts when the headers arrive, not at send.
+ */
+export interface CustomEndpointGuard { queueWaitMs: number }
+
+/**
  * POST and stream SSE events. Throws ModelError for HTTP, network, abort and timeout failures.
  * `timeoutMs` is the hard limit for the whole response; `idleMs` (optional) cuts a stream that sends no bytes
  * for that long (spec §4.2). Both surface as retryable "timeout" errors with `cause` set.
@@ -65,8 +74,9 @@ export function sseRequest(
   userSignal: AbortSignal | undefined,
   timeoutMs: number,
   idleMs?: number,
+  custom?: CustomEndpointGuard,
 ): AsyncGenerator<SSEEvent> {
-  return guardedRequest(url, init, userSignal, timeoutMs, idleMs, parseSSE);
+  return guardedRequest(url, init, userSignal, timeoutMs, idleMs, parseSSE, custom);
 }
 
 /** Same guards as sseRequest, with the body parser chosen by the caller (Bedrock reads AWS event streams). */
@@ -77,28 +87,48 @@ export async function* guardedRequest<T>(
   timeoutMs: number,
   idleMs: number | undefined,
   parse: (body: ReadableStream<Uint8Array>, onChunk?: () => void) => AsyncGenerator<T>,
+  custom?: CustomEndpointGuard,
 ): AsyncGenerator<T> {
   const started = Date.now();
   const timeoutCtl = new AbortController();
   const idleCtl = new AbortController();
+  const queueCtl = new AbortController();
   let limit = timeoutMs;
-  let timer = setTimeout(() => timeoutCtl.abort(), limit);
+  let hardStarted = started;
+  let headersArrived = !custom; // vendor path: the hard clock is the send time, as before
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let queueTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const armIdle = () => {
     if (!idleMs) return;
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => idleCtl.abort(), idleMs);
   };
-  armIdle();
-  const all = [timeoutCtl.signal, idleCtl.signal, ...(userSignal ? [userSignal] : [])];
+  // While waiting for headers on a custom endpoint, only the queue-wait limit runs.
+  if (custom) {
+    queueTimer = setTimeout(() => queueCtl.abort(), Math.max(1, custom.queueWaitMs));
+  } else {
+    timer = setTimeout(() => timeoutCtl.abort(), limit);
+    armIdle();
+  }
+  const all = [timeoutCtl.signal, idleCtl.signal, queueCtl.signal, ...(userSignal ? [userSignal] : [])];
   const signal = AbortSignal.any(all);
+  const queueError = (): ModelError | null => {
+    if (userSignal?.aborted || !queueCtl.signal.aborted) return null;
+    const min = Math.round((custom!.queueWaitMs / 60_000) * 10) / 10;
+    return new ModelError("timeout", `The local server did not start this request within ${min} min (all slots busy?)`, {
+      retryable: true, cause: "queue_wait", elapsedMs: Date.now() - started, limitMs: custom!.queueWaitMs,
+    });
+  };
   const timeoutError = (): ModelError | null => {
     if (userSignal?.aborted) return null;
+    const queue = queueError();
+    if (queue) return queue;
     if (idleCtl.signal.aborted) {
       return new ModelError("timeout", `Stream idle: no data for ${idleMs} ms`, { retryable: true, cause: "idle", elapsedMs: Date.now() - started, limitMs: idleMs });
     }
     if (timeoutCtl.signal.aborted) {
-      return new ModelError("timeout", `Response ran past the time limit (${limit} ms)`, { retryable: true, cause: "hard_limit", elapsedMs: Date.now() - started, limitMs: limit });
+      return new ModelError("timeout", `Response ran past the time limit (${limit} ms)`, { retryable: true, cause: "hard_limit", elapsedMs: Date.now() - (custom ? hardStarted : started), limitMs: limit });
     }
     return null;
   };
@@ -109,12 +139,19 @@ export async function* guardedRequest<T>(
     } catch (e) {
       throw timeoutError() ?? classifyThrown(e, userSignal);
     }
+    // The server has started the request: from here the idle limit and (custom) the hard clock apply.
+    if (queueTimer) { clearTimeout(queueTimer); queueTimer = undefined; }
+    if (!headersArrived) {
+      headersArrived = true;
+      hardStarted = Date.now();
+      timer = setTimeout(() => timeoutCtl.abort(), limit);
+    }
     recordProviderLimits(url, res.headers);
     const hdr = Number(res.headers.get(RESPONSE_LIMIT_HEADER));
     if (Number.isFinite(hdr) && hdr > 0) {
       limit = hdr;
-      clearTimeout(timer);
-      timer = setTimeout(() => timeoutCtl.abort(), Math.max(1, limit - (Date.now() - started)));
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => timeoutCtl.abort(), Math.max(1, limit - (Date.now() - hardStarted)));
     }
     if (!res.ok) {
       const text = await res.text().catch(() => "");
@@ -132,7 +169,8 @@ export async function* guardedRequest<T>(
     const cut = timeoutError();
     if (cut) throw cut;
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
+    if (queueTimer) clearTimeout(queueTimer);
     if (idleTimer) clearTimeout(idleTimer);
     timeoutCtl.abort(); // cancels the connection if the consumer stopped early
   }

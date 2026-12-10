@@ -285,7 +285,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
             )}
           </div>
         </header>
-        <Transcript items={state.items} working={state.working} actions={{ busy: state.working !== "idle", onEdit: (item) => setMsgDialog({ kind: "edit", item }), onRewind: (item) => setMsgDialog({ kind: "rewind", item }), onFork: (item) => void forkSession(item) }} />
+        <Transcript items={state.items} working={state.working} promptProgress={state.promptProgress} actions={{ busy: state.working !== "idle", onEdit: (item) => setMsgDialog({ kind: "edit", item }), onRewind: (item) => setMsgDialog({ kind: "rewind", item }), onFork: (item) => void forkSession(item) }} />
         <Prompts prompts={state.prompts} onAnswer={(rid, r) => ctl.answer(rid, r)} />
         <Composer
           prefill={readinessDraft} onPrefillUsed={() => setReadinessDraft(undefined)}

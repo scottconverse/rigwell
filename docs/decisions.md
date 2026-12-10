@@ -420,11 +420,18 @@ them into the loop. Each index.ts starts with an "Integration" comment.
     minCallsBetweenCompactions 2}. Idle limit: `loopGuards.streamIdleTimeoutMs`, else 240,000 when the model's baseUrl host is
     `api.anthropic.com` (vendor-hosted), else `llmRequestTimeout`. The hard response limit is `loopGuards.hardResponseLimitMs`, else
     `llmRequestTimeout`. A response header `x-response-time-limit-ms` sets the limit for that one response (spec says "a header"; the name is
-    Rigwell's choice).
+    Rigwell's choice). `llmQueueWaitTimeout` (ms, default 900,000) is the wait for a custom/local server to start a request; see 121.
 121. **Silent stream and hard limit** (`src/adapters/sse.ts`, `retry.ts`): the idle timer starts with the request and restarts on every received
     chunk (SSE comment pings count as bytes). Both cuts are retryable `timeout` errors tagged `cause: idle | hard_limit`, so `llm_retry`
     carries reason `timeout`. Hard limit: a cut is retried once (2 attempts); the second cut is not; a first cut that came later than
     limit + 60 s is not retried either.
+
+    Custom/local endpoints (everything except Anthropic at api.anthropic.com, OpenAI at api.openai.com, Google, and Bedrock) differ in
+    three ways. Before the response headers arrive the idle limit does not run (a llama-server request queued for a slot sends nothing,
+    not even pings); `llmQueueWaitTimeout` runs instead and its expiry is a retryable `timeout` with `cause: queue_wait` ("The local
+    server did not start this request within N min (all slots busy?)"). The hard limit clock starts when the headers arrive, not at send.
+    When `/props` confirms llama-server, the request carries `return_progress: true` and `prompt_progress` events become a
+    `prompt_progress` session notification (shown as "Reading prompt N%"), never reply text. Other servers never receive those fields.
 122. **Mid-stream break**: unchanged from Phase 1 (retryable network error); the session now clears its partial-stream state on retry, and only
     `message_done` content is stored. Retries reuse the same model, provider, base URL and request, so they hit the cache holder. There is no
     provider rotation in this build.
