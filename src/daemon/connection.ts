@@ -14,6 +14,7 @@ import { hasProjectConfig, isFolderTrusted, loadSettings, trustFolder, type Rigw
 import { findModel, listModelInfo, resolveModels, validateCustomModels } from "../storage/models.ts";
 import { appendAnalyticsMetric, appendCompaction, appendMessage, appendTitle, appendTodoState, appendTurnOutcome, createSession, findSession, loadTranscript, readMessageTimes, type SessionFiles } from "../storage/transcript.ts";
 import { listSessionEntries, searchSessions } from "../storage/session-list.ts";
+import { deleteSessionFiles } from "../storage/delete-session.ts";
 import { outputFormatFrom, systemPromptFrom, tagsFrom, toolIdUpdates, toolIdsFrom, userMessageFrom } from "./params.ts";
 import { gitRepoOf } from "./gitrepo.ts";
 import { readSessionSettings, updateSessionSettings } from "../storage/session-settings.ts";
@@ -739,6 +740,29 @@ export function createConnection(write: (line: string) => void, opts: Connection
         if (typeof p.archived !== "boolean") throw new RpcError(ErrorCodes.INVALID_PARAMS, "archived must be a boolean");
         updateSessionSettings(files!, { archivedAt: p.archived ? new Date().toISOString() : null });
         if (p.archived) void onSessionArchived(s.id, undefined, opts.log).catch(() => {});
+        return {};
+      }
+      case "delete_session": {
+        const s = need();
+        if (p.sessionId !== undefined) {
+          if (typeof p.sessionId !== "string" || !isValidSessionId(p.sessionId)) throw new RpcError(ErrorCodes.INVALID_PARAMS, "Invalid sessionId");
+          if (p.sessionId !== s.id) throw new RpcError(ErrorCodes.CONFLICT, "This connection is attached to a different session");
+        }
+        // A turn, background job or a live engine on another view means the files are still in use.
+        if (s.isRunning || s.backgroundWork() > 0 || liveStates().has(s.id)) throw new RpcError(ErrorCodes.CONFLICT, "Stop the agent before deleting this session");
+        const f = files ?? findSession(s.id, s.cwd);
+        if (!f) throw new RpcError(ErrorCodes.ENTITY_NOT_FOUND, `Session not found: ${s.id}`);
+        const id = s.id;
+        // Release what this connection holds before the files go (a shared view stops watching the owner's session).
+        // A worktree is left on disk on purpose.
+        if (shared) { unsubscribeShared?.(); unsubscribeShared = undefined; }
+        await s.end("other");
+        session = undefined;
+        files = undefined;
+        worktree?.release();
+        worktree = undefined;
+        try { deleteSessionFiles(f); } catch (e) { throw new RpcError(ErrorCodes.INVALID_PARAMS, `Cannot delete session ${id}: ${(e as Error).message}`); }
+        closed = true;
         return {};
       }
       case "list_sessions": {

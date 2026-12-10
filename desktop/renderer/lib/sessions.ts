@@ -100,9 +100,10 @@ export function ago(ms: number, now = Date.now()): string {
   return `${Math.floor(s / 86400)}d`;
 }
 
-export type SessionAction = "pin" | "rename" | "archive";
+export type SessionAction = "pin" | "rename" | "archive" | "delete";
 /** The RPC (without prefix) and params for a header or table action. */
 export function actionCall(action: SessionAction, s: Pick<SessionRow, "pinned" | "archivedAt">, value?: string): { method: string; params: Record<string, unknown> } {
+  if (action === "delete") return { method: "delete_session", params: {} };
   if (action === "pin") return { method: "pin_session", params: { pinned: !s.pinned } };
   if (action === "archive") return { method: "archive_session", params: { archived: s.archivedAt == null } };
   const title = (value ?? "").trim();

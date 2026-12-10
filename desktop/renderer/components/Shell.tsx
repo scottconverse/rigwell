@@ -4,7 +4,8 @@ import { ago, groupByProject, projectName, runningWorkstreams, sessionStateLabel
 import { app, useApp } from "../lib/app-model.ts";
 import { SETUP_LABELS, setupSteps } from "../lib/setup-steps.ts";
 import { projectArchiveTargets } from "../lib/sessions.ts";
-import { ConfirmDialog, TextDialog } from "./Dialogs.tsx";
+import { ConfirmDialog, Dialog, TextDialog } from "./Dialogs.tsx";
+import { live } from "./SessionScreen.tsx";
 import { useAddFolder } from "./Home.tsx";
 import { MORE_PAGES, PALETTE_PAGES, SETTINGS_PAGES, matchesSettings } from "../lib/nav-pages.ts";
 import { ICONS24, NavIcon } from "./NavIcon.tsx";
@@ -94,14 +95,25 @@ export function Sidebar({ hidden, sessions, current, daemon, route, go, openPale
   const [note, setNote] = useState("");
   const [rowMenuFor, setRowMenuFor] = useState<{ row: SessionRow; x: number; y: number } | null>(null); // session row menu
   const [renaming, setRenaming] = useState<SessionRow | null>(null);
+  const [deleting, setDeleting] = useState<SessionRow | null>(null);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const openSessionMenu = (row: SessionRow, x: number, y: number) => {
-    const w = 210, h = 140; // the menu's rough size, so it stays inside the window
+    const w = 210, h = 180; // the menu's rough size, so it stays inside the window
     setRowMenuFor({ row, x: Math.max(4, Math.min(x, window.innerWidth - w - 4)), y: Math.max(4, Math.min(y, window.innerHeight - h - 4)) });
   };
   const runSessionAction = (row: SessionRow, action: SessionAction, value?: string) =>
     app.sessionAction(row, action, value)
-      .then(() => { setNote(action === "rename" ? "Renamed" : action === "pin" ? (row.pinned ? "Unpinned" : "Pinned") : "Archived"); setTimeout(() => setNote(""), 2500); })
+      .then(() => {
+        setNote(action === "rename" ? "Renamed" : action === "pin" ? (row.pinned ? "Unpinned" : "Pinned") : action === "delete" ? "Deleted" : "Archived");
+        setTimeout(() => setNote(""), 2500);
+        if (action === "delete") {
+          // Let go of the open view so it cannot write to the deleted session again, then leave it.
+          const ctl = live.get(row.id);
+          if (ctl) { ctl.close(); live.delete(row.id); }
+          // A deleted session cannot stay on screen: go Home.
+          if (row.id === current) go("/");
+        }
+      })
       .catch((e) => { setNote((e as Error).message); setTimeout(() => setNote(""), 3500); });
   useEffect(() => {
     if (!rowMenuFor) return;
@@ -202,8 +214,13 @@ export function Sidebar({ hidden, sessions, current, daemon, route, go, openPale
         <button role="menuitem" className="menu-item" onClick={() => { const row = rowMenuFor.row; setRowMenuFor(null); setRenaming(row); }}>Rename</button>
         <button role="menuitem" className="menu-item" onClick={() => { const row = rowMenuFor.row; setRowMenuFor(null); void runSessionAction(row, "pin"); }}>{rowMenuFor.row.pinned ? "Unpin" : "Pin"}</button>
         <button role="menuitem" className="menu-item" onClick={() => { const row = rowMenuFor.row; setRowMenuFor(null); void runSessionAction(row, "archive"); }}>Archive</button>
+        <button role="menuitem" className="menu-item" onClick={() => { const row = rowMenuFor.row; setRowMenuFor(null); setDeleting(row); }}>Delete</button>
       </div>}
       {renaming && <TextDialog title="Rename session" label="Title" initial={renaming.title} action="Rename" onCancel={() => setRenaming(null)} onSubmit={(v) => { const row = renaming; setRenaming(null); void runSessionAction(row, "rename", v); }} />}
+      {deleting && <Dialog title="Delete session?" onClose={() => setDeleting(null)}>
+        <p className="muted pre">{`This deletes "${deleting.title}" and its history from this computer. This cannot be undone.`}</p>
+        <div className="dialog-actions"><button onClick={() => setDeleting(null)}>Cancel</button><button className="danger" onClick={() => { const row = deleting; setDeleting(null); void runSessionAction(row, "delete"); }}>Delete</button></div>
+      </Dialog>}
       {adder.dialog}
       {note && <div className="toast" role="status">{note}</div>}
       {archiving !== null && (

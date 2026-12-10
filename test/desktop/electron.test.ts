@@ -354,6 +354,26 @@ maybe("desktop app end to end", () => {
     await page.getByRole("menu", { name: "Session actions" }).waitFor({ state: "detached", timeout: 10_000 });
   }, 90_000);
 
+  test("Up arrow recalls the last message, and a session row can be deleted", async () => {
+    await page.evaluate((r: string) => { location.hash = `#/?folder=${encodeURIComponent(r)}`; }, repo);
+    await page.getByText("Fake Anthropic").first().waitFor({ timeout: 20_000 });
+    await composerSend("history then delete");
+    await page.locator(".assistant", { hasText: "hi there" }).first().waitFor({ timeout: 30_000 });
+    const box = page.getByLabel("Message").first();
+    await box.click();
+    await page.keyboard.press("ArrowUp");
+    expect((await box.innerText()).trim()).toContain("history then delete");
+
+    const row = page.locator(".side-row", { hasText: "history then delete" }).first();
+    await row.waitFor({ timeout: 15_000 });
+    await row.click({ button: "right" });
+    await page.getByRole("menu", { name: "Session actions" }).waitFor({ timeout: 10_000 });
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+    await page.getByRole("dialog", { name: "Delete session?" }).waitFor({ timeout: 10_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await row.waitFor({ state: "detached", timeout: 15_000 });
+  }, 120_000);
+
   test("switching theme shows no flash, and the next launch paints in the saved theme from the first frame", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Appearance" }).click();

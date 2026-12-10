@@ -11,6 +11,7 @@ import { AddServerForm, Dialog, McpLoginPanel, ServerList, TextDialog, useMcp } 
 import { WorktreePr } from "./WorktreePr.tsx";
 import { SpendLimits } from "./SpendLimits.tsx";
 import { FallbackModels } from "./FallbackModels.tsx";
+import { live } from "./SessionScreen.tsx";
 
 const Row = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
   <div className="row"><div className="row-label"><div>{label}</div>{hint && <div className="muted small">{hint}</div>}</div><div className="row-ctl">{children}</div></div>
@@ -351,6 +352,7 @@ export function SessionManagement() {
   const [look, setLook] = useState(0);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [rename, setRename] = useState<SessionRow | "bulk" | null>(null);
+  const [deleting, setDeleting] = useState<SessionRow | null>(null);
   const [note, setNote] = useState("");
   const rows = useMemo(() => managementRows(a.sessions, tab, { query: q, project, lookbackDays: look }), [a.sessions, tab, q, project, look]);
   const projects = useMemo(() => [...new Set(a.sessions.map((s) => s.cwd).filter(Boolean) as string[])], [a.sessions]);
@@ -380,7 +382,7 @@ export function SessionManagement() {
             <tr key={r.id}>
               <td><input type="checkbox" aria-label={`Select ${r.title}`} checked={sel.has(r.id)} onChange={() => toggle(r.id)} /></td>
               <td>{r.pinned ? "* " : ""}{r.title}</td><td className="small">{projectName(r.cwd)}</td><td className="small">{new Date(r.updatedAt).toLocaleDateString()}</td>
-              <td className="row-ctl"><button onClick={() => setRename(r)}>Rename</button><button onClick={() => void archive([r], tab === "active")}>{tab === "active" ? "Archive" : "Unarchive"}</button></td>
+              <td className="row-ctl"><button onClick={() => setRename(r)}>Rename</button><button onClick={() => void archive([r], tab === "active")}>{tab === "active" ? "Archive" : "Unarchive"}</button><button className="danger" onClick={() => setDeleting(r)}>Delete</button></td>
             </tr>
           ))}
           {!rows.length && <tr><td colSpan={5} className="muted">No {tab} sessions.</td></tr>}
@@ -388,6 +390,10 @@ export function SessionManagement() {
       </table>
       {rename && rename !== "bulk" && <TextDialog title="Rename session" label="Title" initial={rename.title} action="Rename" onCancel={() => setRename(null)} onSubmit={(v) => { const r = rename; setRename(null); void run(() => app.sessionAction(r, "rename", v), "Renamed"); }} />}
       {rename === "bulk" && <BulkRename rows={chosen} onCancel={() => setRename(null)} onApply={(plan) => { setRename(null); void run(async () => { for (const p of plan) await app.sessionAction(p.row, "rename", p.title); }, `Renamed ${plan.length}`); }} />}
+      {deleting && <Dialog title="Delete session?" onClose={() => setDeleting(null)}>
+        <p className="muted pre">{`This deletes "${deleting.title}" and its history from this computer. This cannot be undone.`}</p>
+        <div className="dialog-actions"><button onClick={() => setDeleting(null)}>Cancel</button><button className="danger" onClick={() => { const r = deleting; setDeleting(null); void run(async () => { await app.sessionAction(r, "delete"); const ctl = live.get(r.id); if (ctl) { ctl.close(); live.delete(r.id); } }, "Deleted"); }}>Delete</button></div>
+      </Dialog>}
     </>
   );
 }

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadSession } from "../../src/storage/transcript.ts";
+import { findSession, loadSession } from "../../src/storage/transcript.ts";
 import { startFakeAnthropic } from "../fakes/fake-anthropic.ts";
 import type { FakeServer, FakeTurn } from "../fakes/types.ts";
 import { makeHome, makeRepo } from "../e2e/helpers.ts";
@@ -253,6 +253,37 @@ describe("session RPCs", () => {
     await expect(g.call("pin_session", { pinned: "yes" })).rejects.toThrow(/boolean/);
     await g.call("close_session", {});
     expect(loadSession(a.sessionId, repo).start.title).toBe("Manual title");
+  }, 30000);
+
+  test("delete_session removes the files, the snapshot manifest and the list row", async () => {
+    const { repo } = await setup([{ text: "bye" }]);
+    const d = driver({ canPrompt: false });
+    const init = await d.call("initialize_session", { cwd: repo, modelId: "custom:F-0" });
+    await d.turn("delete me");
+    await d.call("close_session", {});
+    const files = findSession(init.sessionId, repo)!;
+    expect(existsSync(files.transcriptPath)).toBe(true);
+    const lister = driver({ canPrompt: false });
+    expect((await lister.call("list_sessions", { cwd: repo })).sessions.length).toBe(1);
+
+    const g = driver({ canPrompt: false });
+    await g.call("load_session", { sessionId: init.sessionId, cwd: repo });
+    // Path characters are refused before anything is deleted.
+    for (const bad of ["../elsewhere", "a/b", "a\\b"]) await expect(g.call("delete_session", { sessionId: bad })).rejects.toThrow(/Invalid sessionId/);
+    await g.call("delete_session", { sessionId: init.sessionId });
+
+    expect(existsSync(files.transcriptPath)).toBe(false);
+    expect(existsSync(files.settingsPath)).toBe(false);
+    expect((await lister.call("list_sessions", { cwd: repo })).sessions.length).toBe(0);
+  }, 30000);
+
+  test("delete_session refuses while a turn runs", async () => {
+    const { repo } = await setup([{ hang: true }]);
+    const d = driver({ canPrompt: false });
+    await d.call("initialize_session", { cwd: repo, modelId: "custom:F-0" });
+    await d.call("add_user_message", { text: "a long turn" });
+    await expect(d.call("delete_session", {})).rejects.toThrow(/Stop the agent before deleting this session/);
+    await d.call("close_session", {});
   }, 30000);
 
   test("an empty session and a subagent session are hidden", async () => {

@@ -12,6 +12,7 @@ import { ModelPicker } from "./ModelPicker.tsx";
 import { ICONS24, NavIcon } from "./NavIcon.tsx";
 import { DictateButton } from "./DictateButton.tsx";
 import { MAX_ATTACHMENTS, defaultText, readAttachment, sizeLabel, type Attachment } from "../lib/attachments.ts";
+import { EMPTY_HISTORY, historyDown, historyUp, messageHistory, type HistoryCursor } from "../lib/input-history.ts";
 
 const MODES = [
   { id: "auto", label: "Normal", hint: "do the work directly" },
@@ -74,6 +75,9 @@ export function Composer(props: {
   const lastEsc = useRef(0);
   const keyRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
   const pasteRef = useRef<(files: FileList) => boolean>(() => false);
+  /** Up/Down history browsing position; any typed edit starts again from the draft. */
+  const hist = useRef<HistoryCursor>(EMPTY_HISTORY);
+  const applyingHistory = useRef(false);
   const off = (id: string) => props.disabledShortcuts?.includes(id);
   const s = props.settings;
 
@@ -85,7 +89,11 @@ export function Composer(props: {
       handleKeyDown: (_v, e) => keyRef.current(e),
       handlePaste: (_v, e) => { const f = e.clipboardData?.files; return !!f && f.length > 0 && pasteRef.current(f); },
     },
-    onUpdate: ({ editor: ed }) => setText(ed.getText({ blockSeparator: "\n" })),
+    onUpdate: ({ editor: ed }) => {
+      setText(ed.getText({ blockSeparator: "\n" }));
+      // Typing an edit ends history browsing; the next Up captures a fresh draft.
+      if (!applyingHistory.current) hist.current = EMPTY_HISTORY;
+    },
     autofocus: false,
   });
   useEffect(() => {
@@ -119,7 +127,18 @@ export function Composer(props: {
     });
     return () => cancelAnimationFrame(frame);
   }, [props.autoFocus, editor]);
-  const clearText = () => { editor?.commands.clearContent(true); setText(""); };
+  const clearText = () => { editor?.commands.clearContent(true); setText(""); hist.current = EMPTY_HISTORY; };
+
+  /** Puts history text in the box without counting it as an edit (so the draft is kept). */
+  const setEditorText = (value: string) => {
+    if (!editor) return;
+    const doc = { type: "doc", content: value.split("\n").map((line) => (line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" })) };
+    applyingHistory.current = true;
+    editor.commands.setContent(doc as any);
+    applyingHistory.current = false;
+    setText(value);
+    editor.commands.focus("end");
+  };
 
   const cycle = (list: string[], cur: string | undefined) => list[(Math.max(0, list.indexOf(cur ?? "")) + 1) % list.length];
   const send = (placement?: QueuePlacement) => {
@@ -148,7 +167,31 @@ export function Composer(props: {
     if (e.dataTransfer?.files?.length) { e.preventDefault(); void attach(e.dataTransfer.files); }
   };
 
+  /** Up/Down recall earlier messages when the box is empty or the cursor is at the very start. Popups keep their arrows. */
+  const arrowHistory = (e: KeyboardEvent): boolean => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return false;
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || dialog || help || modeOpen) return false;
+    const entries = messageHistory(props.session?.getSnapshot().items ?? []);
+    if (e.key === "ArrowUp") {
+      const current = editor ? editor.getText({ blockSeparator: "\n" }) : text;
+      const sel = editor?.state.selection;
+      const atStart = !sel || (sel.empty && (editor!.state.doc.textContent === "" || (sel.$from.index(0) === 0 && sel.$from.parentOffset === 0)));
+      if (current !== "" && !atStart) return false;
+      const step = historyUp(entries, hist.current, current);
+      if (!step) return false;
+      hist.current = step.cursor;
+      setEditorText(step.text);
+      return true;
+    }
+    const step = historyDown(entries, hist.current);
+    if (!step) return false;
+    hist.current = step.cursor;
+    setEditorText(step.text);
+    return true;
+  };
+
   const onKey = (e: KeyboardEvent): boolean => {
+    if (arrowHistory(e)) { e.preventDefault(); return true; }
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(props.busy ? (e.ctrlKey ? "end_of_loop" : "end_of_turn") : undefined); return true; }
     if (e.key === "Escape") {
       e.preventDefault();

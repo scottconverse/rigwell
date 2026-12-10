@@ -160,6 +160,8 @@ A session records a conversation and its activity in a selected working folder. 
 
 Send and Stop are now icon buttons in the message box; they are in the same place and use the same keys. The Tools panel and session menu buttons are icons at the top right of the session.
 
+Press `Up` in an empty message box to bring back your last message. Keep pressing `Up` for older messages in this session, and `Down` to move forward again. Past the newest message, `Down` returns what you had typed before. Typing an edit ends the history and starts again from that text.
+
 The side pane provides files, a terminal, a **multi-tab browser**, side chat and agents. Use Files to inspect the current folder and Review to compare changes. The embedded browser supports multiple independent tabs and **automatic localhost discovery**, which detects running local dev servers on your machine so you can preview your app with one click. A terminal command runs real code with the selected machine's permissions. Inspect command effects before authorizing installation, deletion or deployment.
 
 **Multi-window and split-pane tiling.** You can open multiple independent Rigwell windows (for example, one per project or Workstream) and tile panes side by side inside a window using the split-pane layout (`SplitView`), resizing panes to view a conversation next to files, review diffs, or a terminal.
@@ -169,6 +171,8 @@ The side pane provides files, a terminal, a **multi-tab browser**, side chat and
 The `Agents` tab lists the Workstream members and Mission workers of the session. Each row shows the full name, the status, the current step and the running time. Click `Details` to see the tokens, cost, branch and allowed files.
 
 Each session in the sidebar shows `Working`, `Waiting for you` or `Idle`. A pinned session shows a pin icon. When a Workstream runs or is paused, it shows in the `Workstreams` section; when none are running, that section says `No workstreams running`. Click a Workstream to open it. Archived and finished Workstreams do not show there.
+
+To delete a session, right-click it in the sidebar, use the session menu, or use `Delete` in Settings > Session Management. Confirm in the dialog. The session and its history are removed from this computer, and this cannot be undone. Stop the agent first: a running session cannot be deleted. Files in your working folder and any git worktree are left in place.
 
 When the model asks a question or needs approval, use the prompt controls in the session. Inbox and Workstream attention can help find work waiting on you. The displayed activity and transcript are evidence of reported execution; use actual files, command output and external readbacks to confirm results.
 

@@ -69,7 +69,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
   const attempted = useRef(false);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
-  const [dialog, setDialog] = useState<null | "rename" | { readiness: string }>(null);
+  const [dialog, setDialog] = useState<null | "rename" | "delete" | { readiness: string }>(null);
   const off = a.settings?.disabledShortcuts ?? [];
 
   const sid = state.sessionId;
@@ -165,6 +165,18 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
     try { await fn(); say(done); void app.refresh(); } catch (e) { say((e as Error).message); }
   };
 
+  /** Delete this session for good, then leave the screen: it no longer exists. */
+  const removeSession = async () => {
+    setDialog(null); setMenu(false);
+    try {
+      await ctl.request("delete_session", {});
+      ctl.close();
+      live.delete(id);
+      void app.refresh();
+      window.location.hash = "/";
+    } catch (e) { say((e as Error).message); }
+  };
+
   const exportSession = async (format: "html" | "markdown") => {
     setMenu(false);
     try { const result = await ctl.request("export_session", { format }); const file = await bridge().dialog.saveSessionExport(format, result.content); say(file ? "Exported redacted session" : "Export canceled"); }
@@ -201,6 +213,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
                 <button role="menuitem" className="menu-item" onClick={() => void act(() => ctl.setPinned(!state.pinned), state.pinned ? "Unpinned" : "Pinned")}>{state.pinned ? "Unpin" : "Pin"}</button>
                 <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); setDialog("rename"); }}>Rename</button>
                 <button role="menuitem" className="menu-item" onClick={() => void act(() => ctl.setArchived(!state.archived), state.archived ? "Unarchived" : "Archived")}>{state.archived ? "Unarchive" : "Archive"}</button>
+                <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); setDialog("delete"); }}>Delete</button>
                 <button role="menuitem" className="menu-item" onClick={() => { showTab("terminal"); setMenu(false); }}>Open terminal</button>
                 <button role="menuitem" className="menu-item" onClick={() => { window.location.hash = `/review?folder=${encodeURIComponent(state.cwd)}`; setMenu(false); }}>Review changes</button>
                 <button role="menuitem" className="menu-item" onClick={() => void copy(state.cwd, "working folder")}>Copy working folder</button>
@@ -227,6 +240,10 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
         />
         {toast && <div className="toast" role="status">{toast}</div>}
         {dialog === "rename" && <TextDialog title="Rename session" label="Title" initial={state.title} action="Rename" onCancel={() => setDialog(null)} onSubmit={(v) => { setDialog(null); void act(() => ctl.rename(v), "Renamed"); }} />}
+        {dialog === "delete" && <Dialog title="Delete session?" onClose={() => setDialog(null)}>
+          <p className="muted pre">{`This deletes "${state.title}" and its history from this computer. This cannot be undone.`}</p>
+          <div className="dialog-actions"><button onClick={() => setDialog(null)}>Cancel</button><button className="danger" onClick={() => void removeSession()}>Delete</button></div>
+        </Dialog>}
         {dialog && typeof dialog === "object" && <Dialog title="This folder is not ready for a mission" onClose={() => { restoreFirstMessage(); setDialog(null); }}><p className="muted pre">{dialog.readiness}</p><MissionReadiness request={(method) => ctl.request(method)} prepare={() => { restoreFirstMessage(); setReadinessDraft("Use the readiness-report skill to identify build/test commands and required tools, then ask for approval before running these checks."); setDialog(null); }} /><div className="dialog-actions"><button onClick={() => { restoreFirstMessage(); setDialog(null); }}>Cancel</button><button className="primary" onClick={() => void enterMission(true)}>Continue anyway</button></div></Dialog>}
       </div>
       <div className={paneOpen ? "pane-slot open" : "pane-slot"} hidden={!paneOpen}>
