@@ -444,11 +444,14 @@ them into the loop. Each index.ts starts with an "Integration" comment.
     what was added since; chars/4 of the whole prefix when no call was reported) reaches `compactionTokenLimit`, else the model's
     `maxContextLimit` (default 200,000) minus the 16,000 reserve. `compactionThresholdCheckEnabled: false` turns it off; after a compaction
     another automatic one waits `minCallsBetweenCompactions` model calls. Numbers (settings `compaction`): reserve 16,000, target 4,000,
-    headroom 8,192, custom cap 8,000, post ceiling 40,000, keepRecentTurns 2, toolResultCapChars 4,000. Summarizer limit = min(reserve,
+    headroom 8,192, custom cap 8,000, post ceiling 40,000, keepRecentTurns 2, toolResultCapChars 4,000. The effective post-compaction
+    ceiling is `min(post ceiling, round(0.5 * trigger))`, so a small window keeps real room every cycle (a 65,536 window compacts at
+    49,536, restarts near 24,768, runway ~24,768); big windows keep 40,000. One line per session logs the window, trigger, restart
+    ceiling and runway, plus a warning when the runway is under 8,000 tokens. Summarizer limit = min(reserve,
     model maxOutputTokens or 8,000); `max_tokens` = limit + 8,192, clamped to maxOutputTokens when set; both logged. The reserve is not grown
     for carried items (there are none: no todos). The summarizer runs with reasoning off, no tools, on `compactionModelId` (session setting, (Superseded by #204: the reserve grows by the carried todo list.)
     default from settings `compactionModel`, else the session model; for "auto", the routed model).
-128. **What is kept**: the recent turns kept verbatim are the last `keepRecentTurns` (2) turns, fewer if they exceed 40,000 minus the target
+128. **What is kept**: the recent turns kept verbatim are the last `keepRecentTurns` (2) turns, fewer if they exceed the effective post ceiling minus the target
     summary minus the re-injected context, and never all turns (something must be summarized; one huge turn is folded entirely). A cut falls on
     a turn start (a user message without tool results), so tool calls and results are never split. The transcript sent to the summarizer drops
     `user_only` messages and thinking, caps each tool call and result at 4,000 characters (then 1,500, 400, 100 if the window is too small),

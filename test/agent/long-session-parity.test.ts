@@ -12,7 +12,7 @@ import { readAnalytics } from "../../src/analytics/analytics.ts";
 import { ModelError, type ModelConfig, type ModelRequest, type ToolResultBlock } from "../../src/core/types.ts";
 import { readSpendStatus } from "../../src/spend/spend.ts";
 import type { CompactionRecord } from "../../src/storage/transcript.ts";
-import { appendAnalyticsMetric, createSession, loadTranscript } from "../../src/storage/transcript.ts";
+import { appendAnalyticsMetric, appendMessage, appendTurnOutcome, createSession, loadTranscript } from "../../src/storage/transcript.ts";
 import { tmpEnv, writeJson } from "../storage/helpers.ts";
 import { call, makeStubSession, MODEL, text } from "./helpers.ts";
 
@@ -576,6 +576,96 @@ describe("Long-Session Parity Suite (PARITY.md item 14)", () => {
       s.session.updateSettings({ autonomyLevel: "off" });
       expect(s.session.settings.autonomyLevel).toBe("off");
     } finally {
+      rmSync(s.cwd, { recursive: true, force: true });
+    }
+  });
+
+  test("Compaction runway scales with the window: 65,536 restarts near half the trigger, 200,000 keeps 40,000", async () => {
+    const respond = (req: ModelRequest) =>
+      isSummarizerRequest(req) ? text("HANDOFF_SUMMARY: earlier work.") : text("reply");
+
+    const logLines: string[] = [];
+    const small = makeModel({ id: "custom:Small-0", model: "small", displayName: "Small", maxContextLimit: 65_536 });
+    const s = makeStubSession(respond, { resolveModel: () => small, log: (m) => logLines.push(m) });
+    try {
+      const r = s.session.compactionRunway();
+      expect(r.window).toBe(65_536);
+      expect(r.threshold).toBe(49_536);
+      expect(r.ceiling).toBeLessThanOrEqual(24_800);
+      expect(r.runway).toBeGreaterThanOrEqual(20_000);
+
+      // The line is written once per session, the first time the ceiling is used.
+      s.session.addUserMessage("First turn", "runway-turn-1");
+      await s.session.settled();
+      await s.session.idle();
+      s.session.addUserMessage("Second turn", "runway-turn-2");
+      await s.session.settled();
+      await s.session.idle();
+      await s.session.compactManual({});
+      s.session.addUserMessage("Third turn", "runway-turn-3");
+      await s.session.settled();
+      await s.session.idle();
+      await s.session.compactManual({});
+      const runwayLines = logLines.filter((l) => l.startsWith("[compaction] window"));
+      expect(runwayLines.length).toBe(1);
+      expect(runwayLines[0]).toContain("window 65536");
+      expect(runwayLines[0]).toContain("compacts at 49536");
+      expect(runwayLines[0]).toContain("runway ~24768");
+      expect(logLines.some((l) => l.startsWith("[compaction] warning:"))).toBe(false);
+    } finally {
+      rmSync(s.cwd, { recursive: true, force: true });
+    }
+
+    const big = makeStubSession(respond, { resolveModel: () => MODEL });
+    try {
+      expect(big.session.compactionRunway()).toEqual({ window: 200_000, threshold: 184_000, ceiling: 40_000, runway: 144_000 });
+    } finally {
+      rmSync(big.cwd, { recursive: true, force: true });
+    }
+  });
+
+  test("A failed turn saves its error in the outcome record and logs one line", async () => {
+    const env = tmpEnv();
+    const cwd = join(env.root, "proj");
+    mkdirSync(cwd, { recursive: true });
+    const files = createSession({ id: "err1", cwd });
+    const logLines: string[] = [];
+    const s = makeStubSession(
+      () => { throw new ModelError("timeout", "Response ran past the time limit (600000 ms)", { retryable: true, cause: "hard_limit", elapsedMs: 600_001, limitMs: 600_000 }); },
+      {
+        log: (m) => logLines.push(m),
+        persistence: {
+          appendMessage: async (m, parent) => { await appendMessage(files, m, parent); },
+          appendTurnOutcome: (o) => appendTurnOutcome(files, o),
+          saveSettings: async () => {},
+        },
+      },
+    );
+    try {
+      s.session.addUserMessage("This turn fails", "err-turn-1");
+      await s.session.settled();
+      await s.session.idle();
+      expect(s.session.lastTurn?.reason).toBe("model_provider_unreachable");
+
+      // The transcript reloads with the saved error.
+      const loaded = loadTranscript(files);
+      const outcome = loaded.outcomes.at(-1)!;
+      expect(outcome.turnId).toBe("err-turn-1");
+      expect(outcome.reason).toBe("model_provider_unreachable");
+      expect(outcome.error?.name).toBe("ModelError");
+      expect(outcome.error?.code).toBe("timeout");
+      expect(outcome.error?.message).toContain("time limit");
+      expect(outcome.error?.cause).toBe("hard_limit");
+      expect(outcome.error?.elapsedMs).toBe(600_001);
+      expect(outcome.error?.modelId).toBe(MODEL.id);
+
+      // One daemon log line, no secrets or request details.
+      const failedLines = logLines.filter((l) => l.startsWith("[turn] ") && l.includes(" err-turn-1 failed: ModelError:"));
+      expect(failedLines.length).toBe(1);
+      expect(failedLines[0]).toContain("time limit");
+      expect(failedLines[0]).not.toContain("authorization");
+    } finally {
+      env.cleanup();
       rmSync(s.cwd, { recursive: true, force: true });
     }
   });

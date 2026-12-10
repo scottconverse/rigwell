@@ -53,6 +53,21 @@ test("create writes session_start first; round trip with tool_use/tool_result/ll
   expect(findSession("s1", path.join(env.root, "other"))?.transcriptPath).toBe(files.transcriptPath);
 });
 
+test("turn outcome error round-trips; an old record without error still loads", async () => {
+  const files = createSession({ id: "s-err", cwd });
+  const error = {
+    name: "ModelError", message: "Stream idle: no data for 240000 ms", code: "timeout",
+    modelId: "custom:X-0", elapsedMs: 240_001, cause: "idle",
+  };
+  await appendTurnOutcome(files, { turnId: "t1", reason: "error", resultKind: null, error });
+  await appendTurnOutcome(files, { turnId: "t2", reason: "completed", resultKind: "text" });
+
+  const loaded = loadSession("s-err", cwd);
+  expect(loaded.outcomes[0]).toEqual({ type: "agent_turn_outcome", turnId: "t1", reason: "error", resultKind: null, error });
+  expect(loaded.outcomes[1]).toEqual({ type: "agent_turn_outcome", turnId: "t2", reason: "completed", resultKind: "text" });
+  expect(loaded.outcomes[1]!.error).toBeUndefined();
+});
+
 test("concurrent appends are serialised: valid lines, seq strictly increasing, lock released", async () => {
   const files = createSession({ id: "c1", cwd });
   const N = 40;

@@ -29,11 +29,25 @@ export interface SessionStart {
   [k: string]: unknown;
 }
 
+/** Why a turn failed, saved with its outcome record (older records have no `error`). */
+export interface TurnOutcomeError {
+  name: string;
+  message: string;
+  /** The model error kind (for example "timeout"). */
+  code?: string;
+  modelId?: string;
+  attempt?: number;
+  elapsedMs?: number;
+  cause?: string;
+}
+
 export interface TurnOutcome {
   type: "agent_turn_outcome";
   turnId: string;
   reason: string;
   resultKind: "text" | "structured" | null;
+  /** Present when the turn ended in a failure. */
+  error?: TurnOutcomeError;
 }
 
 /** `compaction_state` record (spec §12.1) plus the fields Rigwell needs to rebuild the context on load. */
@@ -427,10 +441,10 @@ export function appendAnalyticsMetric(files: SessionFiles, metric: AnalyticsMetr
 
 export function appendTurnOutcome(
   files: SessionFiles,
-  o: { turnId: string; reason: string; resultKind: "text" | "structured" | null },
+  o: { turnId: string; reason: string; resultKind: "text" | "structured" | null; error?: TurnOutcomeError },
 ): Promise<void> {
   return withAppendLock(files, () => {
-    appendLine(files, { type: "agent_turn_outcome", turnId: o.turnId, reason: o.reason, resultKind: o.resultKind });
+    appendLine(files, { type: "agent_turn_outcome", turnId: o.turnId, reason: o.reason, resultKind: o.resultKind, ...(o.error ? { error: o.error } : {}) });
   });
 }
 
@@ -503,7 +517,11 @@ export function loadTranscript(files: SessionFiles): LoadedSession {
       }
       else skippedLines++;
     } else if (o.type === "agent_turn_outcome") {
-      outcomes.push({ type: "agent_turn_outcome", turnId: o.turnId, reason: o.reason, resultKind: o.resultKind ?? null });
+      const err = o.error && typeof o.error === "object" ? o.error as Record<string, unknown> : undefined;
+      outcomes.push({
+        type: "agent_turn_outcome", turnId: o.turnId, reason: o.reason, resultKind: o.resultKind ?? null,
+        ...(err && typeof err.name === "string" && typeof err.message === "string" ? { error: err as unknown as TurnOutcomeError } : {}),
+      });
     } else if (o.type === "compaction_state") {
       if (typeof o.summaryText === "string" && o.anchorMessage && typeof o.anchorMessage.id === "string" && Array.isArray(o.preambleBlocks)) {
         compaction = o as CompactionRecord; // the latest one wins

@@ -25,7 +25,7 @@ import {
   resolveCompaction, type CompactionConfig,
 } from "./compaction.ts";
 import { AUTO_MODEL_ID, route, type RouteChoice, type RouterConfig } from "./router.ts";
-import type { CompactionRecord } from "../storage/transcript.ts";
+import type { CompactionRecord, TurnOutcomeError } from "../storage/transcript.ts";
 import type { AnalyticsMetric } from "../storage/analytics-records.ts";
 import { DeferredRegistry, type DeferredState } from "./deferred.ts";
 import { RequestBuilder } from "./request.ts";
@@ -115,7 +115,7 @@ export interface SessionHost {
 /** Persistence hooks, implemented over src/storage. */
 export interface SessionPersistence {
   appendMessage(msg: Message, parentId: string | null): Promise<void>;
-  appendTurnOutcome(o: { turnId: string; reason: string; resultKind: "text" | "structured" | null }): Promise<void>;
+  appendTurnOutcome(o: { turnId: string; reason: string; resultKind: "text" | "structured" | null; error?: TurnOutcomeError }): Promise<void>;
   appendCompaction?(rec: CompactionRecord): Promise<void>;
   appendAnalyticsMetric?(metric: AnalyticsMetric): Promise<void>;
   /** todo_state record (spec 12.1). */
@@ -1098,6 +1098,7 @@ export class Session {
     const signal = this.abort.signal;
     let turnUsage = zeroUsage();
     let reason: TurnReason = "completed";
+    let turnError: TurnOutcomeError | undefined;
     let lastText = "";
     const toolCallsAtStart = this.toolCalls;
     this.halt = undefined;
@@ -1298,6 +1299,7 @@ export class Session {
       if (signal.aborted) reason = "cancelled";
       else {
         reason = e instanceof OutputCycleError ? "error" : reasonForError(e);
+        turnError = this.describeError(e);
         if (e instanceof OutputCycleError) {
           await this.push({ id: `cycle-${crypto.randomUUID()}`, role: "user", visibility: "llm_only", content: [{ type: "text", text: `[Your previous response was cut by the harness: ${e.message} Do not repeat it; answer differently or ask the user.]` }] });
         }
@@ -1316,6 +1318,7 @@ export class Session {
         if (h.kind === "stop") await this.userNote(h.message);
         else {
           reason = "error";
+          turnError = { name: "HookAbort", message: h.message };
           this.notify({ type: "error", message: h.message, errorType: "SessionError", timestamp: new Date().toISOString(), error: { name: "HookAbort", message: h.message } });
         }
       } catch { /* the turn still ends */ }
@@ -1331,7 +1334,8 @@ export class Session {
     this.format = null;
     this.structured = undefined;
     this.notifyUsage();
-    await this.deps.persistence.appendTurnOutcome({ turnId, reason, resultKind: this.lastTurn.structured !== undefined ? "structured" : lastText ? "text" : null });
+    if (turnError) this.deps.log?.(`[turn] ${this.id} ${turnId} failed: ${turnError.name}: ${turnError.message}`);
+    await this.deps.persistence.appendTurnOutcome({ turnId, reason, resultKind: this.lastTurn.structured !== undefined ? "structured" : lastText ? "text" : null, ...(turnError ? { error: turnError } : {}) });
     await this.persistSettings();
     if (reason === "completed" && this.interactive && !this.deps.isChild && !visibility) void this.hooks?.notification("idle_prompt", "The agent finished its turn and is waiting for you.", turnId);
     this.notify({
@@ -1341,6 +1345,23 @@ export class Session {
     });
     this.setState("idle");
     this.abort = undefined;
+  }
+
+  /** What a failed turn saved in its outcome record: the error only, never headers, keys or request bodies. */
+  private describeError(e: unknown): TurnOutcomeError {
+    const err = (e ?? {}) as Error & { kind?: unknown; opts?: { cause?: unknown; elapsedMs?: unknown } };
+    const model = this.currentModel();
+    const code = typeof err.kind === "string" ? err.kind : undefined;
+    const elapsedMs = typeof err.opts?.elapsedMs === "number" ? err.opts.elapsedMs : undefined;
+    const cause = typeof err.opts?.cause === "string" ? err.opts.cause : undefined;
+    return {
+      name: typeof err.name === "string" && err.name ? err.name : "Error",
+      message: String(err.message ?? e),
+      ...(code ? { code } : {}),
+      ...(model?.id ? { modelId: model.id } : {}),
+      ...(elapsedMs !== undefined ? { elapsedMs } : {}),
+      ...(cause ? { cause } : {}),
+    };
   }
 
   private guards(model?: ModelConfig): GuardConfig {
@@ -1541,6 +1562,27 @@ export class Session {
   /** Estimated tokens of the session state that compaction carries into the next context (the todo list). */
   carriedTokens(): number { return this.todos.length ? estimateTokens(renderTodoList(this.todos).length) : 0; }
 
+  /**
+   * The post-compaction ceiling and the room one cycle has: the ceiling is the configured post ceiling, but never more
+   * than half the trigger, so a small window still has real room to work between compactions.
+   */
+  compactionRunway(): { window: number; threshold: number; ceiling: number; runway: number } {
+    const threshold = this.compactionThreshold();
+    const ceiling = Math.min(this.compactionCfg().postCeilingTokens, Math.round(0.5 * threshold));
+    return { window: this.currentModel()?.maxContextLimit ?? 200_000, threshold, ceiling, runway: threshold - ceiling };
+  }
+
+  private postCeilingTokens(): number {
+    const r = this.compactionRunway();
+    if (!this.compactionRunwayLogged) {
+      this.compactionRunwayLogged = true;
+      this.deps.log?.(`[compaction] window ${r.window}, compacts at ${r.threshold}, restarts near ${r.ceiling}, runway ~${r.runway} tokens`);
+      if (r.runway < 8_000) this.deps.log?.(`[compaction] warning: window ${r.window} is too small for this model's settings; each cycle has only ~${r.runway} tokens.`);
+    }
+    return r.ceiling;
+  }
+  private compactionRunwayLogged = false;
+
   /** update_session_settings compactionTokenLimit / compactionThresholdCheckEnabled. */
   setCompaction(p: { limit?: number | null; checkEnabled?: boolean }) {
     if (p.limit !== undefined) this.compactionLimit = p.limit && p.limit > 0 ? p.limit : undefined;
@@ -1608,7 +1650,7 @@ export class Session {
       const context = this.refreshedContext(contextTextBlocks(this.messages));
       const reinject = this.deferred.reinjection();
       const fixed = messagesTokens([preambleMessage("x", [...context, ...(reinject ? [reinject] : [])])]);
-      const keepBudget = Math.max(0, cfg.postCeilingTokens - cfg.targetTokens - fixed);
+      const keepBudget = Math.max(0, this.postCeilingTokens() - cfg.targetTokens - fixed);
       const cut = o.mode === "handoff" ? this.messages.length : pickCut(this.messages, keepBudget, cfg.keepRecentTurns);
       const removed = this.messages.slice(0, cut);
       const real = removed.filter((m) => !m.id.startsWith("context-compact-"));

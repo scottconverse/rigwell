@@ -124,7 +124,8 @@ describe("compaction", () => {
       () => ({ toolCalls: [{ name: "call_tool", input: { name: "weather_lookup", args: { city: "Oslo" } } }] }),
       () => ({ text: "It is sunny in Oslo." }),
     ];
-    const s = await setup(script);
+    // The ceiling is half the 9,000 trigger (4,500); a smaller target leaves room to keep the recent turn.
+    const s = await setup(script, { settings: { compaction: { targetTokens: 1000 } } });
     s.c.conn.session!.registerDeferredTool(deferredTool);
     await s.c.turn("first: load the weather tool");
     await s.c.turn("second: read greet.js");
