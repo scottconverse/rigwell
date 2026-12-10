@@ -90,7 +90,9 @@ const api = {
   deeplink: { claim: (state: string): Promise<void> => ipcRenderer.invoke("deeplink:claim", state), onMcpCallback: (cb: Cb<{ code: string; state: string }>) => on("deeplink:mcp-callback", cb) },
   org: { managed: (): Promise<{ managed: boolean; keys: string[]; maxAutonomyLevel?: string }> => ipcRenderer.invoke("org:managed") },
   dictation: {
-    status: (): Promise<{ ready: boolean; remote: boolean; detected: string[]; message: string }> => ipcRenderer.invoke("dictation:status"),
+    status: (): Promise<{ ready: boolean; remote: boolean; detected: string[]; message: string; canDownload?: boolean }> => ipcRenderer.invoke("dictation:status"),
+    /** Explicit "Download now": fetches and verifies the built-in Whistle files, then returns the new status. */
+    download: (): Promise<{ ready: boolean; remote: boolean; detected: string[]; message: string; canDownload?: boolean }> => ipcRenderer.invoke("dictation:download"),
     /** WAV bytes (16 kHz mono) in; the transcript, or an error message, out. */
     transcribe: (audio: Uint8Array): Promise<{ text?: string; error?: string; code?: string }> => ipcRenderer.invoke("dictation:transcribe", audio),
   },

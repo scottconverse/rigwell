@@ -12,6 +12,13 @@ The unmodified browser library source, author list and bundled dependency licens
 are included in desktop/dist/third-party/novnc (also inside the packaged app).
 Upstream source: https://github.com/novnc/noVNC/tree/v1.7.0
 
+The desktop can download the Whistle speech-to-text engine (`needle`) and the `whistle.cact`
+model from Cactus-Compute at pinned revisions and verifies them by SHA-256 before use. Both are
+licensed under the Apache License, Version 2.0. The license text is in licenses/needle-LICENSE
+and licenses/whistle-LICENSE. Upstream:
+https://huggingface.co/Cactus-Compute/needle3/tree/2ae11323dc000f5e70c49f7403efa6af12ba9e67
+https://huggingface.co/Cactus-Compute/whistle/tree/b358ddadd89b7a713b5aa131f23032d3cca1b251
+
 The website includes Mermaid 12.2.0 under MIT and its prebundled dependencies.
 The website build preserves inline notices and provides original installed
 package license/notice texts in third-party-notices.txt, linked from its footer.

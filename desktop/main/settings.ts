@@ -1,6 +1,6 @@
 // Desktop settings file (spec §14.4): separate from the agent settings. Lives at <home>/desktop-settings.json.
 // Read synchronously, before the first window exists, so appearance can be applied before first paint (§19.4).
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DEFAULT_DICTATION, type DictationSettings } from "./dictation.ts";
 import { LINUX_UPDATE_PUBLIC_KEY, RELEASE_FEED_URL } from "./release-config.ts";
@@ -152,7 +152,7 @@ export function sanitize(s: DesktopSettings): DesktopSettings {
   s.sounds.soundVolume = Math.min(100, Math.max(0, Math.round(Number(s.sounds.soundVolume) || 0)));
   if (!["always", "focused", "unfocused"].includes(s.sounds.soundFocusMode)) s.sounds.soundFocusMode = "always";
   if (!["off", "quiet"].includes(s.sounds.subagentSounds)) s.sounds.subagentSounds = "off";
-  if (!["off", "command", "remote"].includes(s.dictation.backend)) s.dictation.backend = "off";
+  if (!["off", "command", "remote", "whistle"].includes(s.dictation.backend)) s.dictation.backend = "off";
   for (const k of ["command", "model", "language", "remoteEndpoint", "remoteApiKeyEnv"] as const) if (typeof s.dictation[k] !== "string") s.dictation[k] = "";
   s.sidebarHidden = s.sidebarHidden === true;
   s.tileState = sanitizeTileState(s.tileState);
@@ -162,9 +162,15 @@ export function sanitize(s: DesktopSettings): DesktopSettings {
 export const settingsPath = (home: string) => join(home, "desktop-settings.json");
 
 export function loadDesktopSettings(home: string): DesktopSettings {
+  // A brand-new install starts with the built-in offline engine; an existing install keeps whatever it has.
+  // "Existing" includes an upgrade that already has the daemon's settings.json but no desktop settings file: that user
+  // had the old default "off", so the microphone is not switched on by surprise.
+  const isNew = !existsSync(settingsPath(home)) && !existsSync(join(home, "settings.json"));
   let raw: unknown;
   try { raw = JSON.parse(readFileSync(settingsPath(home), "utf8")); } catch { raw = undefined; }
-  return sanitize(merge(structuredClone(DEFAULT_SETTINGS), raw));
+  const base = structuredClone(DEFAULT_SETTINGS);
+  if (isNew) base.dictation = { ...base.dictation, backend: "whistle" };
+  return sanitize(merge(base, raw));
 }
 
 export function saveDesktopSettings(home: string, s: DesktopSettings) {

@@ -180,6 +180,12 @@ Each waiting message has three buttons. `Edit` takes the message off the list an
 
 When your last message scrolls out of view, a copy stays at the top of the transcript. Click it to jump back to the message. The transcript also shows a time line, such as `Today 2:14 PM`, after 30 minutes without activity or when the day changes. Older sessions that have no stored time show no time line.
 
+### Voice dictation
+
+The microphone button in the message box turns speech into text (shortcut `Ctrl+Shift+D`). Open **Settings > Voice dictation** and choose **Whistle (built in, offline)** to use the speech-to-text engine that comes with Rigwell. It works offline. The first time you dictate, Rigwell downloads the engine and its model (about 18 MB) once; you can also press **Download now** on the same page and watch it finish. Pick a language or leave **Auto**. A recording longer than about 28 seconds is split into pieces and joined back into one transcript.
+
+If you already use your own speech-to-text program, choose **Local command**; to send audio to a server, choose **Remote endpoint**. Both behave as before. New installs start with Whistle, and an existing settings file keeps whichever choice it already has.
+
 ### Workstreams
 
 To start a Workstream from a template, click `+` next to `Workstreams` in the sidebar. Your role picks which template cards show, and `Show all cards` lists every template. Pick your role and a template, or `Or begin with a blank workstream`. Give it a name, choose the working folder, and click `Create workstream`. Rigwell opens a new session with the first message filled in. Click Send. The lead session proposes the plan, and no member starts before you approve it.

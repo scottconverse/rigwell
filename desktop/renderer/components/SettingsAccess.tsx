@@ -263,23 +263,50 @@ function LoginPanel({ login, onCancel, openExternal }: { openExternal(url: strin
 
 // ------------------------------------------------------------------ voice dictation
 
+const WHISTLE_LANGS = [["en", "English"], ["de", "German"], ["fr", "French"], ["es", "Spanish"], ["it", "Italian"], ["nl", "Dutch"], ["pl", "Polish"]] as const;
+
 export function VoiceSettings() {
   const a = useApp();
   const s = a.settings;
-  const [status, setStatus] = useState<{ ready: boolean; remote: boolean; detected: string[]; message: string } | null>(null);
-  useEffect(() => { void bridge().dictation.status().then(setStatus); }, [s?.dictation]);
+  const [status, setStatus] = useState<{ ready: boolean; remote: boolean; detected: string[]; message: string; canDownload?: boolean } | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  useEffect(() => { void bridge().dictation.status().then(setStatus).catch((e) => setDownloadError((e as Error).message)); }, [s?.dictation]);
   if (!s) return null;
   const d = s.dictation;
   const set = (patch: Partial<typeof d>) => void app.updateSettings({ dictation: patch });
+  const downloadNow = async () => {
+    setDownloading(true);
+    setDownloadError("");
+    try { setStatus(await bridge().dictation.download()); }
+    catch (e) { setDownloadError((e as Error).message); }
+    finally { setDownloading(false); }
+  };
   return (
     <>
       <h2>Voice dictation</h2>
       <p className="muted small">The microphone button in the composer records while you speak, turns the recording into text and puts it in the message box. Recording happens in this window; by default nothing leaves your computer.</p>
       <Row label="Speech to text">
         <select aria-label="Dictation backend" value={d.backend} onChange={(e) => set({ backend: e.target.value as typeof d.backend })}>
-          <option value="off">Off</option><option value="command">Local command (whisper.cpp or whisper)</option><option value="remote">Remote endpoint</option>
+          <option value="whistle">Whistle (built in, offline)</option><option value="off">Off</option><option value="command">Local command (whisper.cpp or whisper)</option><option value="remote">Remote endpoint</option>
         </select>
       </Row>
+      {d.backend === "whistle" && (
+        <>
+          <Row label="Language" hint="Auto works for most speech">
+            <select aria-label="Whistle language" value={d.language} onChange={(e) => set({ language: e.target.value })}>
+              <option value="">Auto</option>
+              {WHISTLE_LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </select>
+          </Row>
+          {status?.canDownload && (
+            <div className="small">
+              <button onClick={() => void downloadNow()} disabled={downloading}>{downloading ? "Downloading..." : "Download now"}</button>
+            </div>
+          )}
+          {downloadError && <div className="banner error small" role="alert">{downloadError}</div>}
+        </>
+      )}
       {d.backend === "command" && (
         <>
           <Row label="Command" hint="Program and arguments. {file} is the recording. Empty uses whisper-cli from your PATH."><input aria-label="Dictation command" placeholder="whisper-cli -m /path/ggml-base.en.bin -f {file} -nt" defaultValue={d.command} onBlur={(e) => set({ command: e.target.value })} /></Row>
@@ -295,7 +322,7 @@ export function VoiceSettings() {
           <Row label="Model"><input aria-label="Dictation remote model" placeholder="whisper-1" defaultValue={d.model} onBlur={(e) => set({ model: e.target.value })} /></Row>
         </>
       )}
-      {status && <div className={status.ready ? "banner small" : "banner warn small"} role="status" data-testid="dictation-status">{status.ready ? "Ready. " : ""}{status.message}{status.detected.length ? ` Found on this computer: ${status.detected.join(", ")}.` : ""}</div>}
+      {status && <div className={status.ready && !status.canDownload ? "banner small" : "banner warn small"} role="status" data-testid="dictation-status">{status.message}{status.detected.length ? ` Found on this computer: ${status.detected.join(", ")}.` : ""}</div>}
     </>
   );
 }

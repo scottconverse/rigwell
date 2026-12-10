@@ -136,7 +136,7 @@ describe("org labels, settings and the tray counts", () => {
     const dir = mkdtempSync(join(tmpdir(), "rigwell-ds-"));
     try {
       const d = loadDesktopSettings(dir);
-      expect(d).toMatchObject({ menuBarEnabled: true, updatePublicKey: LINUX_UPDATE_PUBLIC_KEY, dictation: { backend: "off", command: "" } });
+      expect(d).toMatchObject({ menuBarEnabled: true, updatePublicKey: LINUX_UPDATE_PUBLIC_KEY, dictation: { backend: "whistle", command: "" } });
       const next = updateDesktopSettings(dir, { dictation: { backend: "bogus", command: 5 }, updatePublicKey: "abc" });
       expect(next.dictation.backend).toBe("off");
       expect(next.dictation.command).toBe("");

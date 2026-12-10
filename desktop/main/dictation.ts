@@ -12,14 +12,17 @@
 //            is used, with `model` as the path of a ggml model file.
 //   remote   POST multipart (file, model, language) to an OpenAI-compatible `.../audio/transcriptions` endpoint the user
 //            names. An optional bearer token is read from the environment variable named in `remoteApiKeyEnv`.
+//   whistle  the built-in offline engine: `needle` plus the `whistle.cact` model, downloaded once and verified
+//            (see whistle.ts). This is the default for a new settings file.
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { existsSync, statSync } from "node:fs";
+import { transcribeWhistle, WhistleError, whistleStatus } from "./whistle.ts";
 
 export interface DictationSettings {
-  backend: "off" | "command" | "remote";
+  backend: "off" | "command" | "remote" | "whistle";
   command: string;
   /** ggml model path for whisper.cpp, or the model name for the `whisper` CLI and for a remote endpoint. */
   model: string;
@@ -105,6 +108,8 @@ export interface TranscribeDeps {
   env?: Record<string, string | undefined>;
   fetchFn?: typeof fetch;
   timeoutMs?: number;
+  /** Rigwell's data folder, where Whistle's files live. Defaults to RIGWELL_HOME or ~/.rigwell. */
+  home?: string;
 }
 
 /**
@@ -139,7 +144,13 @@ export async function transcribe(wav: Uint8Array, s: DictationSettings, deps: Tr
   const timeout = deps.timeoutMs ?? 120_000;
   if (s.backend === "off") throw new DictationError(HOW_TO_ENABLE, "not-configured");
   let text: string;
-  if (s.backend === "remote") {
+  if (s.backend === "whistle") {
+    try { text = await transcribeWhistle(wav, { language: s.language }, { env, home: deps.home, fetchFn: deps.fetchFn, timeoutMs: deps.timeoutMs }); }
+    catch (e) {
+      if (e instanceof DictationError) throw e;
+      throw new DictationError((e as Error).message, e instanceof WhistleError ? e.code : "failed");
+    }
+  } else if (s.backend === "remote") {
     let url: URL;
     try { url = new URL(s.remoteEndpoint); if (!/^https?:$/.test(url.protocol)) throw new Error("scheme"); } catch { throw new DictationError("The remote dictation endpoint is not a valid http(s) URL.", "not-configured"); }
     const form = new FormData();
@@ -182,9 +193,13 @@ export async function transcribe(wav: Uint8Array, s: DictationSettings, deps: Tr
 }
 
 /** What the settings page and the microphone button show. */
-export function dictationStatus(s: DictationSettings, env: Record<string, string | undefined> = process.env): { ready: boolean; remote: boolean; detected: string[]; message: string } {
+export function dictationStatus(s: DictationSettings, env: Record<string, string | undefined> = process.env, home?: string): { ready: boolean; remote: boolean; detected: string[]; message: string; canDownload?: boolean } {
   const detected = detectPrograms(env);
   if (s.backend === "off") return { ready: false, remote: false, detected, message: HOW_TO_ENABLE };
+  if (s.backend === "whistle") {
+    const w = whistleStatus(home ?? env.RIGWELL_HOME ?? join(homedir(), ".rigwell"));
+    return { ready: w.ready, remote: false, detected, message: w.message, canDownload: w.canDownload };
+  }
   if (s.backend === "remote") {
     const ok = /^https?:\/\//.test(s.remoteEndpoint);
     return { ready: ok, remote: true, detected, message: ok ? `Audio is sent to ${new URL(s.remoteEndpoint).host}.` : "Set the remote endpoint URL in Settings > Voice dictation." };

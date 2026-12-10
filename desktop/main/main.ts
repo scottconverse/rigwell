@@ -14,6 +14,7 @@ import { daemonCommand as buildDaemonCommand } from "./daemon-cmd.ts";
 import { checkForUpdate, describeCheck, type UpdateCheck } from "./update-feed.ts";
 import { downloadAndVerify, installLinuxUpdate, rollbackAppImage, UpdateRefused } from "./update-verify.ts";
 import { dictationStatus, DictationError, transcribe as transcribeSpeech } from "./dictation.ts";
+import { ensureWhistleAssets, WhistleError } from "./whistle.ts";
 import { readOrgManaged } from "./org-managed.ts";
 import { trayModel, type TrayModel } from "./tray.ts";
 import { importFromProfile, listChromeProfiles, listCookieDomains, toElectronCookie, userDataDirs, type ChromeProfile } from "../../src/sidepane/chrome-cookies.ts";
@@ -461,12 +462,18 @@ function registerIpc() {
   // Org-managed settings labels, tray setting, dictation and Chrome cookie import
   ipcMain.handle("org:managed", guard(() => readOrgManaged()));
   ipcMain.handle("tray:refresh", guard(() => { updateTray(); }));
-  ipcMain.handle("dictation:status", guard(() => dictationStatus(settings.dictation)));
+  ipcMain.handle("dictation:status", guard(() => dictationStatus(settings.dictation, process.env, HOME)));
+  ipcMain.handle("dictation:download", guard(async () => {
+    // Explicit user action from Settings > Voice dictation. Verifies before anything is run.
+    try { await ensureWhistleAssets(HOME); }
+    catch (e) { throw new Error(e instanceof WhistleError ? e.message : `Whistle could not be downloaded: ${(e as Error).message}`); }
+    return dictationStatus(settings.dictation, process.env, HOME);
+  }));
   ipcMain.handle("dictation:transcribe", guard(async (_e, audio: unknown) => {
     if (!(audio instanceof Uint8Array) && !(audio instanceof ArrayBuffer)) throw new Error("audio must be bytes");
     const bytes = audio instanceof Uint8Array ? audio : new Uint8Array(audio);
     if (bytes.length > 64 * 1024 * 1024) throw new Error("The recording is too long");
-    try { return { text: await transcribeSpeech(bytes, settings.dictation) }; } catch (e) {
+    try { return { text: await transcribeSpeech(bytes, settings.dictation, { home: HOME }) }; } catch (e) {
       if (e instanceof DictationError) return { error: e.message, code: e.code };
       throw e;
     }
