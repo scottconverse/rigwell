@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { app, useApp, useStore } from "../lib/app-model.ts";
 import { SessionController } from "../lib/session.ts";
 import { bridge } from "../lib/rpc.ts";
+import { copyText } from "../lib/clipboard.ts";
 import { readinessText } from "../lib/missions.ts";
 import { MissionReadiness } from "./MissionReadiness.tsx";
 import { Composer } from "./Composer.tsx";
@@ -157,7 +158,9 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
   }, [paneOpen, tab, showTab, off]);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(""), 1600); };
-  const copy = async (t: string, what: string) => { await navigator.clipboard.writeText(t).catch(() => {}); say(`Copied ${what}`); setMenu(false); };
+  const copy = async (t: string, what: string) => {
+    try { await copyText(t); say(`Copied ${what}`); } catch (e) { say(`Copy failed: ${(e as Error).message}`); } finally { setMenu(false); }
+  };
   const id = state.sessionId ?? "";
   /** Header menu actions use the contract methods; the sidebar list is refreshed afterwards. */
   const act = async (fn: () => Promise<unknown>, done: string) => {

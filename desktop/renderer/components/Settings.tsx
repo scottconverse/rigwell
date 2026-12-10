@@ -3,6 +3,7 @@ import type { DesktopSettings, SoundValue, ThemePref } from "../../main/settings
 import { app, useApp } from "../lib/app-model.ts";
 import { applyAppearance } from "../lib/appearance.ts";
 import { bridge } from "../lib/rpc.ts";
+import { copyText } from "../lib/clipboard.ts";
 import { Accounts, ApiKeys, Environments, VoiceSettings } from "./SettingsAccess.tsx";
 import { CodeProviders } from "./CodeProviders.tsx";
 import { LocalProfiles } from "./LocalProfiles.tsx";
@@ -127,6 +128,7 @@ function Appearance({ s, locale }: { s: DesktopSettings; locale: LocaleCode }) {
   useEffect(() => setTokens(JSON.stringify(ap.tokens ?? {}, null, 2)), [ap.tokens]);
   // Apply to the page at once (no wait for the round trip), then save.
   const set = (patch: Partial<DesktopSettings["appearance"]>) => { applyAppearance({ ...ap, ...patch }); void app.updateSettings({ appearance: patch }); };
+  const copyTokens = async () => { try { await copyText(tokens); setErr(""); } catch (e) { setErr(`Copy failed: ${(e as Error).message}`); } };
   const importTokens = () => { try { const parsed = JSON.parse(tokens); set({ tokens: parsed }); setErr(""); } catch { setErr(t(locale, "settings.appearance.invalidJson")); } };
   return (
     <>
@@ -155,13 +157,14 @@ function Appearance({ s, locale }: { s: DesktopSettings; locale: LocaleCode }) {
       <h3>{t(locale, "settings.appearance.themeColors")}</h3>
       <p className="muted small">Named color tokens per theme as JSON, for example {`{"dark": {"surface": "#1e1d1c"}, "light": {}}`}. Copy this to share a theme, or paste one and import it.</p>
       <textarea className="tokens" value={tokens} onChange={(e) => setTokens(e.target.value)} aria-label="Theme tokens" rows={6} />
-      <div className="row-ctl"><button onClick={importTokens}>{t(locale, "common.import")}</button><button onClick={() => void navigator.clipboard.writeText(tokens)}>{t(locale, "common.copy")}</button>{err && <span className="error-text">{err}</span>}</div>
+      <div className="row-ctl"><button onClick={importTokens}>{t(locale, "common.import")}</button><button onClick={() => void copyTokens()}>{t(locale, "common.copy")}</button>{err && <span className="error-text">{err}</span>}</div>
     </>
   );
 }
 
 function Support({ locale }: { locale: LocaleCode }) {
   const [info, setInfo] = useState<any>();
+  const [err, setErr] = useState("");
   const a = useApp();
   useEffect(() => { void bridge().app.info().then(setInfo); }, [a.daemon.state]);
   const diag = info ? `Rigwell ${info.version}\nElectron ${info.electron}\nChrome ${info.chrome}\nPlatform ${info.platform}\nHome ${info.home}\nBackground service: ${info.daemon.state} (pid ${info.daemon.pid ?? "none"})` : "";
@@ -170,9 +173,10 @@ function Support({ locale }: { locale: LocaleCode }) {
       <h2>{t(locale, "settings.support.title")}</h2>
       <pre className="diag" data-testid="diagnostics">{diag}</pre>
       <div className="row-ctl">
-        <button onClick={() => void navigator.clipboard.writeText(diag)}>{t(locale, "settings.support.copyDiagnostics")}</button>
+        <button onClick={() => void copyText(diag).then(() => setErr(""), (e) => setErr(`Copy failed: ${(e as Error).message}`))}>{t(locale, "settings.support.copyDiagnostics")}</button>
         <button onClick={() => void bridge().daemon.restart()}>{t(locale, "settings.support.restartService")}</button>
         <button onClick={() => info && void bridge().shell.openPath(`${info.home}/logs`)}>{t(locale, "settings.support.openLogs")}</button>
+        {err && <span className="error-text" role="alert">{err}</span>}
       </div>
     </>
   );

@@ -6,25 +6,8 @@ import { mainArg, toolIcon, type Item } from "../lib/transcript.ts";
 import { activityLabel, groupActivity, liveStep, type TranscriptRow } from "../lib/activity.ts";
 import { withDividers } from "../lib/timeline.ts";
 import { findMatches, stepIndex } from "../lib/find.ts";
+import { copyText } from "../lib/clipboard.ts";
 import { FindBar } from "./FindBar.tsx";
-
-/** Copies text, falling back to a hidden textarea: the app's window denies the clipboard permission, so
- *  navigator.clipboard.writeText rejects there and execCommand is the path that works. */
-function copyText(text: string): Promise<void> {
-  const fallback = () => {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.left = "-9999px";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    ta.remove();
-    if (!ok) throw new Error("Copy is not available on this system");
-  };
-  return navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).catch(fallback) : Promise.resolve().then(fallback);
-}
 
 /** A small Copy button that says "Copied" for two seconds, or shows the failure. */
 function CopyButton({ text, what }: { text: string; what: string }) {

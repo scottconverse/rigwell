@@ -16,6 +16,7 @@ import { PROVIDER_LABEL } from "../../../../../src/model-setup/core/cli-signin.t
 import type { CliTestResult, ModelChoice, ModelSetupClient } from "../../../../../src/model-setup/client.ts";
 import { formatCopy, type ModelSetupCopy } from "./copy.ts";
 import { countdownText, errorText, visibleModels } from "./helpers.ts";
+import { copyText } from "../../../lib/clipboard.ts";
 
 const POLL_MS = 3_000;
 const VISIBLE_MODELS = 5;
@@ -252,8 +253,11 @@ export function CliSignInCard({
                 className="msk-button msk-quiet"
                 aria-label={copy.signInCopyCode}
                 onClick={() => {
-                  const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
-                  void clipboard?.writeText(attempt.code ?? "").then(() => setCopied(true));
+                  setError("");
+                  void copyText(attempt.code ?? "").then(
+                    () => setCopied(true),
+                    (e) => setError(errorText(e, copy.signInCopyFailed)),
+                  );
                 }}
               >
                 {copied ? copy.signInCopied : copy.signInCopyCode}

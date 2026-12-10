@@ -184,7 +184,7 @@ Each waiting message has three buttons. `Edit` takes the message off the list an
 
 When your last message scrolls out of view, a copy stays at the top of the transcript. Click it to jump back to the message. The transcript also shows a time line, such as `Today 2:14 PM`, after 30 minutes without activity or when the day changes. Older sessions that have no stored time show no time line.
 
-Each agent reply has a `Copy` button that copies the reply as Markdown text, and each code block has its own `Copy` button that copies just the code. The button shows `Copied` for two seconds. If the copy fails, the button shows `Copy failed` and the error.
+Each agent reply has a `Copy` button that copies the reply as Markdown text, and each code block has its own `Copy` button that copies just the code. The button shows `Copied` for two seconds. If the copy fails, the button shows `Copy failed` and the error. Every other Copy in the app, such as `Copy session id` in the session menu, `Copy` on the theme colors and `Copy diagnostics` in Settings and `Copy code` on a sign-in card, uses the same system clipboard and says `Copy failed` with the reason instead of claiming it copied.
 
 Press `Ctrl+F` (`Cmd+F` on macOS) in a session to find text in the chat. A find bar opens at the top with a text box, an `N of M` count, and `Previous` and `Next` buttons; `Enter` goes to the next match, `Shift+Enter` to the previous one, and `Esc` closes the bar. Matches are highlighted, and the current match is highlighted more strongly and scrolled into view. The search ignores upper and lower case.
 

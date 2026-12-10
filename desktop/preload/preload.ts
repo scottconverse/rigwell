@@ -84,6 +84,7 @@ const api = {
     install: (): Promise<import("../main/update-state.ts").UpdateState> => ipcRenderer.invoke("updates:install"),
     onState: (cb: Cb<import("../main/update-state.ts").UpdateState>) => on("updates:state", cb),
   },
+  clipboard: { writeText: (text: string): Promise<void> => ipcRenderer.invoke("clipboard:writeText", text) },
   diagnostics: { rendererCrash: (value: { kind: string; detail: string }): Promise<boolean> => ipcRenderer.invoke("diagnostics:rendererCrash", value) },
   audio: { onPlay: (cb: Cb<{ kind: string; url?: string; volume: number }>) => on("audio:play", cb) },
   nav: { onGo: (cb: Cb<string>) => on("nav:go", cb) },

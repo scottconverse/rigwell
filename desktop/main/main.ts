@@ -369,6 +369,11 @@ function setupBrowserSession() {
 
 function registerIpc() {
   ipcMain.handle("diagnostics:rendererCrash", guard((e, value: unknown) => receiveRendererCrash(e.sender.id, value)));
+  ipcMain.handle("clipboard:writeText", guard((_e, text: unknown) => {
+    if (typeof text !== "string") throw new Error("Text to copy must be a string");
+    if (Buffer.byteLength(text, "utf8") > 10 * 1024 * 1024) throw new Error("That text is too large to copy");
+    clipboard.writeText(text);
+  }));
   ipcMain.handle("daemon:isIpcAvailable", guard(() => supervisor.state === "running"));
   ipcMain.handle("daemon:getTransportMode", guard(() => "websocket"));
   ipcMain.handle("daemon:getPort", guard(() => (supervisor.info ? Number(new URL(supervisor.info.wsUrl).port) : null)));

@@ -26,6 +26,7 @@ export const UI_COPY = {
   signInButton: "Sign in to {name}",
   signInStartFailed: "That sign-in did not start.",
   signInStopFailed: "That would not stop.",
+  signInCopyFailed: "Could not copy the code. Select it and copy by hand.",
   signInStopped: "The {name} sign-in was stopped.",
   signInExpiresIn: "This link runs out in {time}.",
   signInModels: "Models this sign-in brings",

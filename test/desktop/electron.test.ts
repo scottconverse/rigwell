@@ -196,6 +196,14 @@ maybe("desktop app end to end", () => {
     expect(await readClipboard()).toContain("Rich reply");
     expect(await readClipboard()).toContain("```ts");
 
+    // The session menu's Copy session id puts the session id itself on the clipboard.
+    const sessionId = page.url().split("#/sessions/")[1].split(/[?#]/)[0];
+    await page.getByRole("button", { name: "Session menu" }).click();
+    await page.getByRole("menuitem", { name: "Copy session id" }).click();
+    for (let i = 0; i < 50 && (await readClipboard()) !== sessionId; i++) await sleep(100);
+    expect(await readClipboard()).toBe(sessionId);
+    await page.getByText(/^Copied session id$/).first().waitFor({ timeout: 5000 });
+
     // Ctrl+F opens the find bar; typing shows the count; Esc closes it.
     await page.keyboard.press("Control+f");
     const find = page.getByLabel("Find in chat");
