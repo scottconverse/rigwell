@@ -418,6 +418,51 @@ maybe("desktop app end to end", () => {
     await row.waitFor({ state: "detached", timeout: 15_000 });
   }, 120_000);
 
+  test("edit a sent message, rewind to it, and fork from here", async () => {
+    // A fresh session, so the transcript holds only this test's messages.
+    await page.evaluate((r: string) => { location.hash = `#/?folder=${encodeURIComponent(r)}`; }, repo);
+    await page.getByText("Fake Anthropic").first().waitFor({ timeout: 20_000 });
+    const answer = async (text: string) => {
+      const before = await page.locator(".assistant", { hasText: "hi there" }).count();
+      await composerSend(text);
+      await page.waitForFunction((n: number) => [...document.querySelectorAll(".assistant")].filter((e) => e.textContent?.includes("hi there")).length > n, before, { timeout: 40_000 });
+    };
+    await answer("history one");
+    await answer("history two");
+
+    // Rewind the second message: it leaves the chat and its text goes into the message box.
+    const second = page.locator(".bubble.user", { hasText: "history two" }).first();
+    await second.hover();
+    await second.getByRole("button", { name: "Rewind", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Rewind to this message?" });
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Rewind", exact: true }).click();
+    await second.waitFor({ state: "detached", timeout: 15_000 });
+    await page.waitForFunction(() => document.querySelector('[aria-label="Message"]')?.textContent?.includes("history two"));
+    await page.getByLabel("Message").first().fill("");
+
+    // Edit the first message: the chat shows the edited text and not the old one.
+    const first = page.locator(".bubble.user", { hasText: "history one" }).first();
+    await first.hover();
+    await first.getByRole("button", { name: "Edit this text" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit message" });
+    await edit.getByLabel("Edited text").fill("history edited");
+    await edit.getByRole("button", { name: "Send", exact: true }).click();
+    await page.locator(".bubble.user", { hasText: "history edited" }).first().waitFor({ timeout: 20_000 });
+    expect(await page.locator(".bubble.user", { hasText: "history one" }).count()).toBe(0);
+
+    // Fork from the edited message: a new session with only the messages before it, and its text in the message box.
+    const url = page.url();
+    const edited = page.locator(".bubble.user", { hasText: "history edited" }).first();
+    await edited.hover();
+    await edited.getByRole("button", { name: "Fork from here" }).click();
+    await page.waitForFunction((u: string) => location.href !== u && location.hash.startsWith("#/sessions/"), url, { timeout: 30_000 });
+    await page.locator(".composer[data-ready=true]").first().waitFor({ timeout: 30_000 });
+    await page.locator(".bubble.user", { hasText: "history one" }).first().waitFor({ timeout: 15_000 });
+    expect(await page.locator(".bubble.user", { hasText: "history edited" }).count()).toBe(0);
+    await page.waitForFunction(() => document.querySelector('[aria-label="Message"]')?.textContent?.includes("history edited"), undefined, { timeout: 15_000 });
+  }, 150_000);
+
   test("switching theme shows no flash, and the next launch paints in the saved theme from the first frame", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Appearance" }).click();

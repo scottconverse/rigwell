@@ -5,6 +5,7 @@ import { actionCall } from "./sessions.ts";
 import { fromMessages, reduce, stampNew, type Item } from "./transcript.ts";
 import { nextHandoff, type HandoffState } from "./handoff.ts";
 import { mergeQueued, type QueuedMessage, type QueuePlacement, type ServerQueuedMessage } from "./queued.ts";
+import { cutAtPrompt, type RewindResult } from "./message-actions.ts";
 
 export class Store<S> {
   protected state: S;
@@ -285,6 +286,20 @@ export class SessionController extends Store<SessionState> {
     this.serverQueued = this.serverQueued.filter((m) => m.messageId !== messageId);
     this.set({ queued: mergeQueued(this.state.items, this.serverQueued, this.unacknowledged, this.shownText) });
     return { text: r.text, hasAttachments: r.hasAttachments === true };
+  }
+
+  /** Rewind to one of the user's messages: it and everything after it leave the conversation (service `rewind_session`). */
+  async rewind(messageId: string, restoreFiles: boolean): Promise<RewindResult> {
+    const r = await this.request<RewindResult>("rewind_session", { messageId, restoreFiles });
+    const items = cutAtPrompt(this.state.items, messageId);
+    this.set({ items, queued: mergeQueued(items, this.serverQueued, this.unacknowledged, this.shownText) });
+    return r;
+  }
+
+  /** A new session with a copy of this whole conversation (service `fork_session`). */
+  async fork(title?: string): Promise<string> {
+    const r = await this.request<{ newSessionId: string }>("fork_session", title ? { title } : {});
+    return r.newSessionId;
   }
 
   /** Steer now: the agent gets this waiting message after its current tool step (same as Ctrl+Enter). */

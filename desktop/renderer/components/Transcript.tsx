@@ -79,9 +79,35 @@ function ToolRow({ item }: { item: Extract<Item, { kind: "tool" }> }) {
   );
 }
 
-function ItemRow({ item: i }: { item: Item }) {
+type UserItem = Extract<Item, { kind: "user" }>;
+
+/** Edit, Rewind and Fork for one of the user's own messages; small, shown on hover and on keyboard focus. */
+export interface MessageActions {
+  busy: boolean;
+  onEdit?(item: UserItem): void;
+  onRewind?(item: UserItem): void;
+  onFork?(item: UserItem): void;
+}
+
+function UserBubble({ item, actions }: { item: UserItem; actions?: MessageActions }) {
+  const hint = actions?.busy ? "Stop the agent first" : undefined;
+  return (
+    <div className="bubble user">
+      <div className="bubble-text">{item.text}</div>
+      {actions && (actions.onEdit || actions.onRewind || actions.onFork) && (
+        <div className="bubble-actions">
+          {actions.onEdit && <button className="bubble-btn" aria-label="Edit this text" disabled={actions.busy} title={hint ?? "Edit and send this message again"} onClick={() => actions.onEdit!(item)}>Edit</button>}
+          {actions.onRewind && <button className="bubble-btn" disabled={actions.busy} title={hint ?? "Rewind the conversation to this message"} onClick={() => actions.onRewind!(item)}>Rewind</button>}
+          {actions.onFork && <button className="bubble-btn" disabled={actions.busy} title={hint ?? "Start a new session with the messages before this one"} onClick={() => actions.onFork!(item)}>Fork from here</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ItemRow({ item: i, actions }: { item: Item; actions?: MessageActions }) {
   switch (i.kind) {
-    case "user": return <div className="bubble user">{i.text}</div>;
+    case "user": return <UserBubble item={i} actions={actions} />;
     case "assistant": return <div className="assistant"><div className="reply-copy"><CopyButton text={i.text} what="reply" /></div><Markdown text={i.text} /></div>;
     case "thinking": return <details className="thinking"><summary>Thinking</summary><pre>{i.text}</pre></details>;
     case "tool": return <ToolRow item={i} />;
@@ -105,7 +131,7 @@ function ActivityGroup({ group }: { group: Extract<TranscriptRow, { kind: "group
 
 const lastUserBubble = (b: HTMLElement) => [...b.querySelectorAll<HTMLElement>(".bubble.user")].at(-1);
 
-export function Transcript({ items, working }: { items: Item[]; working: string }) {
+export function Transcript({ items, working, actions }: { items: Item[]; working: string; actions?: MessageActions }) {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -198,7 +224,7 @@ export function Transcript({ items, working }: { items: Item[]; working: string 
       </div>
       {rows.map((r) => r.kind === "divider"
         ? <div key={r.id} className="time-divider" role="separator"><span>{r.label}</span></div>
-        : r.kind === "group" ? <ActivityGroup key={r.id} group={r} /> : <ItemRow key={r.item.id} item={r.item} />)}
+        : r.kind === "group" ? <ActivityGroup key={r.id} group={r} /> : <ItemRow key={r.item.id} item={r.item} actions={actions} />)}
       {working !== "idle" && <div className="working" aria-live="polite">{working === "waiting_for_tool_confirmation" ? "Waiting for your approval" : liveStep(items)}<span className="dots" /></div>}
       {!atBottom && (
         <button className="jump-latest" aria-label="Jump to latest" title="Jump to latest" onClick={() => {

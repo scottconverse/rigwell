@@ -190,6 +190,8 @@ Press `Ctrl+F` (`Cmd+F` on macOS) in a session to find text in the chat. A find 
 
 When you scroll up away from the bottom of the chat, a round `Jump to latest` button shows near the bottom. Click it to scroll smoothly back to the newest message; the chat then stays at the bottom. The button hides when you are at the bottom.
 
+Hover over one of your own messages, or tab to it, to see three small buttons. `Edit` opens the message in a box; `Send` removes that message and everything after it, then sends the changed text. `Rewind` asks for confirmation, removes the message and everything after it, and puts its text back in the message box so you can change it and send it again. `Fork from here` starts a new session with the messages before that one, and puts the message's text in its message box. Both dialogs have a checkbox, off by default, to also undo file changes made after that message. After a rewind, Rigwell tells you how many messages were removed and which files were restored. These buttons are disabled while the agent is working; stop it first. The session menu at the top also has `Fork session`, which copies the whole conversation into a new session.
+
 ### Voice dictation
 
 The microphone button in the message box turns speech into text (shortcut `Ctrl+Shift+D`). Open **Settings > Voice dictation** and choose **Whistle (built in, offline)** to use the speech-to-text engine that comes with Rigwell. It works offline. The first time you dictate, Rigwell downloads the engine and its model (about 18 MB) once; you can also press **Download now** on the same page and watch it finish. Pick a language or leave **Auto**. A recording longer than about 28 seconds is split into pieces and joined back into one transcript.

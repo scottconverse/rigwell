@@ -51,6 +51,45 @@ export function TextDialog({ title, label, initial, action, onSubmit, onCancel }
   );
 }
 
+/** The "Also undo file changes" choice shared by Edit and Rewind. */
+function RestoreFilesCheck({ checked, onChange }: { checked: boolean; onChange(v: boolean): void }) {
+  return <label className="check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />Also undo file changes made after this message</label>;
+}
+
+/** Edit one of the user's sent messages: Send rewinds to it and sends the new text. */
+export function EditMessageDialog({ text, onSend, onCancel }: { text: string; onSend(v: string, restoreFiles: boolean): void; onCancel(): void }) {
+  const [v, setV] = useState(text);
+  const [restoreFiles, setRestoreFiles] = useState(false);
+  return (
+    <Dialog title="Edit message" onClose={onCancel}>
+      <label className="field"><span>Text</span>
+        <textarea autoFocus rows={6} aria-label="Edited text" value={v} onChange={(e) => setV(e.target.value)} />
+      </label>
+      <RestoreFilesCheck checked={restoreFiles} onChange={setRestoreFiles} />
+      <p className="muted small">Send removes this message and everything after it, then sends the edited text.</p>
+      <div className="dialog-actions">
+        <button onClick={onCancel}>Cancel</button>
+        <button className="primary" disabled={!v.trim()} onClick={() => onSend(v, restoreFiles)}>Send</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Rewind: confirm removing the message and everything after it; the text goes back to the message box. */
+export function RewindDialog({ onConfirm, onCancel }: { onConfirm(restoreFiles: boolean): void; onCancel(): void }) {
+  const [restoreFiles, setRestoreFiles] = useState(false);
+  return (
+    <Dialog title="Rewind to this message?" onClose={onCancel}>
+      <p className="muted">This message and everything after it are removed from the conversation.</p>
+      <RestoreFilesCheck checked={restoreFiles} onChange={setRestoreFiles} />
+      <div className="dialog-actions">
+        <button onClick={onCancel}>Cancel</button>
+        <button className="primary" onClick={() => onConfirm(restoreFiles)}>Rewind</button>
+      </div>
+    </Dialog>
+  );
+}
+
 export function ConfirmDialog({ title, body, action, onConfirm, onCancel }: { title: string; body: string; action: string; onConfirm(): void; onCancel(): void }) {
   return (
     <Dialog title={title} onClose={onCancel}>

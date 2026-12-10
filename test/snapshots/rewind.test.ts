@@ -136,6 +136,32 @@ test("restoreFiles false leaves files alone; bad targets are rejected", async ()
   await c.call("close_session", {});
 }, 30000);
 
+test("fork then rewind in the fork keeps the same message ids and drops the target message and the ones after it", async () => {
+  const { repo, c } = await setup([say("a1"), say("a2"), say("a3"), say("a4")]);
+  await turn(c, "fork one", "k1");
+  await turn(c, "fork two", "k2");
+  await turn(c, "fork three", "k3");
+  const { newSessionId } = await c.call("fork_session", {});
+  await c.call("close_session", {});
+
+  // The fork copies the transcript lines verbatim, so the same message ids target the same prompts.
+  const d = inproc();
+  const loaded = await d.call("load_session", { sessionId: newSessionId, cwd: repo });
+  expect(JSON.stringify(loaded.session.messages)).toContain("fork two");
+  const r = await d.call("rewind_session", { messageId: "k2", restoreFiles: false });
+  expect(r.removedCount).toBeGreaterThan(0);
+  await d.call("close_session", {});
+
+  // Reload: the fork ends at "fork two"; "fork three" is gone, and the source session keeps all three.
+  const e = inproc();
+  const after = await e.call("load_session", { sessionId: newSessionId, cwd: repo });
+  const text = JSON.stringify(after.session.messages);
+  expect(text).toContain("fork one");
+  expect(text).toContain("fork two");
+  expect(text).not.toContain("fork three");
+  await e.call("close_session", {});
+}, 60000);
+
 test("eviction drops the oldest boundaries over the cap, deletes unreferenced blobs, and blocks restoring them", async () => {
   const { repo, c, sessionId } = await setup([
     ...editTurn("greet.js", "Helo", "Hello1", "a"), ...editTurn("greet.js", "Hello1", "Hello2", "b"), ...editTurn("greet.js", "Hello2", "Hello3", "c"),

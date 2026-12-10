@@ -8,7 +8,9 @@ import { MissionReadiness } from "./MissionReadiness.tsx";
 import { Composer } from "./Composer.tsx";
 import { toParams, type Attachment } from "../lib/attachments.ts";
 import type { QueuedMessage } from "../lib/queued.ts";
-import { ConfirmDialog, Dialog, TextDialog } from "./Dialogs.tsx";
+import { EditMessageDialog, Dialog, RewindDialog, TextDialog } from "./Dialogs.tsx";
+import { messageIdOfItem, rewindSummary } from "../lib/message-actions.ts";
+import type { Item } from "../lib/transcript.ts";
 import { Prompts } from "./Prompts.tsx";
 import { SidePane, type PaneTab } from "./SidePane.tsx";
 import { Transcript } from "./Transcript.tsx";
@@ -20,6 +22,9 @@ export const live = new Map<string, SessionController>();
 export const pendingMission = new Set<string>();
 /** The first message of a mission session, sent only after mission mode is entered (so request 1 has mission tools). */
 export const pendingMissionSend = new Map<string, { text: string; atts?: Attachment[] }>();
+/** Text to put in the message box when a freshly opened session (a fork) is ready. */
+const pendingRestore = new Map<string, string>();
+type UserItem = Extract<Item, { kind: "user" }>;
 
 const PANE_KEYS: { test(e: KeyboardEvent): boolean; tab: PaneTab; id: string }[] = [
   { id: "files", tab: "files", test: (e) => e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p" },
@@ -71,6 +76,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
   const [dialog, setDialog] = useState<null | "rename" | "delete" | { readiness: string }>(null);
+  const [msgDialog, setMsgDialog] = useState<null | { kind: "edit" | "rewind"; item: UserItem }>(null);
   const off = a.settings?.disabledShortcuts ?? [];
 
   const sid = state.sessionId;
@@ -102,6 +108,45 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
     try { await ctl.steerQueued(m.messageId); } catch (e) { note((e as Error).message); }
   }, [ctl, note]);
 
+  /** Rewind to a sent message: it and everything after it go; its text goes back into the message box. */
+  const rewindTo = useCallback(async (item: UserItem, restoreFiles: boolean) => {
+    setMsgDialog(null);
+    try {
+      const r = await ctl.rewind(messageIdOfItem(item.id), restoreFiles);
+      setRestore({ text: item.text, nonce: Date.now() });
+      note(rewindSummary(r));
+    } catch (e) { note((e as Error).message); }
+  }, [ctl, note]);
+  /** Edit a sent message: rewind to it, then send the new text. On failure the text stays in the message box. */
+  const sendEdited = useCallback(async (item: UserItem, text: string, restoreFiles: boolean) => {
+    setMsgDialog(null);
+    try {
+      await ctl.rewind(messageIdOfItem(item.id), restoreFiles);
+      await ctl.send(text);
+    } catch (e) {
+      setRestore({ text, nonce: Date.now() });
+      note((e as Error).message);
+    }
+  }, [ctl, note]);
+  /** Fork: a new session with the whole conversation, or (with a message) only the part before it. */
+  const forkSession = useCallback(async (item?: UserItem) => {
+    setMenu(false);
+    if (item) setMsgDialog(null);
+    let newId = "";
+    try {
+      newId = await ctl.fork();
+      const next = await SessionController.resume(newId, ctl.getSnapshot().cwd, { title: `${ctl.getSnapshot().title} (fork)` });
+      live.set(newId, next);
+      if (item) {
+        try { await next.rewind(messageIdOfItem(item.id), false); }
+        catch (e) { note(`Forked, but could not trim the conversation: ${(e as Error).message}`); }
+        pendingRestore.set(newId, item.text);
+      }
+      void app.refresh();
+      window.location.hash = `/sessions/${newId}`;
+    } catch (e) { note(`Could not fork the session: ${(e as Error).message}`); }
+  }, [ctl, note]);
+
   /** Mode chip: Mission. The readiness check runs first; a folder that is not ready asks before going on (spec §15.7). */
   const enterMission = useCallback(async (anyway = false) => {
     try {
@@ -129,6 +174,15 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
     if (!p) return;
     pendingMissionSend.delete(sid);
     setRestore({ text: p.text, attachments: p.atts, nonce: Date.now() });
+  }, [sid, state.phase]);
+
+  // A fork opens with the forked message's text in the message box, ready to change and resend.
+  useEffect(() => {
+    if (!sid || state.phase !== "ready") return;
+    const text = pendingRestore.get(sid);
+    if (text === undefined) return;
+    pendingRestore.delete(sid);
+    setRestore({ text, nonce: Date.now() });
   }, [sid, state.phase]);
 
   // Approved spec handoff (spec 5.5.7): the old turn ended with reason spec_handoff; this client opens the new session.
@@ -215,6 +269,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
               <div className="menu right" role="menu">
                 <button role="menuitem" className="menu-item" onClick={() => void act(() => ctl.setPinned(!state.pinned), state.pinned ? "Unpinned" : "Pinned")}>{state.pinned ? "Unpin" : "Pin"}</button>
                 <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); setDialog("rename"); }}>Rename</button>
+                <button role="menuitem" className="menu-item" disabled={state.working !== "idle"} title={state.working !== "idle" ? "Stop the agent first" : undefined} onClick={() => void forkSession()}>Fork session</button>
                 <button role="menuitem" className="menu-item" onClick={() => void act(() => ctl.setArchived(!state.archived), state.archived ? "Unarchived" : "Archived")}>{state.archived ? "Unarchive" : "Archive"}</button>
                 <button role="menuitem" className="menu-item" onClick={() => { setMenu(false); setDialog("delete"); }}>Delete</button>
                 <button role="menuitem" className="menu-item" onClick={() => { showTab("terminal"); setMenu(false); }}>Open terminal</button>
@@ -230,7 +285,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
             )}
           </div>
         </header>
-        <Transcript items={state.items} working={state.working} />
+        <Transcript items={state.items} working={state.working} actions={{ busy: state.working !== "idle", onEdit: (item) => setMsgDialog({ kind: "edit", item }), onRewind: (item) => setMsgDialog({ kind: "rewind", item }), onFork: (item) => void forkSession(item) }} />
         <Prompts prompts={state.prompts} onAnswer={(rid, r) => ctl.answer(rid, r)} />
         <Composer
           prefill={readinessDraft} onPrefillUsed={() => setReadinessDraft(undefined)}
@@ -247,6 +302,8 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
           <p className="muted pre">{`This deletes "${state.title}" and its history from this computer. This cannot be undone.`}</p>
           <div className="dialog-actions"><button onClick={() => setDialog(null)}>Cancel</button><button className="danger" onClick={() => void removeSession()}>Delete</button></div>
         </Dialog>}
+        {msgDialog?.kind === "edit" && <EditMessageDialog text={msgDialog.item.text} onCancel={() => setMsgDialog(null)} onSend={(v, restoreFiles) => void sendEdited(msgDialog.item, v, restoreFiles)} />}
+        {msgDialog?.kind === "rewind" && <RewindDialog onCancel={() => setMsgDialog(null)} onConfirm={(restoreFiles) => void rewindTo(msgDialog.item, restoreFiles)} />}
         {dialog && typeof dialog === "object" && <Dialog title="This folder is not ready for a mission" onClose={() => { restoreFirstMessage(); setDialog(null); }}><p className="muted pre">{dialog.readiness}</p><MissionReadiness request={(method) => ctl.request(method)} prepare={() => { restoreFirstMessage(); setReadinessDraft("Use the readiness-report skill to identify build/test commands and required tools, then ask for approval before running these checks."); setDialog(null); }} /><div className="dialog-actions"><button onClick={() => { restoreFirstMessage(); setDialog(null); }}>Cancel</button><button className="primary" onClick={() => void enterMission(true)}>Continue anyway</button></div></Dialog>}
       </div>
       <div className={paneOpen ? "pane-slot open" : "pane-slot"} hidden={!paneOpen}>
