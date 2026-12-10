@@ -432,8 +432,9 @@ maybe("desktop app end to end", () => {
 
     // Rewind the second message: it leaves the chat and its text goes into the message box.
     const second = page.locator(".bubble.user", { hasText: "history two" }).first();
+    const secondTurn = page.locator(".user-turn", { hasText: "history two" }).first();
     await second.hover();
-    await second.getByRole("button", { name: "Rewind", exact: true }).click();
+    await secondTurn.getByRole("button", { name: "Rewind", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Rewind to this message?" });
     await dialog.waitFor();
     await dialog.getByRole("button", { name: "Rewind", exact: true }).click();
@@ -450,8 +451,9 @@ maybe("desktop app end to end", () => {
 
     // Edit the first message: the chat shows the edited text and not the old one.
     const first = page.locator(".bubble.user", { hasText: "history one" }).first();
+    const firstTurn = page.locator(".user-turn", { hasText: "history one" }).first();
     await first.hover();
-    await first.getByRole("button", { name: "Edit this text" }).click();
+    await firstTurn.getByRole("button", { name: "Edit this text" }).click();
     const edit = page.getByRole("dialog", { name: "Edit message" });
     await edit.getByLabel("Edited text").fill("history edited");
     await edit.getByRole("button", { name: "Send", exact: true }).click();
@@ -475,8 +477,9 @@ maybe("desktop app end to end", () => {
     // Fork from the edited message: a new session with only the messages before it, and its text in the message box.
     const url = page.url();
     const edited = page.locator(".bubble.user", { hasText: "history edited" }).first();
+    const editedTurn = page.locator(".user-turn", { hasText: "history edited" }).first();
     await edited.hover();
-    await edited.getByRole("button", { name: "Fork from here" }).click();
+    await editedTurn.getByRole("button", { name: "Fork from here" }).click();
     await page.waitForFunction((u: string) => location.href !== u && location.hash.startsWith("#/sessions/"), url, { timeout: 30_000 });
     await page.locator(".composer[data-ready=true]").first().waitFor({ timeout: 30_000 });
     expect(await page.locator(".bubble.user").count()).toBe(0);

@@ -92,8 +92,10 @@ export interface MessageActions {
 function UserBubble({ item, actions }: { item: UserItem; actions?: MessageActions }) {
   const hint = actions?.busy ? "Stop the agent first" : undefined;
   return (
-    <div className="bubble user">
-      <div className="bubble-text">{item.text}</div>
+    <div className="user-turn">
+      <div className="bubble user">
+        <div className="bubble-text">{item.text}</div>
+      </div>
       {actions && (actions.onEdit || actions.onRewind || actions.onFork) && (
         <div className="bubble-actions">
           {actions.onEdit && <button className="bubble-btn" aria-label="Edit this text" disabled={actions.busy} title={hint ?? "Edit and send this message again"} onClick={() => actions.onEdit!(item)}>Edit</button>}

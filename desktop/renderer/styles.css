@@ -164,11 +164,13 @@ button.side-icon-btn:hover:not(:disabled) { background: var(--bg-hover); }
 .cwd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .badge.warn { background: var(--warn-bg); padding: 1px 8px; border-radius: 999px; font-size: 12px; }
 .transcript { flex: 1; overflow: auto; padding: 18px max(24px, calc((100% - 760px) / 2)); display: flex; flex-direction: column; gap: 10px; font-family: var(--font-content); font-size: var(--size-content); }
-.bubble.user { align-self: flex-end; max-width: 80%; background: var(--bubble); padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; }
+/* One of the user's turns: the message bubble plus its actions. The bubble holds only the text, so copy, Find in chat and screen readers do not pick up the button words. */
+.user-turn { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; }
+.bubble.user { background: var(--bubble); padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; max-width: 100%; }
 .bubble-text { white-space: pre-wrap; word-break: break-word; }
 /* Edit, Rewind and Fork on the user's own messages: small, and shown on hover or keyboard focus. */
 .bubble-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; opacity: 0; transition: opacity 0.12s; }
-.bubble.user:hover .bubble-actions, .bubble.user:focus-within .bubble-actions { opacity: 1; }
+.user-turn:hover .bubble-actions, .user-turn:focus-within .bubble-actions { opacity: 1; }
 .bubble-btn { font-family: var(--font-ui); font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--bg-panel); color: var(--fg-muted); }
 .bubble-btn:hover:not(:disabled) { color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { .bubble-actions { transition: none; } }
