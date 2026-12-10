@@ -5,6 +5,44 @@ import { enhance } from "../lib/enhance.ts";
 import { mainArg, toolIcon, type Item } from "../lib/transcript.ts";
 import { activityLabel, groupActivity, liveStep, type TranscriptRow } from "../lib/activity.ts";
 import { withDividers } from "../lib/timeline.ts";
+import { findMatches, stepIndex } from "../lib/find.ts";
+import { FindBar } from "./FindBar.tsx";
+
+/** Copies text, falling back to a hidden textarea: the app's window denies the clipboard permission, so
+ *  navigator.clipboard.writeText rejects there and execCommand is the path that works. */
+function copyText(text: string): Promise<void> {
+  const fallback = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (!ok) throw new Error("Copy is not available on this system");
+  };
+  return navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).catch(fallback) : Promise.resolve().then(fallback);
+}
+
+/** A small Copy button that says "Copied" for two seconds, or shows the failure. */
+function CopyButton({ text, what }: { text: string; what: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "error">("idle");
+  const [error, setError] = useState("");
+  const copy = () => {
+    copyText(text).then(
+      () => { setState("copied"); setTimeout(() => setState("idle"), 2000); },
+      (e) => { setState("error"); setError(e instanceof Error ? e.message : String(e)); },
+    );
+  };
+  return (
+    <>
+      <button type="button" className="copy-btn" title={`Copy ${what}`} onClick={copy}>{state === "copied" ? "Copied" : state === "error" ? "Copy failed" : "Copy"}</button>
+      {state === "error" && <span className="copy-error" role="alert">{error}</span>}
+    </>
+  );
+}
 
 export function Markdown({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]);
@@ -25,6 +63,15 @@ export function Markdown({ text }: { text: string }) {
       ref={ref}
       className="md"
       onClick={(e) => {
+        const btn = (e.target as HTMLElement).closest("button.code-copy") as HTMLButtonElement | null;
+        if (btn) {
+          const code = btn.parentElement?.querySelector("pre")?.textContent ?? "";
+          copyText(code).then(
+            () => { btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy"; }, 2000); },
+            (err) => { btn.textContent = "Copy failed"; btn.title = err instanceof Error ? err.message : String(err); },
+          );
+          return;
+        }
         const a = (e.target as HTMLElement).closest("a[data-ext]") as HTMLAnchorElement | null;
         if (a) { e.preventDefault(); void bridge().shell.openExternal(a.href); }
       }}
@@ -52,7 +99,7 @@ function ToolRow({ item }: { item: Extract<Item, { kind: "tool" }> }) {
 function ItemRow({ item: i }: { item: Item }) {
   switch (i.kind) {
     case "user": return <div className="bubble user">{i.text}</div>;
-    case "assistant": return <div className="assistant"><Markdown text={i.text} /></div>;
+    case "assistant": return <div className="assistant"><div className="reply-copy"><CopyButton text={i.text} what="reply" /></div><Markdown text={i.text} /></div>;
     case "thinking": return <details className="thinking"><summary>Thinking</summary><pre>{i.text}</pre></details>;
     case "tool": return <ToolRow item={i} />;
     case "info": return <div className={`notice ${i.level}`}>{i.text}</div>;
@@ -79,7 +126,16 @@ export function Transcript({ items, working }: { items: Item[]; working: string 
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const jumping = useRef(false);
   const [pinShown, setPinShown] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
+  const [findOpen, setFindOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [total, setTotal] = useState(0);
+  const [cur, setCur] = useState(0);
+  const [ver, setVer] = useState(0);
+  const found = useRef<{ node: Text; start: number; end: number }[]>([]);
+  const lastQuery = useRef("");
   const rows = useMemo(() => withDividers(groupActivity(items, working !== "idle"), Date.now()), [items, working]);
   const lastUser = useMemo(() => items.findLast((i) => i.kind === "user"), [items]);
   const checkPin = () => {
@@ -88,8 +144,68 @@ export function Transcript({ items, working }: { items: Item[]; working: string 
     setPinShown(!!b && !!real && real.getBoundingClientRect().bottom < b.getBoundingClientRect().top);
   };
   useEffect(() => { if (stick.current) end.current?.scrollIntoView({ block: "end" }); checkPin(); }, [items, working]);
+
+  // Ctrl+F / Cmd+F opens the find bar while this chat is on screen; Esc closes it.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); setFindOpen(true); return; }
+      if (findOpen && e.key === "Escape") setFindOpen(false);
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [findOpen]);
+
+  const clearHighlights = () => {
+    const reg = (globalThis as any).CSS?.highlights;
+    if (reg) { reg.delete("find-match"); reg.delete("find-current"); }
+  };
+
+  // Matches in the rendered text of the user and agent messages and tool output.
+  useLayoutEffect(() => {
+    if (!findOpen || !query) {
+      found.current = []; clearHighlights(); setTotal(0); setCur(0); lastQuery.current = query; setVer((v) => v + 1);
+      return;
+    }
+    const b = box.current;
+    const list: { node: Text; start: number; end: number }[] = [];
+    if (b) for (const root of Array.from(b.querySelectorAll<HTMLElement>(".bubble.user, .md, .tool-body"))) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let n: Node | null;
+      while ((n = walker.nextNode())) for (const m of findMatches(n.nodeValue ?? "", query)) list.push({ node: n as Text, ...m });
+    }
+    found.current = list;
+    setTotal(list.length);
+    if (lastQuery.current !== query) { lastQuery.current = query; setCur(0); } else setCur((c) => Math.min(c, Math.max(0, list.length - 1)));
+    setVer((v) => v + 1);
+  }, [findOpen, query, items]);
+
+  // Paint the matches (the current one more strongly) and bring the current one into view.
+  useLayoutEffect(() => {
+    if (!findOpen) { clearHighlights(); return; }
+    const list = found.current;
+    const ranges = list.map((m) => { const r = document.createRange(); r.setStart(m.node, m.start); r.setEnd(m.node, m.end); return r; });
+    const reg = (globalThis as any).CSS?.highlights;
+    const HighlightCtor = (globalThis as any).Highlight;
+    if (reg && HighlightCtor) {
+      reg.set("find-match", new HighlightCtor(...ranges.filter((_, i) => i !== cur)));
+      reg.set("find-current", new HighlightCtor(...ranges.filter((_, i) => i === cur)));
+    }
+    const b = box.current, range = ranges[cur];
+    if (b && range) {
+      const rect = range.getBoundingClientRect(), br = b.getBoundingClientRect();
+      if (rect.top < br.top + 60 || rect.bottom > br.bottom - 20) b.scrollBy({ top: rect.top - br.top - br.height / 2, behavior: "smooth" });
+    }
+  }, [ver, cur, total, findOpen]);
+
+  const step = (dir: 1 | -1) => setCur((c) => stepIndex(c, total, dir));
   return (
-    <div className="transcript" ref={box} onScroll={() => { const b = box.current!; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; checkPin(); }}>
+    <div className="transcript" ref={box} onScroll={() => {
+      const b = box.current!;
+      const near = b.scrollHeight - b.scrollTop - b.clientHeight < 80;
+      if (jumping.current) { if (!near) return; jumping.current = false; }
+      stick.current = near; setAtBottom(near); checkPin();
+    }}>
+      {findOpen && <FindBar query={query} total={total} current={cur} onQuery={setQuery} onPrev={() => step(-1)} onNext={() => step(1)} onClose={() => setFindOpen(false)} />}
       <div className="pin-slot">
         {pinShown && lastUser && (
           <button className="pin-message" title="Jump to your last message" aria-label={`Jump to your last message: ${lastUser.text}`} onClick={() => { if (box.current) lastUserBubble(box.current)?.scrollIntoView({ block: "center" }); }}>
@@ -101,6 +217,12 @@ export function Transcript({ items, working }: { items: Item[]; working: string 
         ? <div key={r.id} className="time-divider" role="separator"><span>{r.label}</span></div>
         : r.kind === "group" ? <ActivityGroup key={r.id} group={r} /> : <ItemRow key={r.item.id} item={r.item} />)}
       {working !== "idle" && <div className="working" aria-live="polite">{working === "waiting_for_tool_confirmation" ? "Waiting for your approval" : liveStep(items)}<span className="dots" /></div>}
+      {!atBottom && (
+        <button className="jump-latest" aria-label="Jump to latest" title="Jump to latest" onClick={() => {
+          jumping.current = true; stick.current = true; setAtBottom(true);
+          box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" });
+        }}>↓</button>
+      )}
       <div ref={end} />
     </div>
   );

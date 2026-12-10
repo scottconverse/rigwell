@@ -180,6 +180,21 @@ button.side-icon-btn:hover:not(:disabled) { background: var(--bg-hover); }
 .tool-body { margin: 0; padding: 8px 10px; max-height: 260px; overflow: auto; font: var(--size-code) var(--font-code); border-top: 1px solid var(--border); white-space: pre-wrap; }
 .pin-slot { position: sticky; top: -12px; height: 0; margin-bottom: -10px; z-index: 5; }
 .pin-message { position: absolute; top: 0; left: 0; right: 0; display: block; padding: 6px 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; color: var(--fg); background: var(--bubble); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 8px 8px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); font-family: var(--font-ui); font-size: 13px; }
+.find-bar { position: sticky; top: -6px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); font-family: var(--font-ui); font-size: 13px; }
+.find-input { flex: 1; min-width: 120px; }
+.find-count { color: var(--fg-muted); font-size: 12px; white-space: nowrap; }
+.find-close { padding: 0 8px; font-size: 16px; line-height: 1; }
+::highlight(find-match) { background: #f5d67b; color: #1b1b1b; }
+::highlight(find-current) { background: #f2a03b; color: #1b1b1b; }
+.reply-copy { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 2px; opacity: 0.6; }
+.assistant:hover .reply-copy, .reply-copy:focus-within { opacity: 1; }
+.copy-btn { font-family: var(--font-ui); font-size: 12px; padding: 1px 8px; }
+.copy-error { color: var(--danger); font-size: 12px; }
+.code-wrap { position: relative; margin: 6px 0; }
+.code-wrap .md pre, .code-wrap pre { margin: 0; }
+.code-copy { position: absolute; top: 6px; right: 6px; z-index: 1; font-family: var(--font-ui); font-size: 12px; padding: 1px 8px; opacity: 0.8; }
+.code-copy:hover { opacity: 1; }
+.jump-latest { position: sticky; bottom: 10px; align-self: center; z-index: 6; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); font-size: 18px; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); cursor: pointer; }
 .time-divider { display: flex; align-items: center; gap: 10px; color: var(--fg-muted); font-family: var(--font-ui); font-size: 12px; }
 .time-divider::before, .time-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .activity { border: 1px solid var(--border); border-radius: 8px; background: var(--bg-panel); font-family: var(--font-ui); font-size: 13px; }

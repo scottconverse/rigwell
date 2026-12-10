@@ -184,6 +184,12 @@ Each waiting message has three buttons. `Edit` takes the message off the list an
 
 When your last message scrolls out of view, a copy stays at the top of the transcript. Click it to jump back to the message. The transcript also shows a time line, such as `Today 2:14 PM`, after 30 minutes without activity or when the day changes. Older sessions that have no stored time show no time line.
 
+Each agent reply has a `Copy` button that copies the reply as Markdown text, and each code block has its own `Copy` button that copies just the code. The button shows `Copied` for two seconds. If the copy fails, the button shows `Copy failed` and the error.
+
+Press `Ctrl+F` (`Cmd+F` on macOS) in a session to find text in the chat. A find bar opens at the top with a text box, an `N of M` count, and `Previous` and `Next` buttons; `Enter` goes to the next match, `Shift+Enter` to the previous one, and `Esc` closes the bar. Matches are highlighted, and the current match is highlighted more strongly and scrolled into view. The search ignores upper and lower case.
+
+When you scroll up away from the bottom of the chat, a round `Jump to latest` button shows near the bottom. Click it to scroll smoothly back to the newest message; the chat then stays at the bottom. The button hides when you are at the bottom.
+
 ### Voice dictation
 
 The microphone button in the message box turns speech into text (shortcut `Ctrl+Shift+D`). Open **Settings > Voice dictation** and choose **Whistle (built in, offline)** to use the speech-to-text engine that comes with Rigwell. It works offline. The first time you dictate, Rigwell downloads the engine and its model (about 18 MB) once; you can also press **Download now** on the same page and watch it finish. Pick a language or leave **Auto**. A recording longer than about 28 seconds is split into pieces and joined back into one transcript.

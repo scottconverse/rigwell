@@ -37,7 +37,10 @@ export function renderMarkdown(md: string): string {
       i++;
       while (i < lines.length && !/^```\s*$/.test(lines[i])) body.push(lines[i++]);
       i++;
-      out.push(`<pre><code${fence[1] ? ` data-lang="${escapeHtml(fence[1])}"` : ""}>${escapeHtml(body.join("\n"))}</code></pre>`);
+      const pre = `<pre><code${fence[1] ? ` data-lang="${escapeHtml(fence[1])}"` : ""}>${escapeHtml(body.join("\n"))}</code></pre>`;
+      // Code blocks get a Copy button in their top-right corner (the click is handled by Markdown). A mermaid block
+      // becomes a diagram, so it has nothing useful to copy.
+      out.push(fence[1] === "mermaid" ? pre : `<div class="code-wrap"><button type="button" class="code-copy">Copy</button>${pre}</div>`);
       continue;
     }
     const mathBlock = /^\s*\$\$(.*)$/.exec(line);

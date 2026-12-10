@@ -179,6 +179,42 @@ maybe("desktop app end to end", () => {
     expect(await reply.locator(".mermaid-diagram svg").first().innerHTML()).toContain("Start");
   }, 240_000);
 
+  test("copy buttons, find in chat and jump to latest", async () => {
+    const reply = page.locator(".assistant", { hasText: "Rich reply" }).first();
+    await reply.waitFor({ timeout: LOAD_WAIT });
+    const readClipboard = () => app.evaluate(({ clipboard }: any) => clipboard.readText());
+
+    // A code block's Copy button puts only the code on the clipboard.
+    await reply.locator(".code-copy").first().click();
+    await reply.locator(".code-copy", { hasText: "Copied" }).first().waitFor({ timeout: 5000 });
+    expect(await readClipboard()).toContain("const answer: number = 42;");
+    expect(await readClipboard()).not.toContain("Rich reply");
+
+    // A reply's Copy button puts the reply's Markdown on the clipboard.
+    await reply.locator(".copy-btn").first().click();
+    await reply.locator(".copy-btn", { hasText: "Copied" }).first().waitFor({ timeout: 5000 });
+    expect(await readClipboard()).toContain("Rich reply");
+    expect(await readClipboard()).toContain("```ts");
+
+    // Ctrl+F opens the find bar; typing shows the count; Esc closes it.
+    await page.keyboard.press("Control+f");
+    const find = page.getByLabel("Find in chat");
+    await find.waitFor({ timeout: 5000 });
+    await find.fill("Euler");
+    const count = page.locator(".find-count");
+    await count.waitFor({ timeout: 5000 });
+    expect(await count.textContent()).toMatch(/^1 of \d+$/);
+    await find.press("Escape");
+    await find.waitFor({ state: "detached", timeout: 5000 });
+
+    // Scrolled up, Jump to latest shows and brings the chat back to the bottom.
+    await page.locator(".transcript").evaluate((el: HTMLElement) => { el.scrollTop = 0; });
+    const jump = page.getByRole("button", { name: "Jump to latest" });
+    await jump.waitFor({ timeout: 5000 });
+    await jump.click();
+    await jump.waitFor({ state: "detached", timeout: 10_000 });
+  }, 120_000);
+
   test("a side chat question is answered while the main agent works", async () => {
     await composerSend("LONG running task");
     await page.locator(".tool.running", { hasText: "Execute" }).first().waitFor({ timeout: 30_000 });
