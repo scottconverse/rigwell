@@ -283,7 +283,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
       compactionTokenLimitPerModel: env.s.compactionTokenLimitPerModel as any, subagentModelSettings: env.s.subagentModelSettings as any,
       autoTitle: env.s.autoSessionTitle !== false, heartbeatMs: typeof env.s.toolHeartbeatMs === "number" ? env.s.toolHeartbeatMs : undefined,
       archived: restored?.archived, compactionAnchorId: restored?.anchor,
-      guardSettings: { llmRequestTimeout: env.s.llmRequestTimeout as number | undefined, llmQueueWaitTimeout: env.s.llmQueueWaitTimeout as number | undefined, loopGuards: env.s.loopGuards as any },
+      guardSettings: { llmRequestTimeout: env.s.llmRequestTimeout as number | undefined, llmQueueWaitTimeout: env.s.llmQueueWaitTimeout as number | undefined, llmQueueWaitEndpoints: env.s.llmQueueWaitEndpoints as "local" | "all-custom" | undefined, loopGuards: env.s.loopGuards as any },
       toolResultModelChars: typeof env.s.toolResultModelChars === "number" && env.s.toolResultModelChars > 0 ? env.s.toolResultModelChars : undefined,
       previousSessionId: restored?.previousSessionId, callingSessionId: restored?.callingSessionId ?? (typeof p.callingSessionId === "string" && p.callingSessionId ? p.callingSessionId : undefined),
       enterMissionMode: opts.extraMethods?.enter_mission_mode ? async () => (await opts.extraMethods!.enter_mission_mode!({})) as Record<string, unknown> : undefined,

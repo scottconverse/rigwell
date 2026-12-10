@@ -1,5 +1,6 @@
 // Loop guards (spec §4.2). The rules live in the loop, not the prompt; every threshold is a config value.
 import type { ModelConfig, ToolUseBlock } from "../core/types.ts";
+import { isLoopbackHost } from "../model-setup/core/util.ts";
 
 export interface GuardConfig {
   /** Stream silent this long: dropped and retried. 240 s for vendor-hosted Anthropic, else 120 s (capped by llmRequestTimeout). */
@@ -34,11 +35,13 @@ export const DEFAULT_GUARDS = {
   minCallsBetweenCompactions: 2,
 } as const;
 
-/** Settings shape (user settings.json): `llmRequestTimeout` (ms) and `loopGuards`. */
+/** Settings shape (user settings.json): `llmRequestTimeout` (ms), `llmQueueWaitTimeout`, `llmQueueWaitEndpoints`, `loopGuards`. */
 export interface GuardSettings {
   llmRequestTimeout?: number;
-  /** Custom/local endpoints: how long to wait for the server to start a request (default 15 minutes). */
+  /** Servers on this computer or the local network: how long to wait for the server to start a request (default 15 minutes). */
   llmQueueWaitTimeout?: number;
+  /** Which endpoints get the queue-wait rule: "local" (default) or "all-custom" (every non-vendor endpoint). */
+  llmQueueWaitEndpoints?: "local" | "all-custom";
   loopGuards?: Partial<GuardConfig>;
 }
 
@@ -50,19 +53,80 @@ export function isVendorHostedAnthropic(m: ModelConfig): boolean {
   try { return new URL(m.baseUrl).hostname === "api.anthropic.com"; } catch { return false; }
 }
 
-/**
- * A user-configured endpoint, not the vendor's own cloud API. Vendor cloud: Anthropic at api.anthropic.com, OpenAI at
- * api.openai.com, Google, and anything on Bedrock. Those keep today's timers. Everything else (localhost, LAN,
- * OpenAI-compatible clouds the user points at) gets the queue-wait limit and counts the hard limit from the reply.
- */
-export function isCustomEndpoint(m: ModelConfig): boolean {
-  if (m.bedrock || m.provider === "bedrock-converse") return false;
-  if (m.provider === "google") return false;
-  if (isVendorHostedAnthropic(m)) return false;
+/** Vendor cloud: Anthropic at api.anthropic.com, OpenAI at api.openai.com, Google, and anything on Bedrock. */
+function isVendorCloud(m: ModelConfig): boolean {
+  if (m.bedrock || m.provider === "bedrock-converse") return true;
+  if (m.provider === "google") return true;
+  if (isVendorHostedAnthropic(m)) return true;
   if (m.provider === "openai") {
-    try { if (new URL(m.baseUrl).hostname === "api.openai.com") return false; } catch { /* not a URL: treat as custom */ }
+    try { if (new URL(m.baseUrl).hostname === "api.openai.com") return true; } catch { /* not a URL */ }
   }
-  return true;
+  return false;
+}
+
+function parseIPv4(host: string): number[] | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return null;
+  const parts = m.slice(1).map(Number);
+  return parts.every((n) => n <= 255) ? parts : null;
+}
+
+/** Eight 16-bit groups, or null. Handles `::` compression; no zone ids, no embedded IPv4. */
+function parseIPv6(host: string): number[] | null {
+  if (!host.includes(":")) return null;
+  let h = host.split("%")[0]!;
+  if (h.includes(":::")) return null;
+  const [head = "", tail = ""] = h.includes("::") ? h.split("::") : [h, ""];
+  if (h.split("::").length > 2) return null;
+  const groups = (s: string) => (s ? s.split(":") : []);
+  const left = groups(head);
+  const right = groups(tail);
+  if (!h.includes("::") && left.length !== 8) return null;
+  if (h.includes("::") && left.length + right.length >= 8) return null;
+  const parsed = [...left.map((g) => parseInt(g, 16)), ...right.map((g) => parseInt(g, 16))];
+  if (parsed.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffff)) return null;
+  if (!h.includes("::")) return parsed;
+  return [...parsed.slice(0, left.length), ...new Array(8 - parsed.length).fill(0), ...parsed.slice(left.length)];
+}
+
+/** True when `hostname` names this computer or a private/local network (no DNS lookups). */
+export function isLocalHost(hostname: string): boolean {
+  const bare = hostname.startsWith("[") && hostname.endsWith("]") ? hostname.slice(1, -1) : hostname;
+  const h = bare.toLowerCase().replace(/\.$/, "");
+  if (isLoopbackHost(hostname)) return true;
+  if (h.endsWith(".localhost")) return true;
+  if (h.endsWith(".local") || h.endsWith(".ts.net")) return true;
+  if (h === "0.0.0.0") return true;
+  const v4 = parseIPv4(h);
+  if (v4) {
+    const [a, b] = v4 as [number, number, number, number];
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  const v6 = parseIPv6(h);
+  if (v6) {
+    return (v6[0]! & 0xffc0) === 0xfe80 // fe80::/10
+      || (v6[0]! & 0xfe00) === 0xfc00; // fc00::/7
+  }
+  return false;
+}
+
+/**
+ * True when the model's base URL is a server on this computer or the local network (localhost, private IPv4/IPv6,
+ * mDNS `.local`, Tailscale). Cloud endpoints — vendor or third-party OpenAI-compatible — are not local.
+ */
+export function isLocalEndpoint(m: ModelConfig): boolean {
+  try { return isLocalHost(new URL(m.baseUrl).hostname); } catch { return false; }
+}
+
+/**
+ * Whether the queue-wait rule (no idle kill before headers, hard limit from headers, llama-server progress) applies.
+ * Default: local endpoints only. `llmQueueWaitEndpoints: "all-custom"` opts in every non-vendor endpoint.
+ */
+export function usesQueueWaitRules(m: ModelConfig, s?: GuardSettings): boolean {
+  if (isVendorCloud(m)) return false;
+  if (s?.llmQueueWaitEndpoints === "all-custom") return true;
+  return isLocalEndpoint(m);
 }
 
 export function resolveGuards(s: GuardSettings | undefined, model?: ModelConfig): GuardConfig {

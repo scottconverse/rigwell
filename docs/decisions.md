@@ -420,18 +420,22 @@ them into the loop. Each index.ts starts with an "Integration" comment.
     minCallsBetweenCompactions 2}. Idle limit: `loopGuards.streamIdleTimeoutMs`, else 240,000 when the model's baseUrl host is
     `api.anthropic.com` (vendor-hosted), else `llmRequestTimeout`. The hard response limit is `loopGuards.hardResponseLimitMs`, else
     `llmRequestTimeout`. A response header `x-response-time-limit-ms` sets the limit for that one response (spec says "a header"; the name is
-    Rigwell's choice). `llmQueueWaitTimeout` (ms, default 900,000) is the wait for a custom/local server to start a request; see 121.
+    Rigwell's choice). `llmQueueWaitTimeout` (ms, default 900,000) is the wait for a server on this computer or the local network to
+    start a request; `llmQueueWaitEndpoints` (`"local"` default, or `"all-custom"`) picks which endpoints get that rule; see 121.
 121. **Silent stream and hard limit** (`src/adapters/sse.ts`, `retry.ts`): the idle timer starts with the request and restarts on every received
     chunk (SSE comment pings count as bytes). Both cuts are retryable `timeout` errors tagged `cause: idle | hard_limit`, so `llm_retry`
     carries reason `timeout`. Hard limit: a cut is retried once (2 attempts); the second cut is not; a first cut that came later than
     limit + 60 s is not retried either.
 
-    Custom/local endpoints (everything except Anthropic at api.anthropic.com, OpenAI at api.openai.com, Google, and Bedrock) differ in
-    three ways. Before the response headers arrive the idle limit does not run (a llama-server request queued for a slot sends nothing,
-    not even pings); `llmQueueWaitTimeout` runs instead and its expiry is a retryable `timeout` with `cause: queue_wait` ("The local
-    server did not start this request within N min (all slots busy?)"). The hard limit clock starts when the headers arrive, not at send.
-    When `/props` confirms llama-server, the request carries `return_progress: true` and `prompt_progress` events become a
-    `prompt_progress` session notification (shown as "Reading prompt N%"), never reply text. Other servers never receive those fields.
+    Servers on this computer or the local network (localhost, `*.localhost`, 127.0.0.0/8, `::1`, 0.0.0.0, RFC1918, link-local,
+    IPv6 unique-local `fc00::/7`, `*.local`, Tailscale CGNAT `100.64.0.0/10` and `*.ts.net`) differ in three ways. Before the response
+    headers arrive the idle limit does not run (a llama-server request queued for a slot sends nothing, not even pings);
+    `llmQueueWaitTimeout` runs instead and its expiry is a retryable `timeout` with `cause: queue_wait` ("The local server did not start
+    this request within N min (all slots busy?)"). The hard limit clock starts when the headers arrive, not at send. When `/props`
+    confirms llama-server, the request carries `return_progress: true` and `prompt_progress` events become a `prompt_progress` session
+    notification (shown as "Reading prompt N%"), never reply text. Other servers never receive those fields. Cloud endpoints — the vendor
+    APIs and third-party OpenAI-compatible services (OpenRouter, Together, Ollama Cloud) — keep the normal idle limit and no queue wait;
+    `llmQueueWaitEndpoints: "all-custom"` opts every non-vendor endpoint in, for a self-hosted server on a public name.
 122. **Mid-stream break**: unchanged from Phase 1 (retryable network error); the session now clears its partial-stream state on retry, and only
     `message_done` content is stored. Retries reuse the same model, provider, base URL and request, so they hit the cache holder. There is no
     provider rotation in this build.

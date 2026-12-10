@@ -19,7 +19,7 @@ import { ToolCallError } from "../script/bindings.ts";
 import { ScriptService, type ScriptLimits } from "../script/service.ts";
 import { contextBlocks, guardText, todosBlock } from "./prompts.ts";
 import { PROMPT_TEXT } from "./prompt-text.generated.ts";
-import { DEFAULT_GUARDS, RepeatTracker, detectCycle, isCustomEndpoint, resolveGuards, type Cycle, type GuardConfig, type GuardSettings } from "./guards.ts";
+import { DEFAULT_GUARDS, RepeatTracker, detectCycle, resolveGuards, usesQueueWaitRules, type Cycle, type GuardConfig, type GuardSettings } from "./guards.ts";
 import {
   buildSummarizerRequest, collectSummary, contextTextBlocks, messagesTokens, pickCut, preambleBlocks, preambleMessage,
   resolveCompaction, type CompactionConfig,
@@ -1478,14 +1478,15 @@ export class Session {
   private async streamOnce(model: ModelConfig, messageId: string, signal: AbortSignal): Promise<any> {
     this.syncLease?.assertOwned();
     const g = this.guards(model);
-    // Custom/local endpoints: no idle kill while the request waits for a slot, the hard limit counts from the first
-    // reply, and llama-server prompts report progress. Vendor cloud endpoints keep today's timers.
-    const custom = isCustomEndpoint(model);
+    // Servers on this computer or the local network: no idle kill while the request waits for a slot, the hard limit
+    // counts from the first reply, and llama-server prompts report progress. Cloud endpoints keep today's timers
+    // (unless `llmQueueWaitEndpoints` is "all-custom").
+    const queueRule = usesQueueWaitRules(model, this.deps.guardSettings);
     const req = {
       ...this.builder.build(this.buildInput(model, signal)),
       limits: {
         idleTimeoutMs: g.streamIdleTimeoutMs, hardLimitMs: g.hardResponseLimitMs,
-        ...(custom ? { queueWaitMs: g.queueWaitTimeoutMs, streamProgress: true } : {}),
+        ...(queueRule ? { queueWaitMs: g.queueWaitTimeoutMs, streamProgress: true } : {}),
       },
     };
     this.setState("thinking");

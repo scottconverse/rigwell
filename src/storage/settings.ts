@@ -60,8 +60,10 @@ export interface RigwellSettings {
   compactionModel?: string;
   /** Milliseconds a response may take (hard limit) and the idle limit for custom models; default 10 minutes. */
   llmRequestTimeout?: number;
-  /** Custom/local endpoints: how long to wait for the server to start a request (default 15 minutes). */
+  /** Servers on this computer or the local network: how long to wait for the server to start a request (default 15 minutes). */
   llmQueueWaitTimeout?: number;
+  /** Which endpoints get the queue-wait rule: "local" (default) or "all-custom". */
+  llmQueueWaitEndpoints?: "local" | "all-custom";
   /** Loop guard thresholds (spec 4.2): streamIdleTimeoutMs, hardResponseLimitMs, emptyTurnStop, repeatNudgeAt, repeatStopAt, cycleMinRepeats, cycleMinChars. */
   loopGuards?: Record<string, number>;
   /** Candidates for the "auto" model id: { classifierModel, candidates: [{ model, description, inputCost }], threshold?, timeoutMs? }. */

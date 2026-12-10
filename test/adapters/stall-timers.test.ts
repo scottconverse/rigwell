@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { ChatCompletionsAdapter } from "../../src/adapters/chat.ts";
 import { streamWithRetry } from "../../src/adapters/retry.ts";
-import { isCustomEndpoint, resolveGuards, DEFAULT_QUEUE_WAIT_TIMEOUT_MS } from "../../src/agent/guards.ts";
+import { isLocalHost, resolveGuards, usesQueueWaitRules, DEFAULT_QUEUE_WAIT_TIMEOUT_MS } from "../../src/agent/guards.ts";
 import { ModelError, type StreamEvent } from "../../src/core/types.ts";
 import { collect, model, request, userMsg } from "./helpers.ts";
 
@@ -83,16 +83,41 @@ async function failure(p: Promise<unknown>): Promise<any> {
   throw new Error("expected the stream to fail");
 }
 
-describe("isCustomEndpoint", () => {
-  test("vendor cloud endpoints keep today's timers; everything else is custom", () => {
-    expect(isCustomEndpoint(model("anthropic", "https://api.anthropic.com"))).toBe(false);
-    expect(isCustomEndpoint(model("openai", "https://api.openai.com/v1"))).toBe(false);
-    expect(isCustomEndpoint(model("google", "https://generativelanguage.googleapis.com"))).toBe(false);
-    expect(isCustomEndpoint(model("bedrock-converse", "https://bedrock-runtime.us-east-1.amazonaws.com"))).toBe(false);
-    expect(isCustomEndpoint(model("anthropic", "https://bedrock-runtime.us-east-1.amazonaws.com", { bedrock: { awsRegion: "us-east-1" } }))).toBe(false);
-    expect(isCustomEndpoint(model("generic-chat-completion-api", "http://127.0.0.1:8080/v1"))).toBe(true);
-    expect(isCustomEndpoint(model("anthropic", "http://192.168.1.20:8080"))).toBe(true);
-    expect(isCustomEndpoint(model("openai", "https://openrouter.ai/api/v1"))).toBe(true);
+describe("isLocalHost", () => {
+  test("this computer and the local network", () => {
+    for (const h of [
+      "localhost", "app.localhost", "127.0.0.1", "127.5.5.5", "[::1]", "0.0.0.0",
+      "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.5", "169.254.10.10",
+      "[fe80::1]", "[fc00::1]", "[fd12:3456::1]", "mybox.local", "rig.tail1234.ts.net",
+      "100.64.0.1", "100.127.255.255",
+    ]) expect([h, isLocalHost(h)]).toEqual([h, true]);
+  });
+  test("public hosts are not local", () => {
+    for (const h of [
+      "api.openrouter.ai", "example.com", "8.8.8.8", "172.32.0.1", "100.128.0.1", "172.15.0.1",
+      "together.xyz", "api.openai.com", "1.1.1.1", "[2001:db8::1]",
+    ]) expect([h, isLocalHost(h)]).toEqual([h, false]);
+  });
+});
+
+describe("usesQueueWaitRules", () => {
+  test("vendor cloud endpoints keep today's timers; local servers get the queue-wait rule", () => {
+    expect(usesQueueWaitRules(model("anthropic", "https://api.anthropic.com"))).toBe(false);
+    expect(usesQueueWaitRules(model("openai", "https://api.openai.com/v1"))).toBe(false);
+    expect(usesQueueWaitRules(model("google", "https://generativelanguage.googleapis.com"))).toBe(false);
+    expect(usesQueueWaitRules(model("bedrock-converse", "https://bedrock-runtime.us-east-1.amazonaws.com"))).toBe(false);
+    expect(usesQueueWaitRules(model("anthropic", "https://bedrock-runtime.us-east-1.amazonaws.com", { bedrock: { awsRegion: "us-east-1" } }))).toBe(false);
+    expect(usesQueueWaitRules(model("generic-chat-completion-api", "http://127.0.0.1:8080/v1"))).toBe(true);
+    expect(usesQueueWaitRules(model("anthropic", "http://192.168.1.20:8080"))).toBe(true);
+  });
+
+  test("a third-party cloud endpoint is not local by default, but the all-custom setting opts it in", () => {
+    const cloud = model("openai", "https://openrouter.ai/api/v1");
+    expect(usesQueueWaitRules(cloud)).toBe(false);
+    expect(usesQueueWaitRules(cloud, { llmQueueWaitEndpoints: "local" })).toBe(false);
+    expect(usesQueueWaitRules(cloud, { llmQueueWaitEndpoints: "all-custom" })).toBe(true);
+    // still never the vendor's own cloud API
+    expect(usesQueueWaitRules(model("openai", "https://api.openai.com/v1"), { llmQueueWaitEndpoints: "all-custom" })).toBe(false);
   });
 });
 
@@ -120,6 +145,28 @@ describe("custom/local stream guards", () => {
     expect(e).toBeInstanceOf(ModelError);
     expect(e.message).toContain("Stream idle");
     expect(e.opts.cause).toBe("idle");
+  });
+
+  // A cloud custom endpoint (OpenRouter) is not local: no queue wait is sent, so headers held past the idle limit fail as before.
+  test("a cloud custom endpoint keeps the idle limit while waiting for headers", async () => {
+    const cloud = model("openai", "https://openrouter.ai/api/v1");
+    expect(usesQueueWaitRules(cloud)).toBe(false);
+    const srv = fakeServer({ headersDelayMs: 300, frames: okFrames() });
+    const e = await failure(collect(new ChatCompletionsAdapter().stream(request(M(srv.url), [userMsg("hi")], {
+      limits: { idleTimeoutMs: 60, hardLimitMs: 600_000 },
+    }))));
+    expect(e).toBeInstanceOf(ModelError);
+    expect(e.message).toContain("Stream idle");
+    expect(e.opts.cause).toBe("idle");
+  });
+
+  test("llmQueueWaitEndpoints all-custom gives a public host the queue wait", async () => {
+    const cloud = model("openai", "https://my-own-server.example.com/v1");
+    expect(usesQueueWaitRules(cloud, { llmQueueWaitEndpoints: "all-custom" })).toBe(true);
+    const srv = fakeServer({ headersDelayMs: 200, frames: okFrames("late but fine") });
+    const ev = await collect(new ChatCompletionsAdapter().stream(request(M(srv.url), [userMsg("hi")], { limits: customLimits({ idle: 60 }) })));
+    const text = ev.filter((e: any) => e.type === "text_delta").map((e: any) => e.text).join("");
+    expect(text).toBe("late but fine");
   });
 
   // (b) No headers at all: the queue-wait limit gives a clear error.
