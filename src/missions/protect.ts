@@ -4,6 +4,8 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Tool, ToolContext, ToolOutput } from "../core/types.ts";
+import { parsePatch, type PatchOp } from "../tools/apply-patch.ts";
+import { resolvePath } from "../tools/util.ts";
 import { checkFeaturesJson, checkValidationState, missionsRoot, PROTECTED_MISSION_FILES } from "./store.ts";
 
 export type AgentRole = "orchestrator" | "worker" | "other";
@@ -30,9 +32,13 @@ function missionFileOf(cand: string, roots: string[]): string | null {
   return null;
 }
 
+/** Windows and macOS file systems ignore letter case; Linux does not. */
+const foldCase = process.platform === "win32" || process.platform === "darwin";
+const sameName = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+
 /** Reason a path may not be used, or null when it may. */
 export function checkMissionPath(p: string, cwd: string, role: AgentRole, op: "read" | "write"): string | null {
-  const given = resolve(cwd, p);
+  const given = resolvePath(p, cwd);
   const real = realOf(given);
   if (real === UNRESOLVABLE) return `Refused: ${p} is a symlink that cannot be resolved.`;
   const root = missionsRoot();
@@ -41,8 +47,9 @@ export function checkMissionPath(p: string, cwd: string, role: AgentRole, op: "r
   for (const cand of new Set([given, real])) {
     const f = missionFileOf(cand, roots);
     if (!f) continue;
-    if (PROTECTED_MISSION_FILES.includes(f)) return `Refused: ${f} belongs to the mission system; no agent may read or write it with tools.`;
-    if (f === "features.json" && op === "write" && role === "worker") {
+    const protectedName = PROTECTED_MISSION_FILES.find((n) => sameName(n, f));
+    if (protectedName) return `Refused: ${f} belongs to the mission system; no agent may read or write it with tools.`;
+    if (sameName(f, "features.json") && op === "write" && role === "worker") {
       return "Refused: features.json belongs to the orchestrator. Workers report only through EndFeatureRun.";
     }
   }
@@ -50,13 +57,15 @@ export function checkMissionPath(p: string, cwd: string, role: AgentRole, op: "r
 }
 
 const isMissionJson = (p: string, cwd: string): "features.json" | "validation-state.json" | null => {
-  const given = resolve(cwd, p);
+  const given = resolvePath(p, cwd);
   const real = realOf(given);
   const roots = [resolve(missionsRoot())];
   try { roots.push(realpathSync(missionsRoot())); } catch { /* none */ }
   for (const cand of new Set([given, typeof real === "string" ? real : given])) {
     const f = missionFileOf(cand, roots);
-    if (f === "features.json" || f === "validation-state.json") return f;
+    if (!f) continue;
+    if (sameName(f, "features.json")) return "features.json";
+    if (sameName(f, "validation-state.json")) return "validation-state.json";
   }
   return null;
 };
@@ -98,6 +107,16 @@ export function protectTools(tools: Tool[], opts: ProtectOptions): Tool[] {
           const out = await inner(input, ctx);
           return { ...out, content: filterProtectedLines(out.content, ctx.cwd) };
         } };
+      case "ApplyPatch":
+        return { ...t, async run(input, ctx) {
+          let ops: PatchOp[];
+          try { ops = parsePatch(typeof input.input === "string" ? input.input : ""); } catch { return inner(input, ctx); }
+          for (const op of ops) {
+            const why = checkMissionPath(op.path, ctx.cwd, opts.role, "write");
+            if (why) return refuse(why);
+          }
+          return guardedPatchWrite(inner, input, ctx, ops, opts);
+        } };
       case "Execute":
         return { ...t, async run(input, ctx) {
           const cmd = typeof input.command === "string" ? input.command : "";
@@ -127,7 +146,7 @@ function filterProtectedLines(text: string, cwd: string): string {
 }
 
 async function guardedJsonWrite(inner: Tool["run"], input: Record<string, unknown>, ctx: ToolContext, kind: "features.json" | "validation-state.json", opts: ProtectOptions): Promise<ToolOutput> {
-  const file = resolve(ctx.cwd, String(input.path));
+  const file = resolvePath(String(input.path), ctx.cwd);
   const existed = existsSync(file);
   const before = existed ? readFileSync(file) : undefined;
   const out = await inner(input, ctx);
@@ -140,4 +159,58 @@ async function guardedJsonWrite(inner: Tool["run"], input: Record<string, unknow
   }
   if (kind === "features.json") opts.onFeaturesWritten?.();
   return out;
+}
+
+/**
+ * ApplyPatch may touch features.json or validation-state.json. After it runs, every such file is checked; when
+ * one is invalid or was deleted, every file the patch touched is put back exactly as it was.
+ */
+async function guardedPatchWrite(inner: Tool["run"], input: Record<string, unknown>, ctx: ToolContext, ops: PatchOp[], opts: ProtectOptions): Promise<ToolOutput> {
+  const snap = ops.map((op) => {
+    const abs = resolvePath(op.path, ctx.cwd);
+    let before: Buffer | undefined;
+    try { before = readFileSync(abs); } catch { before = undefined; }
+    return { abs, before, kind: isMissionJson(op.path, ctx.cwd) };
+  });
+  if (!snap.some((s) => s.kind)) return inner(input, ctx);
+  const out = await inner(input, ctx);
+  if (out.isError) {
+    // The inner tool can fail after it wrote some files ("Patch partly applied: ..."). Put back every file
+    // whose bytes changed. An error before any write leaves everything as it was and returns unchanged.
+    const changed = snap.filter((s) => {
+      let now: Buffer | undefined;
+      try { now = readFileSync(s.abs); } catch { now = undefined; }
+      if (s.before === undefined) return now !== undefined;
+      return now === undefined || !now.equals(s.before);
+    });
+    if (!changed.length) return out;
+    putBack(changed);
+    return { ...out, content: `${out.content}\nThe files the patch had changed were put back as they were.` };
+  }
+  let wroteFeatures = false;
+  for (const s of snap) {
+    if (!s.kind) continue;
+    let err: string | null;
+    if (!existsSync(s.abs)) {
+      err = `Refused: the patch deleted ${basename(s.abs)}, which must stay in place.`;
+    } else {
+      const text = (() => { try { return readFileSync(s.abs, "utf8"); } catch { return ""; } })();
+      err = s.kind === "features.json" ? checkFeaturesJson(text) : checkValidationState(text);
+    }
+    if (err) {
+      putBack(snap);
+      return refuse(`${err}\nThe patch was refused and every file it touched was left as it was.`);
+    }
+    if (s.kind === "features.json") wroteFeatures = true;
+  }
+  if (wroteFeatures) opts.onFeaturesWritten?.();
+  return out;
+}
+
+/** Writes each snapshot's bytes back, or removes files that did not exist before. */
+function putBack(files: { abs: string; before: Buffer | undefined }[]): void {
+  for (const f of files) {
+    if (f.before !== undefined) writeFileSync(f.abs, f.before);
+    else rmSync(f.abs, { force: true });
+  }
 }
