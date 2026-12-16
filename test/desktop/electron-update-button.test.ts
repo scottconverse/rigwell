@@ -52,13 +52,16 @@ maybe("Update button", () => {
   const check = () => page.evaluate(() => (window as any).rigwell.updates.check());
   const show = (state: unknown) => app.evaluate(({ BrowserWindow }: any, s: unknown) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send("updates:state", s); }, state);
 
-  test("no update shows no button", async () => {
+  test("no update keeps the Update button in the title bar", async () => {
     version = "0.0.1";
     expect((await check()).phase).toBe("idle");
-    expect(await button().count()).toBe(0);
+    await button().getByText("Updates").waitFor({ timeout: 10_000 });
+    await button().click();
+    await page.waitForFunction(() => document.querySelector(".update-button")?.getAttribute("title")?.includes("up to date"), undefined, { timeout: 10_000 });
+    expect(await button().isVisible()).toBe(true);
   });
 
-  test("a new version shows the button, and a click runs the download path", async () => {
+  test("a new version changes the button, and a click runs the download path", async () => {
     version = "99.0.0";
     expect((await check()).phase).toBe("available");
     await button().getByText("Update available").waitFor({ timeout: 10_000 });
@@ -68,7 +71,7 @@ maybe("Update button", () => {
       await button().getByText("Update refused").waitFor({ timeout: 15_000 });
       expect(await button().getAttribute("title")).toContain("try again");
     } else {
-      await button().waitFor({ state: "detached", timeout: 15_000 });
+      await button().getByText("Updates").waitFor({ timeout: 15_000 });
       const opened = await app.evaluate(() => (globalThis as any).opened);
       expect(opened).toEqual([new URL("update.bin", feed.url).toString()]);
     }
@@ -85,5 +88,17 @@ maybe("Update button", () => {
     await show({ phase: "error", version: "99.0.0", message: "connection lost" });
     await button().getByText("Update failed").waitFor({ timeout: 5_000 });
     expect(await button().getAttribute("title")).toContain("connection lost");
+  });
+
+  test("a build with no update feed says so instead of claiming it is up to date", async () => {
+    // Return the controller to idle on every platform before removing the feed.
+    version = "0.0.1";
+    await check();
+    await app.evaluate(() => { delete process.env.RIGWELL_UPDATE_URL; });
+    await page.evaluate(() => (window as any).rigwell.settings.update({ updateFeedUrl: "" }));
+    await show({ phase: "idle" });
+    await button().click();
+    await page.waitForFunction(() => document.querySelector(".update-button")?.getAttribute("title")?.includes("No update feed"), undefined, { timeout: 10_000 });
+    await button().getByText("Updates").waitFor({ timeout: 5_000 });
   });
 });

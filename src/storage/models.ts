@@ -15,6 +15,8 @@ export interface ModelProblem {
 
 export interface ModelInfo {
   id: string;
+  /** The API model name, including its variant or version tag (for example `...:2026-01-cloud`). */
+  model: string;
   displayName: string;
   shortDisplayName: string;
   modelProvider: ProviderKind;
@@ -218,15 +220,41 @@ export function findModel(models: ModelConfig[], id: string): ModelConfig | unde
   return models.find((m) => m.id === id) ?? models.find((m) => `custom:${m.model}` === id);
 }
 
+/**
+ * Deployment words that say where or when a model runs, not which model version it is.
+ * The version itself is kept, so `...:2026-01-cloud` reads as `... 2026-01` and `...:latest` adds nothing.
+ */
+const NON_VERSION_TAGS = new Set(["latest", "cloud", "serverless", "default", "stable", "prod", "production"]);
+
+/** The version or variant part of an API model name (`vendor/model:2026-01-cloud` -> `2026-01`). */
+export function modelVersionTag(model: string): string | undefined {
+  const tag = model.slice(model.lastIndexOf(":") + 1).trim();
+  if (!tag || tag === model) return undefined;
+  const words = tag.split("-");
+  while (words.length > 1 && NON_VERSION_TAGS.has(words[words.length - 1]!.toLowerCase())) words.pop();
+  const version = words.join("-");
+  if (!version || NON_VERSION_TAGS.has(version.toLowerCase())) return undefined;
+  return version;
+}
+
+/** `Acme Chat` + `acme-chat:2026-01-cloud` -> `Acme Chat 2026-01`. */
+export function modelLabel(displayName: string, model: string): string {
+  const tag = modelVersionTag(model);
+  if (!tag || displayName.toLowerCase().includes(tag.toLowerCase())) return displayName;
+  return `${displayName} ${tag}`;
+}
+
 export function listModelInfo(models: ModelConfig[]): ModelInfo[] {
   return models.map((m) => {
     const def: ReasoningEffort = m.reasoningEffort ?? "off";
     const supported: ReasoningEffort[] = ["off", "low", "medium", "high"];
     if (!supported.includes(def)) supported.push(def);
+    const label = modelLabel(m.displayName, m.model);
     return {
       id: m.id,
-      displayName: m.displayName,
-      shortDisplayName: m.displayName,
+      model: m.model,
+      displayName: label,
+      shortDisplayName: label,
       modelProvider: m.provider,
       supportedReasoningEfforts: supported,
       defaultReasoningEffort: def,

@@ -9,6 +9,14 @@ export interface Recording {
   cancel(): void;
 }
 
+/** What the microphone button does on its first click: record, install the built-in engine, or explain the setup. */
+export function dictationFirstStep(status: { ready: boolean; canDownload?: boolean }): "record" | "download" | "explain" {
+  // The built-in engine reports ready before its one-time download, so check for that first.
+  if (status.canDownload) return "download";
+  if (status.ready) return "record";
+  return "explain";
+}
+
 export async function startRecording(): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("This computer has no microphone API available.");
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e) => { throw new Error(`The microphone could not be opened: ${(e as Error).message}`); });

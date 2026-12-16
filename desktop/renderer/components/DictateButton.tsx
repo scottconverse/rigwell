@@ -1,10 +1,10 @@
-// Microphone button of the composer (voice dictation, Ctrl+Shift+D). Offline first: with no backend configured the button
-// explains how to enable one instead of recording.
+// Microphone button of the composer (voice dictation, Ctrl+Shift+D). Offline first: the built-in engine downloads once
+// on the first click; any other unconfigured backend explains how to enable one instead of recording.
 import { useEffect, useRef, useState } from "react";
-import { startRecording, type Recording } from "../lib/dictation.ts";
+import { dictationFirstStep, startRecording, type Recording } from "../lib/dictation.ts";
 import { bridge } from "../lib/rpc.ts";
 
-type Phase = "idle" | "recording" | "working";
+type Phase = "idle" | "recording" | "preparing" | "working";
 
 export function DictateButton({ onText, disabled, shortcut }: { onText(text: string): void; disabled?: boolean; shortcut?: boolean }) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -12,7 +12,7 @@ export function DictateButton({ onText, disabled, shortcut }: { onText(text: str
   const rec = useRef<Recording | null>(null);
 
   const toggle = async () => {
-    if (phase === "working") return;
+    if (phase === "working" || phase === "preparing") return;
     if (phase === "recording") {
       setPhase("working");
       try {
@@ -25,9 +25,17 @@ export function DictateButton({ onText, disabled, shortcut }: { onText(text: str
       return;
     }
     setNote(null);
-    const st = await bridge().dictation.status();
-    if (!st.ready) { setNote({ text: st.message, help: true }); return; }
-    try { rec.current = await startRecording(); setPhase("recording"); if (st.remote) setNote({ text: st.message }); } catch (e) { setNote({ text: (e as Error).message }); }
+    let st = await bridge().dictation.status().catch((e: Error) => { setNote({ text: e.message }); setPhase("idle"); return undefined; });
+    if (!st) return;
+    if (dictationFirstStep(st) === "download") {
+      setPhase("preparing");
+      setNote({ text: "Setting up the built-in speech engine. This downloads about 18 MB once." });
+      try { st = await bridge().dictation.download(); }
+      catch (e) { setNote({ text: (e as Error).message }); setPhase("idle"); return; }
+      setNote(null);
+    }
+    if (!st.ready) { setNote({ text: st.message, help: true }); setPhase("idle"); return; }
+    try { rec.current = await startRecording(); setPhase("recording"); if (st.remote) setNote({ text: st.message }); } catch (e) { setNote({ text: (e as Error).message }); setPhase("idle"); }
   };
 
   const toggleRef = useRef(toggle);
@@ -42,9 +50,9 @@ export function DictateButton({ onText, disabled, shortcut }: { onText(text: str
 
   return (
     <div className="chip-wrap">
-      <button className={phase === "recording" ? "chip rec" : "chip"} aria-label={phase === "recording" ? "Stop dictation" : "Dictate"} aria-pressed={phase === "recording"} disabled={disabled || phase === "working"}
+      <button className={phase === "recording" ? "chip rec" : "chip"} aria-label={phase === "recording" ? "Stop dictation" : phase === "preparing" ? "Setting up dictation" : "Dictate"} aria-pressed={phase === "recording"} disabled={disabled || phase === "working" || phase === "preparing"}
         title="Voice dictation (Ctrl+Shift+D)" onClick={() => void toggle()}>
-        {phase === "recording" ? "Stop" : phase === "working" ? "Listening..." : "Dictate"}
+        {phase === "recording" ? "Stop" : phase === "preparing" ? "Setting up..." : phase === "working" ? "Listening..." : "Dictate"}
       </button>
       {note && (
         <div className="menu note" role="status" aria-label="Dictation">

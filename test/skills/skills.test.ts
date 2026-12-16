@@ -27,6 +27,9 @@ test("parse: valid, invalid name, empty body, bad schema, kv fallback, tools ali
   expect(bad).toMatchObject({ status: "disabled", description: "" });
   const kv = parseSkillFile("/x", `---\nname: kv\ndescription: has: colon: here: [oops\n---\n${BODY}`, "project-dir");
   expect(kv.name).toBe("kv");
+  // A real YAML parser is needed for folded descriptions and nested metadata (the desktop app used to fall back to key:value).
+  const folded = parseSkillFile("/x", `---\nname: folded\ndescription: >\n  First line\n  second line\nmetadata:\n  owner: example\n---\n${BODY}`, "project-dir");
+  expect(folded).toMatchObject({ name: "folded", status: "enabled", description: "First line second line" });
   const v = parseSkillFile("/x", `---\nname: a\ndescription: d\nversion: nope\ntools: Read\n---\n${BODY}`, "project-dir");
   expect(v.version).toBeUndefined();
   expect(v.allowedTools).toEqual(["Read"]);

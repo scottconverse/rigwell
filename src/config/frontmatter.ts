@@ -1,4 +1,6 @@
 // Markdown + YAML frontmatter parsing shared by skills and custom agents (spec §5.8 parsing rules).
+import { load as parseYaml } from "js-yaml";
+
 export interface Frontmatter {
   /** Parsed metadata; null when there was no frontmatter or it could not be parsed at all. */
   data: Record<string, unknown> | null;
@@ -28,7 +30,9 @@ export function parseFrontmatter(src: string): Frontmatter {
   const raw = m[1];
   const body = text.slice(m[0].length);
   try {
-    const y = (Bun as any).YAML.parse(raw);
+    // YAML is parsed in the daemon (Bun) and in the desktop main process (Electron's Node), so use a runtime-neutral
+    // parser rather than Bun.YAML, which does not exist in Electron.
+    const y = parseYaml(raw);
     if (y && typeof y === "object" && !Array.isArray(y)) return { data: y as Record<string, unknown>, broken: false, body };
     if (y == null) return { data: {}, broken: false, body };
   } catch { /* fall through */ }

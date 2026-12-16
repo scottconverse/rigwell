@@ -74,6 +74,8 @@ export interface SoundSettings {
 }
 
 export interface DesktopSettings {
+  /** One-time settings migrations (currently the built-in dictation default). */
+  settingsRevision?: number;
   keepAwakeEnabled: boolean;
   desktopAutoUpdateEnabled: boolean;
   /** Base URL of the update feed (see update-feed.ts). Empty means no feed. */
@@ -103,7 +105,10 @@ export interface DesktopSettings {
 
 export const DEFAULT_STARTUP_BACKGROUND = { dark: "#161413", light: "#f2f0f0" };
 
+export const SETTINGS_REVISION = 1;
+
 export const DEFAULT_SETTINGS: DesktopSettings = {
+  settingsRevision: SETTINGS_REVISION,
   keepAwakeEnabled: false,
   desktopAutoUpdateEnabled: true,
   updateFeedUrl: RELEASE_FEED_URL,
@@ -146,13 +151,15 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** Fixes values that would break the UI (bad colors, out-of-range numbers) and falls back to defaults. */
 export function sanitize(s: DesktopSettings): DesktopSettings {
+  const revision = Number(s.settingsRevision);
+  s.settingsRevision = Number.isFinite(revision) && revision >= 0 ? Math.floor(revision) : 0;
   const a = s.appearance;
   if (!["system", "light", "dark"].includes(a.theme)) a.theme = "system";
   for (const k of ["dark", "light"] as const) if (!HEX.test(a.startupBackground[k])) a.startupBackground[k] = DEFAULT_STARTUP_BACKGROUND[k];
   s.sounds.soundVolume = Math.min(100, Math.max(0, Math.round(Number(s.sounds.soundVolume) || 0)));
   if (!["always", "focused", "unfocused"].includes(s.sounds.soundFocusMode)) s.sounds.soundFocusMode = "always";
   if (!["off", "quiet"].includes(s.sounds.subagentSounds)) s.sounds.subagentSounds = "off";
-  if (!["off", "command", "remote", "whistle"].includes(s.dictation.backend)) s.dictation.backend = "off";
+  if (!["off", "command", "remote", "whistle"].includes(s.dictation.backend)) s.dictation.backend = "whistle";
   for (const k of ["command", "model", "language", "remoteEndpoint", "remoteApiKeyEnv"] as const) if (typeof s.dictation[k] !== "string") s.dictation[k] = "";
   s.sidebarHidden = s.sidebarHidden === true;
   s.tileState = sanitizeTileState(s.tileState);
@@ -162,15 +169,25 @@ export function sanitize(s: DesktopSettings): DesktopSettings {
 export const settingsPath = (home: string) => join(home, "desktop-settings.json");
 
 export function loadDesktopSettings(home: string): DesktopSettings {
-  // A brand-new install starts with the built-in offline engine; an existing install keeps whatever it has.
-  // "Existing" includes an upgrade that already has the daemon's settings.json but no desktop settings file: that user
-  // had the old default "off", so the microphone is not switched on by surprise.
-  const isNew = !existsSync(settingsPath(home)) && !existsSync(join(home, "settings.json"));
+  const file = settingsPath(home);
+  const hasDesktopFile = existsSync(file);
   let raw: unknown;
-  try { raw = JSON.parse(readFileSync(settingsPath(home), "utf8")); } catch { raw = undefined; }
-  const base = structuredClone(DEFAULT_SETTINGS);
-  if (isNew) base.dictation = { ...base.dictation, backend: "whistle" };
-  return sanitize(merge(base, raw));
+  let readable = false;
+  try { raw = JSON.parse(readFileSync(file, "utf8")); readable = true; } catch { raw = undefined; }
+  // The merge fills a missing revision from the defaults, so remember what the file actually stored.
+  const storedRevision = isObj(raw) && Number.isFinite(Number(raw.settingsRevision)) ? Number(raw.settingsRevision) : 0;
+  const settings = sanitize(merge(structuredClone(DEFAULT_SETTINGS), raw));
+  if (storedRevision < SETTINGS_REVISION) {
+    // Before this revision dictation was an opt-in setting. Turn on the built-in engine for installs that never
+    // configured another backend, and remember the migration so a later explicit "Off" is kept.
+    const d = settings.dictation;
+    if (d.backend === "off" || (d.backend === "command" && !d.command.trim()) || (d.backend === "remote" && !d.remoteEndpoint.trim())) d.backend = "whistle";
+    settings.settingsRevision = SETTINGS_REVISION;
+    if (readable || (!hasDesktopFile && existsSync(join(home, "settings.json")))) {
+      try { saveDesktopSettings(home, settings); } catch { /* read-only home: keep the in-memory migration */ }
+    }
+  }
+  return settings;
 }
 
 export function saveDesktopSettings(home: string, s: DesktopSettings) {

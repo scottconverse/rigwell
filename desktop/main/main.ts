@@ -468,9 +468,12 @@ function registerIpc() {
   ipcMain.handle("org:managed", guard(() => readOrgManaged()));
   ipcMain.handle("tray:refresh", guard(() => { updateTray(); }));
   ipcMain.handle("dictation:status", guard(() => dictationStatus(settings.dictation, process.env, HOME)));
+  let whistleDownload: Promise<unknown> | undefined;
   ipcMain.handle("dictation:download", guard(async () => {
-    // Explicit user action from Settings > Voice dictation. Verifies before anything is run.
-    try { await ensureWhistleAssets(HOME); }
+    // Explicit user action from the microphone button or Settings > Voice dictation. Verifies before anything is run.
+    // A second click joins the download already in progress instead of starting another one.
+    whistleDownload ??= ensureWhistleAssets(HOME).finally(() => { whistleDownload = undefined; });
+    try { await whistleDownload; }
     catch (e) { throw new Error(e instanceof WhistleError ? e.message : `Whistle could not be downloaded: ${(e as Error).message}`); }
     return dictationStatus(settings.dictation, process.env, HOME);
   }));
@@ -528,7 +531,11 @@ function registerIpc() {
 
 function registerUpdateIpc() {
   ipcMain.handle("updates:state", guard(() => updates.state));
-  ipcMain.handle("updates:check", guard(async () => { await updates.check(); return updates.state; }));
+  ipcMain.handle("updates:check", guard(async () => {
+    const result = await updates.check();
+    // The button needs the check outcome as well as the state, because a failed or unavailable check leaves the state idle.
+    return { ...updates.state, check: result.status, checkMessage: result.status === "error" || result.status === "no-feed" ? describeCheck(result) : undefined };
+  }));
   ipcMain.handle("updates:download", guard(() => downloadUpdate()));
   ipcMain.handle("updates:install", guard(() => installUpdate()));
 }
@@ -755,7 +762,10 @@ async function boot() {
   buildMenu();
   updateTray();
   applyKeepAwake();
-  if (app.isPackaged && settings.desktopAutoUpdateEnabled && feedUrl()) setTimeout(() => void runUpdateCheck(false), 15_000).unref();
+  if (app.isPackaged && settings.desktopAutoUpdateEnabled && feedUrl()) {
+    setTimeout(() => void runUpdateCheck(false), 15_000).unref();
+    setInterval(() => void runUpdateCheck(false), 4 * 60 * 60_000).unref();
+  }
   createWindow(process.argv.find((a) => a.startsWith("--route="))?.slice(8) ?? "/");
   try { await supervisor.start(); } catch (e) {
     status("failed", (e as Error).message);

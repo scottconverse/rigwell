@@ -23,6 +23,27 @@ test("resolves ids, env expansion (process env wins over settings.env), headers"
   expect(info).toMatchObject({ id: "custom:Fake-Claude-0", isCustom: true, modelProvider: "anthropic", defaultReasoningEffort: "low" });
 });
 
+test("displayed model names keep the version or variant tag from the API model name", () => {
+  const settings: RigwellSettings = {
+    customModels: [
+      { ...base, model: "fake-chat:2026-01-cloud", displayName: "Fake Chat" },
+      { ...base, model: "fake-chat:2025-11-cloud", displayName: "Fake Chat" },
+      { ...base, model: "fake-small:27b-q6_K", displayName: "Fake Small" },
+      { ...base, model: "fake-mini:latest", displayName: "Fake Mini" },
+      { ...base, model: "no-tag", displayName: "No Tag" },
+    ],
+  };
+  const info = listModelInfo(resolveModels(settings));
+  expect(info.map((m) => m.displayName)).toEqual([
+    "Fake Chat 2026-01",
+    "Fake Chat 2025-11",
+    "Fake Small 27b-q6_K",
+    "Fake Mini",
+    "No Tag",
+  ]);
+  expect(info[0]).toMatchObject({ model: "fake-chat:2026-01-cloud", shortDisplayName: "Fake Chat 2026-01" });
+});
+
 test("invalid entries are skipped with problems; indexes stay positional", () => {
   const s: RigwellSettings = {
     customModels: [

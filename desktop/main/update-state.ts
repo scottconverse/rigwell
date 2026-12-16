@@ -32,7 +32,11 @@ export class UpdateController {
     const result = await this.deps.check();
     if (this.current.phase === "downloading" || this.current.phase === "ready") return result;
     if (result.status === "available") { this.offer = result; this.set({ phase: "available", version: result.version }); }
-    else if (result.status !== "error") { this.offer = undefined; this.set({ phase: "idle" }); }
+    else if (result.status !== "error") {
+      this.offer = undefined;
+      // Do not republish an idle state that is already showing, so a check result can report its own message.
+      if (this.current.phase !== "idle") this.set({ phase: "idle" });
+    }
     return result;
   }
 
@@ -59,13 +63,13 @@ export class UpdateController {
   }
 }
 
-/** The words on the Update button. No button in the idle phase. */
-export function updateButtonLabel(state: UpdateState): string | undefined {
+/** The words on the Update button. It stays in the title bar in every phase, including idle. */
+export function updateButtonLabel(state: UpdateState): string {
   switch (state.phase) {
     case "available": return "Update available";
     case "downloading": return state.percent === undefined ? "Downloading" : `Downloading ${state.percent}%`;
     case "ready": return "Restart to install";
     case "error": return state.refused ? "Update refused" : "Update failed";
-    default: return undefined;
+    default: return "Updates";
   }
 }

@@ -109,8 +109,10 @@ maybe("desktop app: wave 4 features", () => {
     fake?.stop(); idp?.stop();
   });
 
-  test("dictation: the button explains how to enable it, then a fake backend turns a recording into text", async () => {
+  test("dictation: an explicitly disabled backend explains the setup, then a fake backend turns a recording into text", async () => {
     await page.locator(".home .composer[data-ready=true]").waitFor({ timeout: 30_000 });
+    // Keep the built-in engine out of this test: it would download about 18 MB.
+    await page.evaluate(() => (window as any).rigwell.settings.update({ settingsRevision: 1, dictation: { backend: "off" } }));
     await why("first dictation click", () => page.getByRole("button", { name: "Dictate", exact: true }).click());
     const note = page.getByRole("status", { name: "Dictation" });
     await note.waitFor({ timeout: 10_000 });

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodeWav, resample } from "../../desktop/renderer/lib/wav.ts";
-import { loadDesktopSettings, settingsPath } from "../../desktop/main/settings.ts";
+import { loadDesktopSettings, saveDesktopSettings, settingsPath } from "../../desktop/main/settings.ts";
 import {
   assetPresent, ensureWhistleAssets, MAX_PIECE_SECONDS, parseWhistleOutput, platformKey,
   splitWav, transcribeWhistle, verifyAsset, WHISTLE_MODEL, type PinnedAsset,
@@ -95,23 +95,33 @@ describe("settings default", () => {
   test("a new settings file starts with Whistle", () => {
     expect(loadDesktopSettings(tempHome()).dictation.backend).toBe("whistle");
   });
-  test("an existing file keeps its chosen backend", () => {
+  test("an old file that never configured a backend is upgraded to Whistle", () => {
     const home = tempHome();
     writeFileSync(settingsPath(home), JSON.stringify({ dictation: { backend: "off" } }));
+    const settings = loadDesktopSettings(home);
+    expect(settings.dictation.backend).toBe("whistle");
+    expect(settings.settingsRevision).toBe(1);
+    // The migration is remembered, so a later explicit Off survives the next launch.
+    saveDesktopSettings(home, { ...settings, dictation: { ...settings.dictation, backend: "off" } });
     expect(loadDesktopSettings(home).dictation.backend).toBe("off");
-    const other = tempHome();
-    writeFileSync(settingsPath(other), JSON.stringify({ dictation: { backend: "remote", remoteEndpoint: "https://example.test/v1" } }));
-    expect(loadDesktopSettings(other).dictation.backend).toBe("remote");
   });
-  test("a file from before dictation existed stays off rather than turning the microphone on", () => {
+  test("an old empty command backend is upgraded, and a configured remote backend is kept", () => {
+    const empty = tempHome();
+    writeFileSync(settingsPath(empty), JSON.stringify({ dictation: { backend: "command", command: "" } }));
+    expect(loadDesktopSettings(empty).dictation.backend).toBe("whistle");
+    const remote = tempHome();
+    writeFileSync(settingsPath(remote), JSON.stringify({ dictation: { backend: "remote", remoteEndpoint: "https://example.test/v1" } }));
+    expect(loadDesktopSettings(remote).dictation.backend).toBe("remote");
+  });
+  test("a file from before dictation existed gets Whistle", () => {
     const home = tempHome();
     writeFileSync(settingsPath(home), JSON.stringify({ locale: "en" }));
-    expect(loadDesktopSettings(home).dictation.backend).toBe("off");
+    expect(loadDesktopSettings(home).dictation.backend).toBe("whistle");
   });
-  test("an upgrade that already has the daemon settings but no desktop file stays off", () => {
+  test("an upgrade that already has the daemon settings but no desktop file gets Whistle", () => {
     const home = tempHome();
     writeFileSync(join(home, "settings.json"), JSON.stringify({ customModels: [] }));
-    expect(loadDesktopSettings(home).dictation.backend).toBe("off");
+    expect(loadDesktopSettings(home).dictation.backend).toBe("whistle");
   });
 });
 

@@ -12,11 +12,14 @@ function setup(check: UpdateCheck, fetch: (progress: (percent: number) => void) 
   return { c, seen, box };
 }
 
-test("no update keeps the button hidden", async () => {
-  const { c } = setup({ status: "up-to-date", version: "1.0.0" }, async () => ({ kind: "handed-off" }));
+test("no update keeps the button in its idle state", async () => {
+  const { c, seen } = setup({ status: "up-to-date", version: "1.0.0" }, async () => ({ kind: "handed-off" }));
+  await c.check();
   await c.check();
   expect(c.state.phase).toBe("idle");
-  expect(updateButtonLabel(c.state)).toBeUndefined();
+  expect(updateButtonLabel(c.state)).toBe("Updates");
+  // The window already shows idle, so a repeated up-to-date check has nothing to publish.
+  expect(seen).toEqual([]);
 });
 
 test("available, downloading, then restart waits for the click", async () => {

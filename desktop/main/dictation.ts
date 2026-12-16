@@ -1,9 +1,9 @@
-// Voice dictation backends (owner approved, spec 1 approval list). Offline first: the default is no backend, and the
-// composer's microphone button then explains how to enable one. Audio never leaves the machine unless the user sets a
-// remote endpoint themselves. No Electron imports: runs in the main process and under Bun in tests.
+// Voice dictation backends (owner approved, spec 1 approval list). Offline first: the built-in Whistle engine is the
+// default and is downloaded on first use. Audio never leaves the machine unless the user sets a remote endpoint
+// themselves. No Electron imports: runs in the main process and under Bun in tests.
 //
 // Backends (desktop setting `dictation`):
-//   off      nothing is configured (default).
+//   off      the microphone button explains how to enable dictation.
 //   command  a local speech-to-text program. `command` is the program and its arguments, split like a shell line (quotes
 //            allowed, no shell is used). `{file}` is replaced by the path of a 16 kHz mono WAV file and `{dir}` by a
 //            private temp folder. The transcript is the program's standard output. For the Python `whisper` CLI (which
@@ -30,7 +30,7 @@ export interface DictationSettings {
   remoteEndpoint: string;
   remoteApiKeyEnv: string;
 }
-export const DEFAULT_DICTATION: DictationSettings = { backend: "off", command: "", model: "", language: "", remoteEndpoint: "", remoteApiKeyEnv: "" };
+export const DEFAULT_DICTATION: DictationSettings = { backend: "whistle", command: "", model: "", language: "", remoteEndpoint: "", remoteApiKeyEnv: "" };
 
 export class DictationError extends Error {
   constructor(message: string, readonly code: "not-configured" | "failed" | "empty") { super(message); }

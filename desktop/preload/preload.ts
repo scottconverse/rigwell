@@ -79,7 +79,7 @@ const api = {
   app: { info: (): Promise<any> => ipcRenderer.invoke("app:info"), testSound: (kind: "awaiting" | "completion"): Promise<boolean> => ipcRenderer.invoke("alerts:test", kind) },
   updates: {
     state: (): Promise<import("../main/update-state.ts").UpdateState> => ipcRenderer.invoke("updates:state"),
-    check: (): Promise<import("../main/update-state.ts").UpdateState> => ipcRenderer.invoke("updates:check"),
+    check: (): Promise<import("../main/update-state.ts").UpdateState & { check?: import("../main/update-feed.ts").UpdateCheck["status"]; checkMessage?: string }> => ipcRenderer.invoke("updates:check"),
     download: (): Promise<import("../main/update-state.ts").UpdateState> => ipcRenderer.invoke("updates:download"),
     install: (): Promise<import("../main/update-state.ts").UpdateState> => ipcRenderer.invoke("updates:install"),
     onState: (cb: Cb<import("../main/update-state.ts").UpdateState>) => on("updates:state", cb),

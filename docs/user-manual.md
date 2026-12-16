@@ -198,9 +198,9 @@ Hover over one of your own messages, or tab to it, to see three small buttons. `
 
 ### Voice dictation
 
-The microphone button in the message box turns speech into text (shortcut `Ctrl+Shift+D`). Open **Settings > Voice dictation** and choose **Whistle (built in, offline)** to use the speech-to-text engine that comes with Rigwell. It works offline. The first time you dictate, Rigwell downloads the engine and its model (about 18 MB) once; you can also press **Download now** on the same page and watch it finish. Pick a language or leave **Auto**. A recording longer than about 28 seconds is split into pieces and joined back into one transcript.
+The microphone button in the message box turns speech into text (shortcut `Ctrl+Shift+D`). **Whistle**, the speech-to-text engine built into Rigwell, is on by default and works offline. The first time you dictate, the button installs the engine and its model (about 18 MB) once, then starts recording. You can also press **Download now** on **Settings > Voice dictation** and watch it finish. Pick a language or leave **Auto**. A recording longer than about 28 seconds is split into pieces and joined back into one transcript.
 
-If you already use your own speech-to-text program, choose **Local command**; to send audio to a server, choose **Remote endpoint**. Both behave as before. New installs start with Whistle, and an existing settings file keeps whichever choice it already has.
+If you already use your own speech-to-text program, choose **Local command**; to send audio to a server, choose **Remote endpoint**. Choosing **Off** keeps the microphone button and its setup explanation. An existing install with no working backend is moved to Whistle once so dictation works without setup; after that, whatever you choose is kept.
 
 ### Workstreams
 
@@ -394,7 +394,7 @@ Implement request handlers for real user approval and questions when building a 
 
 Pause work before copying its data. Back up repositories and Rigwell profile data separately. Repositories contain code and branches; the profile contains sessions, definitions and other coordination data. Credential stores and official-client logins require their own recovery mechanisms and are not portable just because a profile folder is copied.
 
-When a new version is available, an `Update available` button shows at the top right of the window. Click it to download. The button shows `Downloading`, then `Restart to install`. Rigwell installs only after you click `Restart to install`. If the button shows `Update failed` or `Update refused`, point to it to read the reason, or click it to try again. File > Check for Updates runs the same steps.
+The `Updates` button stays at the top right of the window. Click it to check for a new version; while checking it reads `Checking...`, and when one is available it reads `Update available`. Click again to download. The button shows `Downloading`, then `Restart to install`. Rigwell installs only after you click `Restart to install`. If the button shows `Update failed` or `Update refused`, point to it to read the reason, or click it to try again. The app also checks again in the background every four hours. File > Check for Updates runs the same steps.
 
 Keep the previous installer and a profile backup before upgrading. A binary rollback does not undo data migrations or agent edits. Linux AppImage rollback restores the retained previous application after confirmation. Windows rollback reinstalls a retained signed installer; inspect the profile before resuming work. See [release updates](release-updates.md).
 

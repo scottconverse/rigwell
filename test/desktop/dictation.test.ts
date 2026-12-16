@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanTranscript, DEFAULT_DICTATION, dictationStatus, DictationError, splitCommand, transcribe, type DictationSettings } from "../../desktop/main/dictation.ts";
+import { dictationFirstStep } from "../../desktop/renderer/lib/dictation.ts";
 
 let dir: string, fakeStt: string, fakeWhisper: string;
 const WAV = Buffer.from("RIFF....WAVEfmt fake audio bytes");
@@ -89,10 +90,18 @@ describe("local command backend", () => {
   });
 });
 
-describe("off and remote", () => {
+describe("first use, off and remote", () => {
+  test("the built-in engine is the default, and the button installs it on first click", () => {
+    expect(DEFAULT_DICTATION.backend).toBe("whistle");
+    expect(dictationFirstStep({ ready: false, canDownload: true })).toBe("download");
+    expect(dictationFirstStep({ ready: true, canDownload: true })).toBe("download");
+    expect(dictationFirstStep({ ready: true })).toBe("record");
+    expect(dictationFirstStep({ ready: false })).toBe("explain");
+  });
   test("off: not configured, with the how-to text", async () => {
-    await expect(transcribe(WAV, DEFAULT_DICTATION)).rejects.toMatchObject({ code: "not-configured" });
-    expect(dictationStatus(DEFAULT_DICTATION, { PATH: "" })).toMatchObject({ ready: false, remote: false });
+    const off = cfg({ backend: "off" });
+    await expect(transcribe(WAV, off)).rejects.toMatchObject({ code: "not-configured" });
+    expect(dictationStatus(off, { PATH: "" })).toMatchObject({ ready: false, remote: false });
   });
   test("remote: multipart upload with a bearer token from the named environment variable", async () => {
     let seen: { auth: string | null; model: string; size: number } | undefined;
