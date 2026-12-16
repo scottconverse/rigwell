@@ -9,14 +9,20 @@
 //   bun run deskdive:fetch -- --sign    sign the staged Windows binary (needs RIGWELL_SIGN=civiccast)
 //
 // Pinning: bump VERSION and every digest together, from the release's SHA256SUMS.
+//
+// v0.2.0-rigwell.1 is built from upstream acabc64 plus four pull requests that are still open upstream
+// (37 scoped capture, 38 Dexter click completion, 40 configurable deadline, 42 GPU reporting). Without 38
+// every act call on an AMD box runs into the fixed 60 s deadline, so the stock v0.2.0 release is unusable
+// there. Move REPOSITORY back to lymvista/DeskDive when those land upstream. Only three targets are pinned:
+// Windows x64, Linux x64 and macOS arm64.
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const VERSION = "v0.2.0";
-const REPOSITORY = "lymvista/DeskDive";
+const VERSION = "v0.2.0-rigwell.1";
+const REPOSITORY = "scottconverse/DeskDive";
 const STAGE = path.resolve(import.meta.dir, "../desktop/build/stage/deskdive");
 
 interface Asset {
@@ -28,11 +34,9 @@ interface Asset {
 }
 
 const ASSETS: Asset[] = [
-  { target: "x86_64-pc-windows-msvc", file: "deskdive-x86_64-pc-windows-msvc.zip", archive: "zip", sha256: "07839b1f4daf89af3c54433199cb75aa98614dab1bc627297d283ec09cffc4dc", binary: "deskdive.exe" },
-  { target: "x86_64-unknown-linux-gnu", file: "deskdive-x86_64-unknown-linux-gnu.tar.gz", archive: "tar.gz", sha256: "d77d7b266f1df1806b992d9117a46d8fe3264861ad11ae7c17d39a49abf9e8d7", binary: "deskdive" },
-  { target: "aarch64-unknown-linux-gnu", file: "deskdive-aarch64-unknown-linux-gnu.tar.gz", archive: "tar.gz", sha256: "3245ad8b6583a930811116f63da3852c9cdec711f7fb67c860182db898baf3db", binary: "deskdive" },
-  { target: "x86_64-apple-darwin", file: "deskdive-x86_64-apple-darwin.tar.gz", archive: "tar.gz", sha256: "8bcbb7e44f5129c4c5af90068972d70e34acc48fa96226032d9e606c34e341d1", binary: "deskdive" },
-  { target: "aarch64-apple-darwin", file: "deskdive-aarch64-apple-darwin.tar.gz", archive: "tar.gz", sha256: "802743addebe9cde0065f05ea455c17839fce33777377797c88b1e26f228e141", binary: "deskdive" },
+  { target: "x86_64-pc-windows-msvc", file: "deskdive-x86_64-pc-windows-msvc.zip", archive: "zip", sha256: "40a5a9c7105d155d82885835de0a073b9844c8f293445c88a3b2d723e4f42f8d", binary: "deskdive.exe" },
+  { target: "x86_64-unknown-linux-gnu", file: "deskdive-x86_64-unknown-linux-gnu.tar.gz", archive: "tar.gz", sha256: "6d42aa3832825798b3fd5740bed3285d395dca38cf6603c7ce91575ee5426234", binary: "deskdive" },
+  { target: "aarch64-apple-darwin", file: "deskdive-aarch64-apple-darwin.tar.gz", archive: "tar.gz", sha256: "1967ddd1e755f0d5d0e32c0b8d2167caffb31c63c421e342899364f8de4a30e5", binary: "deskdive" },
 ];
 
 export function assetFor(platform: NodeJS.Platform, arch: string): Asset | undefined {

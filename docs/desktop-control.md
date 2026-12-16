@@ -43,10 +43,10 @@ the monitor list, the active window and the pointer.
 
 Two arguments are worth passing on every observe on a multi-monitor or high-DPI machine:
 
-- monitor_id, for example `\\.\DISPLAY7`, captured from the observation itself. Without it the capture
-  spans the whole virtual desktop, and a 5120x1440 frame squashed into the model's image budget is unreadable.
+- monitor_id, for example `\\.\DISPLAY7`, captured from the observation itself. The pinned build already
+  limits a capture with no arguments to the active monitor at 1280x720; pass this to read another monitor.
 - max_size [1280, 720]. Capture cost is the Windows cost, not the MCP cost: a scoped 1280x720 frame took
-  139 to 159 ms end to end through MCP, while a native 2560x1440 frame took 331 ms.
+  139 to 303 ms end to end through MCP, while a native 2560x1440 frame took 331 ms.
 
 Measured on an AMD Ryzen AI MAX+ 395 with the Radeon 8060S integrated GPU, Windows 11, two 2560x1440
 displays:
@@ -54,11 +54,15 @@ displays:
 | Call | Time |
 | --- | --- |
 | session_status round trip | 0.24 ms (0.38 ms p95) |
-| desktop_observe, scoped 1280x720 JPEG | 139 to 159 ms |
+| desktop_observe, scoped 1280x720 PNG | 139 to 303 ms, depending on screen content |
 | pointer move | 5.0 ms (5.9 ms p95) |
 | click at a known point, with OS verification | 75 ms (79 ms p95) |
 | click by query, grounding pass, warm | 1.5 s |
 | type 60 characters | 49 ms |
+
+The observe range is wide because the frame is a lossless PNG: an empty desktop compresses to about 200 KB
+in 139 ms, and a screen full of text and gradients took 303 ms at 336 KB. Capture is the whole cost on
+Windows; the MCP hop around it is a fraction of a millisecond.
 
 The click by query figure includes a grounding pass. Before the scoped-capture fix this machine aimed at the
 wrong key on a full-desktop frame, and the click path ran to the 60 s limit until the motor fix reported
@@ -93,9 +97,10 @@ A 35B-class mixture model resident on the integrated GPU took 509 ms per step wi
 1025 ms with thinking off, and 4791 ms with thinking on. The default 60 s deadline is reached by multi-step
 tasks on that hardware, so raise model_timeout_secs before reporting a slow first step.
 
-The measurements above come from a build carrying the upstream fixes in PRs 37, 38 and 40; the pinned v0.2.0
-predates them. Passing monitor_id and max_size on every observe avoids the capture defect that those PRs fix,
-and the configurable deadline only exists after PR 40, so a release pinned to v0.2.0 keeps the 60 s limit.
+The measurements above come from the build this repository pins: upstream v0.2.0 with four open pull requests
+applied (37, 38, 40 and 42). Scoped capture and model_timeout_secs are part of that binary, so the default
+capture already limits itself to the active monitor at 1280x720. Passing monitor_id and max_size is still the
+way to ask for a different monitor or a different size.
 
 ## What each platform gets
 
@@ -107,10 +112,10 @@ by the upstream test suite, but no measurement on that hardware is claimed here.
 | Windows 11, AMD (Ryzen AI MAX+ 395, Radeon 8060S) | Verified: GDI capture, SendInput, capture exclusion, OS click verification | Verified: Ollama on the integrated GPU | Reference path only; VLX is not supported on Windows AMD |
 | Windows 11, NVIDIA | Shipped, same backend | Shipped | Optional, not bundled; install separately |
 | Windows 10 | Shipped | Shipped | Optional, not bundled |
-| Linux with X11 | Shipped: same backends the Windows port mirrors | Shipped | Optional, not bundled |
-| Linux on AMD | Shipped | Shipped | Unverified on this build |
+| Linux with X11 | Shipped: binary built and doctor runs, capture not measured | Shipped | Optional, not bundled |
+| Linux on AMD | Shipped: doctor reports the AMD GPU, capture not measured | Shipped | Unverified on this build |
 | Linux on Wayland | Capture only | Not applicable | Not applicable |
-| macOS, Apple silicon | Shipped: no measurement claimed | Shipped | Not bundled |
+| macOS, Apple silicon | Shipped: binary built and doctor runs, capture not measured | Shipped | Not bundled |
 | CPU only | Shipped | Whatever model you point it at | Not applicable |
 
 Two claims this table deliberately does not make. The upstream 49 ms per step figure was measured on an
@@ -120,13 +125,18 @@ are a separate install with their own GPU requirements.
 
 ## Building a release that carries it
 
-The binary is not committed. bun run deskdive:fetch downloads the pinned v0.2.0 release asset for this
-platform, checks the published SHA-256, and stages it in desktop/build/stage/deskdive, where electron-builder
-copies it to resources/deskdive. Pass --target to stage another platform's binary and --check to verify a
-pin without staging.
+The binary is not committed. bun run deskdive:fetch downloads the pinned v0.2.0-rigwell.1 release asset for
+this platform, checks the published SHA-256, and stages it in desktop/build/stage/deskdive, where
+electron-builder copies it to resources/deskdive. Pass --target to stage another platform's binary and --check
+to verify a pin without staging.
 
-Windows releases sign the staged executable before packaging, with the same hook and certificate as the rest
-of the installer:
+v0.2.0-rigwell.1 is built from upstream acabc64 with the four pull requests above applied, and published on
+scottconverse/DeskDive because those pull requests are still open upstream. Three targets are pinned: Windows
+x64, Linux x64 and macOS arm64. Any other platform stops the fetch with a message naming the pinned targets,
+so use an upstream build there. The pin returns to lymvista/DeskDive once the pull requests are merged.
+
+The Windows asset is Authenticode signed already. Sign again only after staging a binary built by hand;
+sign-civiccast reports a valid existing signature and leaves the file alone:
 
 ~~~powershell
 $env:RIGWELL_SIGN = "civiccast"
