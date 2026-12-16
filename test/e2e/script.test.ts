@@ -100,7 +100,7 @@ describe.each(PROVIDERS)("Script mode: $provider", (p) => {
     const body = s.server.requests[0];
     expect(toolNames(body)).toEqual(["AskUser", "Script", "TaskOutput", "TaskStop", "script_job"]);
     if (p.provider === "anthropic") {
-      expect(body.system.length).toBe(3);
+      expect(body.system.length).toBe(4);
       expect(body.system[2].text).toContain("you reach tools only through Script");
     } else {
       expect(JSON.stringify(body)).toContain("you reach tools only through Script");
@@ -113,7 +113,7 @@ describe.each(PROVIDERS)("Script mode: $provider", (p) => {
     await s.c.call("add_user_message", { text: "hello", messageId: "t1" });
     await s.c.turnCompleted();
     await s.c.close();
-    expect(toolNames(s.server.requests[0])).toEqual(["AskUser", "Create", "Edit", "Execute", "FetchUrl", "GenerateDroid", "Glob", "Grep", "LS", "Read", "Script", "Skill", "TaskOutput", "TaskStop", "TodoWrite", "WebSearch", "browser_click", "browser_close", "browser_evaluate", "browser_open", "browser_press", "browser_screenshot", "browser_scroll", "browser_snapshot", "browser_type", "browser_wait", "call_tool", "load_tools", "script_job"]);
+    expect(toolNames(s.server.requests[0])).toEqual(["AskUser", "Create", "Edit", "Execute", "FetchUrl", "GenerateDroid", "Glob", "Grep", "LS", "MemoryAudit", "MemoryDelete", "MemoryEdit", "MemoryList", "MemoryRead", "MemorySearch", "MemoryWrite", "Read", "Script", "Skill", "TaskOutput", "TaskStop", "TodoWrite", "WebSearch", "browser_click", "browser_close", "browser_evaluate", "browser_open", "browser_press", "browser_screenshot", "browser_scroll", "browser_snapshot", "browser_type", "browser_wait", "call_tool", "load_tools", "script_job"]);
 
     const o = await session(p, [{ text: "hi" }], { init: { toolExecutionMode: "script_only" } });
     expect(o.init.settings.toolExecutionMode).toBe("script_only");

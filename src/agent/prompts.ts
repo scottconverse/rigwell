@@ -87,6 +87,8 @@ export interface ContextInput {
   instructions?: string | null;
   /** prompts.md 4.3: the skills block (SkillRegistry), or null/absent. */
   skills?: string | null;
+  /** prompts.md 4.2a: bounded memory index blocks, one per scope, or absent. */
+  memory?: string[] | null;
   /** Context text from SessionStart hooks, appended after the todos block. */
   extra?: string[];
   /** The carried todo list for the todos block. */
@@ -127,7 +129,7 @@ export function contextBlocks(c: ContextInput): string[] {
     GIT_STATUS_SHORT: statusLines.slice(0, STATUS_MAX).join("\n") || "(clean)", GIT_LOG_ONELINE: log, CWD_LISTING: listing,
   }).replace("Git repository: \n", "Git repository: no\n");
   const todos = todosBlock(c.todos ?? []);
-  return [env, ...(c.instructions ? [c.instructions] : []), ...(c.skills ? [c.skills] : []), session, todos, ...(c.extra ?? [])];
+  return [env, ...(c.instructions ? [c.instructions] : []), ...(c.memory ?? []).filter(Boolean), ...(c.skills ? [c.skills] : []), session, todos, ...(c.extra ?? [])];
 }
 
 /** The todos context block (prompts.md 4.5). */

@@ -144,10 +144,10 @@ export const spawnWorkerSession: WorkerSpawner = (req) => {
     try {
       arm();
       const init = req.resume
-        ? await call("load_session", { sessionId: req.sessionId, cwd: req.cwd, autoRejectPermissionRequests: true })
+        ? await call("load_session", { sessionId: req.sessionId, cwd: req.cwd, autoRejectPermissionRequests: true, missionId: req.missionId })
         : await call("initialize_session", {
           machineId: "default", cwd: req.cwd, sessionId: req.sessionId, title: `Mission worker (${req.missionId})`,
-          interactionMode: "auto", autonomyLevel: "high", autoRejectPermissionRequests: true, modelId: req.modelId,
+          interactionMode: "auto", autonomyLevel: "high", autoRejectPermissionRequests: true, modelId: req.modelId, missionId: req.missionId,
           ...(req.reasoningEffort ? { reasoningEffort: req.reasoningEffort } : {}),
         });
       if (init.error) { errorMessage = init.error.message; return result("error"); }

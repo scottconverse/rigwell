@@ -11,12 +11,15 @@ mission, Workstream or session. View a copy before choosing Restore. Restore kee
 but a queued retry is removed. Workstream listeners are cleared and members are interrupted. Sessions require
 this machine's working folder and resume with autonomy off. Project trust checks still apply.
 
-Synced data comprises session transcripts/settings and a portable logical index, automation definitions/memory/
-identity, mission and Workstream metadata, and the display settings you select. Each machine rebuilds its own
-SQLite search index. Credential stores, named secrets, environment files, native-client logins, host identity,
-repositories, worktrees, locks and caches are excluded by an explicit file allowlist. Content uses the same
-configured-value and credential-pattern redaction as session sharing. Arbitrary unlabeled private information
-still requires your review. Repository history or previously replicated packets can retain earlier data.
+Synced data comprises session transcripts/settings and a portable logical index, automation definitions and
+automation `memory/` files, project, workstream, and mission memory notes (`memory` kind), mission and Workstream
+metadata, and the display settings you select. Each machine rebuilds its own SQLite search index. Credential
+stores, named secrets, environment files, native-client logins, host identity, repositories, worktrees, locks and
+caches are excluded by an explicit file allowlist. Content uses the same configured-value and credential-pattern
+redaction as session sharing. Arbitrary unlabeled private information still requires your review. Repository
+history or previously replicated packets can retain earlier data. Restoring a project memory item with
+`rigwell sync restore memory/p_<id> --cwd <folder>` attaches its notes to the destination project; without `--cwd`
+it restores under the source project id.
 
 The Git transport uses only `refs/heads/rigwell-sync-v1`, verifies compare-and-swap pushes and never checks out
 remote code or runs repository hooks. Concurrent revisions keep both copies. Restore can select either revision;

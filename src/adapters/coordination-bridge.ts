@@ -5,6 +5,7 @@ export const COORDINATION_TOOLS = new Set([
   "ProposeWorkstream", "SpawnAgent", "ListAgents", "SendMessage", "CreateListener",
   "WaitForEvents", "InterruptAgent", "RenameAgent", "ArchiveAgent", "AskUser",
   "Skill", "InstallLocalService",
+  "MemoryList", "MemoryRead", "MemorySearch", "MemoryAudit", "MemoryWrite", "MemoryEdit", "MemoryDelete",
   "browser_open", "browser_snapshot", "browser_click", "browser_type", "browser_press",
   "browser_scroll", "browser_screenshot", "browser_wait", "browser_evaluate", "browser_close",
 ]);

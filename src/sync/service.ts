@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseHeartbeat, serializeHeartbeat, type Frontmatter } from "../automations/store.ts";
+import { resolveProjectIdentity } from "../memory/project.ts";
 import { SessionLease } from "./lease.ts";
 import { hostId, projectSlug, rigwellHome } from "../storage/paths.ts";
 import { readSyncConfig, saveSyncConfig, SETTING_KEYS, syncRoot, validateConfig } from "./config.ts";
@@ -63,17 +64,30 @@ export async function restoreSyncedItem(key: string, options: { home?: string; h
   const owner = options.owner ?? hostId();
   if (kind === "session" && !options.cwd) throw new Error("Choose this machine's working directory before restoring a session");
   const files: Record<string, string> = {};
+  const reservedMemory = new Set(["project.json", "events.jsonl", "events.1.jsonl"]);
+  const allowedMemory = (name: string) => !name.split("/").some((part) => part === ".locks" || part === ".trash" || reservedMemory.has(part.toLowerCase()));
   const allowed: Record<string, string[]> = {
-    session: [`${id}.jsonl`, `${id}.settings.json`], automation: ["HEARTBEAT.md", "memory.md", "state.json"],
+    session: [`${id}.jsonl`, `${id}.settings.json`], automation: ["HEARTBEAT.md", "state.json"],
     mission: ["state.json", "features.json", "mission.md", "validation-contract.md", "validation-state.json", "progress_log.jsonl", "handoffs.jsonl"],
     workstream: ["workstream.json", "roster.json", "listeners.json", "messages.jsonl", "events.jsonl"], settings: ["settings.json"],
   };
   for (const [name, content] of Object.entries(item.files)) {
-    if (!allowed[kind]?.includes(name)) throw new Error("Unexpected synced file");
+    const ok = kind === "memory" ? allowedMemory(name) : kind === "automation" ? allowed.automation.includes(name) || (name.startsWith("memory/") && allowedMemory(name)) : allowed[kind]?.includes(name);
+    if (!ok) throw new Error("Unexpected synced file");
     files[name] = content;
   }
   let directory: string;
-  if (kind === "session") {
+  if (kind === "memory") {
+    const prefix = id.slice(0, 2), rawId = id.slice(2);
+    if (!["p_", "w_", "m_"].includes(prefix) || !/^[a-zA-Z0-9_-]+$/.test(rawId)) throw new Error("Invalid memory sync item");
+    if (prefix === "p_" && options.cwd) {
+      const identity = resolveProjectIdentity(options.cwd);
+      if (!identity) throw new Error("The chosen working folder has no project identity");
+      directory = join(home, "memory", "projects", identity.id);
+    } else {
+      directory = join(home, "memory", prefix === "p_" ? "projects" : prefix === "w_" ? "workstreams" : "missions", rawId);
+    }
+  } else if (kind === "session") {
     directory = join(home, "sessions", projectSlug(options.cwd!));
     const lines = files[`${id}.jsonl`]?.split("\n").filter(Boolean).map((l) => JSON.parse(l));
     if (!lines?.length || lines[0].type !== "session_start" || lines[0].id !== id) throw new Error("Invalid synced transcript");
@@ -124,6 +138,6 @@ export async function restoreSyncedItem(key: string, options: { home?: string; h
     });
     const state = readLocal(home); state.baseline[key] = restored.hash; state.items[key] = restored;
     atomicText(join(syncRoot(home), "replicas.json"), JSON.stringify(state));
-    return { restored: true, key, owner, ...(existsSync(backup) ? { backup } : {}), paused: kind !== "session" && kind !== "settings", ...(kind === "session" ? { sessionId: id } : {}) };
+    return { restored: true, key, owner, ...(existsSync(backup) ? { backup } : {}), paused: kind !== "session" && kind !== "settings" && kind !== "memory", ...(kind === "session" ? { sessionId: id } : {}) };
   } finally { await lease.release(); }
 }

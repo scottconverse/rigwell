@@ -1,6 +1,7 @@
 import { FleetMachines } from "./components/Machines.tsx";
 import { SharedSessions } from "./components/SharedSessions.tsx";
 import { Sync } from "./components/Sync.tsx";
+import { Memory } from "./components/Memory.tsx";
 import { Inbox } from "./components/Inbox.tsx";
 import { Plugins } from "./components/Plugins.tsx";
 import { Wiki } from "./components/Wiki.tsx";
@@ -131,6 +132,7 @@ function App() {
     : parts[0] === "machines" ? <FleetMachines />
     : parts[0] === "imports" ? <SharedSessions id={parts[1]} go={go} />
     : parts[0] === "sync" ? <Sync go={go} />
+    : parts[0] === "memory" ? <Memory />
     : parts[0] === "inbox" ? <Inbox go={go} />
     : parts[0] === "plugins" ? <Plugins />
     : parts[0] === "wiki" ? <Wiki initialFolder={folder} />

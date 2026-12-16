@@ -11,7 +11,7 @@ import { live } from "./SessionScreen.tsx";
 type Summary = Omit<SyncItem, "files">;
 export function Sync({ go }: { go(route: string): void }) {
   const [config, setConfig] = useState<SyncConfig>(), [kind, setKind] = useState("folder"), [destination, setDestination] = useState(""), [replicated, setReplicated] = useState(false), [privateGit, setPrivateGit] = useState(false), [authority, setAuthority] = useState(false), [leaseKind, setLeaseKind] = useState("folder"), [leasePath, setLeasePath] = useState("");
-  const [kinds, setKinds] = useState<string[]>(["session", "automation", "mission", "workstream"]), [settings, setSettings] = useState<string[]>([]), [items, setItems] = useState<Summary[]>([]), [conflicts, setConflicts] = useState<Summary[]>([]), [lastSync, setLastSync] = useState<number>();
+  const [kinds, setKinds] = useState<string[]>(["session", "automation", "mission", "workstream", "memory"]), [settings, setSettings] = useState<string[]>([]), [items, setItems] = useState<Summary[]>([]), [conflicts, setConflicts] = useState<Summary[]>([]), [lastSync, setLastSync] = useState<number>();
   const [view, setView] = useState<SyncItem>(), [restoring, setRestoring] = useState<Summary>(), [cwd, setCwd] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const apply = (r: any, configure = false) => {
     setConfig(r.config); setItems(r.items ?? []); setConflicts(r.conflicts ?? []); setLastSync(r.lastSync);

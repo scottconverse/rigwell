@@ -19,6 +19,7 @@ import { approvedWriteScopes, guardMemberWrites, scopedMemberTools } from "./wri
 import { beginSharedWrite, endSharedWrite, listSharedDocs, readSharedVersion, recordSharedFolder, recordSharedPath, restoreSharedVersion, sharedHistory, sharedWritesActive } from "./shared-history.ts";
 import { createTask, deleteTask, formatTaskPromptContext, listTasks, readTask, TASK_STATUSES, updateTask } from "./tasks.ts";
 import { getWorkstreamPrAutofix, listWorkstreamPrs, PR_AUTOFIX_DELIVERY_LIMITS, setPrAutofix, setWorkstreamPrAutofix } from "./pr-autofix.ts";
+import { workstreamMemoryScope } from "../memory/scopes.ts";
 
 export interface WorkstreamConn {
   session(): Session | undefined;
@@ -363,6 +364,7 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
     if (policy?.enabled === false || policy?.maxConcurrentAgents === 0 || (policy?.maxActive !== undefined && listWorkstreamStores().filter((s) => s.read().state === "active").length >= policy.maxActive)) throw new Error("Workstream admission is blocked by policy");
     const id = crypto.randomUUID(), store = new WorkstreamStore(id), now = Date.now();
     store.create({ id, title, goal, plan: edited ?? plan, leadSessionId: lead.id, cwd: lead.cwd, state: "active", createdAt: now, updatedAt: now, settings, ...(budget ? { budget } : {}), ...(writeScopes ? { writeScopes } : {}) });
+    lead.addMemoryScope?.(workstreamMemoryScope(id, lead.cwd, title));
     notify(store, "workstream_updated", { workstream: store.read() });
     return { accepted: true, workstreamId: id, isEdited: !!edited, ...(edited ? { editedPlan: edited } : {}), sharedPath: store.path("shared"), mergeGuidance: "Before merging member branches, use the built-in overlap-check skill to check their overlapping edits." };
   }
@@ -496,7 +498,7 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
       if (scope && !repo) throw new Error("An approved write scope requires a Git worktree");
       const useWorktree = machine ? input.worktree !== false : input.worktree !== false && !!repo;
       const branch = input.worktree && typeof input.worktree === "object" ? (input.worktree as any).branch : undefined;
-      const initialized = await member.call("initialize_session", { cwd, sessionId, title: name, modelId: model, reasoningEffort, autonomyLevel: level, interactionMode: "auto", autoRejectPermissionRequests: w.settings.autoRejectMemberPrompts, ...(scope ? { toolExecutionMode: "direct_only" } : {}),
+      const initialized = await member.call("initialize_session", { cwd, sessionId, title: name, modelId: model, reasoningEffort, autonomyLevel: level, interactionMode: "auto", autoRejectPermissionRequests: w.settings.autoRejectMemberPrompts, workstreamId: store.id, workstreamTitle: w.title, ...(scope ? { toolExecutionMode: "direct_only" } : {}),
         worktree: useWorktree ? { enabled: true, lifecycle: "persistent", ...(branch ? { branch } : {}), prompt: name } : false });
       const actual = member.view!;
       const meta = initialized.worktree;
@@ -641,7 +643,7 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
         if (["starting", "working", "waiting_input"].includes(row.status)) updateStatus(store, row.agentId, "interrupted");
         const member = openMember(store, row);
         try {
-          await member.call("load_session", { sessionId: row.sessionId, cwd: row.cwd });
+          await member.call("load_session", { sessionId: row.sessionId, cwd: row.cwd, workstreamId: store.id, workstreamTitle: store.read().title });
           const session = member.view!, visible = new Set(session.uiMessages().map((m) => m.id));
           for (const message of store.messages()) if (message.to === row.agentId && !message.readAt && !visible.has(message.id)) store.writeMessage({ ...message, deliveredAt: undefined });
           for (const event of store.events()) if (event.type === "listener_fired" && event.owner === row.agentId && !visible.has(event.id)) store.event("listener_wake_pending", { eventId: event.id, owner: row.agentId });

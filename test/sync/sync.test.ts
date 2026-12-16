@@ -76,6 +76,33 @@ test("session lease denies a second engine, releases, and interrupts on renewal 
   } finally { await a.release().catch(() => {}); await b.release().catch(() => {}); env.cleanup(); }
 });
 
+test("memory sync restores project notes into the chosen project and includes automation memory files", async () => {
+  const env = tmpEnv(), a = env.rigwellHome, b = join(env.root, "b"), target = join(env.root, "target");
+  const repo = join(env.root, "repo");
+  try {
+    mkdirSync(repo, { recursive: true });
+    mkdirSync(join(a, "memory", "projects", "fixture-project"), { recursive: true });
+    writeFileSync(join(a, "memory", "projects", "fixture-project", "note.md"), "---\ntitle: Fixture\nstatus: current\nconfidence: medium\n---\n\nSynced memory\n");
+    mkdirSync(join(a, "automations", "daily", "memory"), { recursive: true });
+    writeFileSync(join(a, "automations", "daily", "memory", "state.json"), "{}");
+    writeFileSync(join(a, "automations", "daily", "memory", "notes.md"), "Automation memory\n");
+    writeFileSync(join(a, "automations", "daily", "memory.md"), "stale old file\n");
+    writeFileSync(join(a, "automations", "daily", "HEARTBEAT.md"), "---\nname: daily\nschedule: 0 9 * * *\npaused: false\n---\nRun\n");
+    const config = { version: 1, folderIsAuthority: true, target: { kind: "folder", path: target }, kinds: ["memory", "automation"], settings: [] };
+    saveSyncConfig(config, a); saveSyncConfig(config, b);
+    const synced = await syncNow({ home: a, owner: "a", secrets: [] });
+    expect(synced.items.some((i) => i.key === "memory/p_fixture-project")).toBe(true);
+    expect(synced.items.some((i) => i.key === "automation/daily")).toBe(true);
+    await syncNow({ home: b, owner: "b", secrets: [] });
+    await restoreSyncedItem("memory/p_fixture-project", { home: b, owner: "b", cwd: repo });
+    const identity = (await import("../../src/memory/project.ts")).resolveProjectIdentity(repo)!;
+    expect(readFileSync(join(b, "memory", "projects", identity.id, "note.md"), "utf8")).toContain("Synced memory");
+    await restoreSyncedItem("automation/daily", { home: b, owner: "b" });
+    expect(readFileSync(join(b, "automations", "daily", "memory", "notes.md"), "utf8")).toContain("Automation memory");
+    expect(existsSync(join(b, "automations", "daily", "memory.md"))).toBe(false);
+  } finally { env.cleanup(); }
+});
+
 test("sync configuration excludes executable settings, embedded credentials and the runtime home", () => {
   const env = tmpEnv();
   const config = { version: 1, folderIsAuthority: true, target: { kind: "folder", path: join(env.root, "target") }, kinds: ["settings"], settings: [] };

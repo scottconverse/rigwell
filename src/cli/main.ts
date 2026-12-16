@@ -32,13 +32,14 @@ const USAGE = `Usage:
   rigwell mcp list|add|remove|auth|permissions [options]
   rigwell loop create|list|pause|resume|cancel [options]
   rigwell sessions search <query> [--semantic] [--limit <n>] [--cwd <dir>] [--json]
-  rigwell daemon [--socket <path>] [--ws-port <n>] [--no-ws] [--no-automations]
+  rigwell daemon [--socket <path>] [--ws-port <n>] [--settings <path>] [--no-ws] [--no-automations]
   rigwell daemon --stdio [--socket <path>]   bridge to an already running daemon
   rigwell [tui] [options]        interactive terminal UI (default when no subcommand is given)
   rigwell eval <run|report|tasks> [options]   (see rigwell eval --help)
   rigwell export <session-id> <file.html|file.md>
   rigwell import <file|url> [--fork --cwd <folder>]
   rigwell sync status|configure <file.json>|off|now|view <kind/id>|restore <kind/id> [--cwd <folder>]
+  rigwell memory list|search|read|write|edit|delete|trash|restore|audit|repair|export|import|scopes [options]
   rigwell machine add <name> <user@host> | bootstrap <name>
   rigwell machine list | update <name> | restart <name> | stop <name> | remove <name> | update-all
   rigwell plugin list|install|update|disable|enable|uninstall|index-add|index-remove|install-index
@@ -303,6 +304,7 @@ async function tui(argv: string[]) {
     return inProcessTransport({ canPrompt: true, runtimeSettingsPath: a.settings, log });
   };
   const sessionParams: Record<string, unknown> = buildSessionInitParams(a);
+  if (a.settings) sessionParams.runtimeSettingsPath = a.settings;
   if (a.model) sessionParams.modelId = a.model;
   if (a.auto) sessionParams.autonomyLevel = a.auto;
   if (a.skip) sessionParams.skipPermissionsUnsafe = true;
@@ -397,6 +399,7 @@ async function main() {
   if (cmd === "eval") return (await import("../eval/cli.ts")).evalMain(argv);
   if (cmd === "import" || cmd === "export") return (await import("../sharing/cli.ts")).sharingMain(cmd, argv);
   if (cmd === "sync") return (await import("../sync/cli.ts")).syncMain(argv);
+  if (cmd === "memory") return (await import("../memory/cli.ts")).memoryMain(argv);
   if (cmd === "daemon") {
     daemonCommandActive = true;
     const { installProcessCrashCapture } = await import("../diagnostics/reports.ts");
@@ -404,13 +407,15 @@ async function main() {
     const { startDaemon, defaultSocketPath } = await import("../daemon/daemon.ts");
     const i = argv.indexOf("--socket");
     const path = i >= 0 ? resolve(argv[i + 1] ?? fail("--socket needs a value")) : defaultSocketPath();
+    const si = argv.indexOf("--settings");
+    const runtimeSettingsPath = si >= 0 ? resolve(argv[si + 1] ?? fail("--settings needs a value")) : undefined;
     if (argv.includes("--stdio")) return (await import("../machines/stdio.ts")).bridgeDaemonStdio(path);
     const w = argv.indexOf("--ws-port");
     const wsPort = w >= 0 ? Number(argv[w + 1]) : undefined;
     if (w >= 0 && !Number.isInteger(wsPort)) fail("--ws-port needs a port number");
     let d: Awaited<ReturnType<typeof startDaemon>>;
     const stop = () => { void d.stop().then(() => process.exit(0), (e) => { log(`rigwell: shutdown failed: ${(e as Error).message}`); process.exit(1); }); };
-    d = await startDaemon({ socketPath: path, log, onShutdown: stop, ws: argv.includes("--no-ws") ? false : { port: wsPort }, ...(argv.includes("--no-automations") ? { automations: false } : {}), ...(argv.includes("--no-advertise") ? { advertise: false } : {}), ...(argv.includes("--no-background-services") ? { backgroundServices: false } : {}) });
+    d = await startDaemon({ socketPath: path, log, onShutdown: stop, ...(runtimeSettingsPath ? { runtimeSettingsPath } : {}), ws: argv.includes("--no-ws") ? false : { port: wsPort }, ...(argv.includes("--no-automations") ? { automations: false } : {}), ...(argv.includes("--no-advertise") ? { advertise: false } : {}), ...(argv.includes("--no-background-services") ? { backgroundServices: false } : {}) });
     log(`[daemon] listening on ${d.socketPath}`);
     if (d.wsUrl) log(`[daemon] WebSocket on ${d.wsUrl} (token in ${join(rigwellHome(), "daemon.json")})`);
     process.on("SIGINT", stop);

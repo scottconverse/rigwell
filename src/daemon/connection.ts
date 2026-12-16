@@ -8,6 +8,7 @@ import { applyCompaction } from "../agent/compaction.ts";
 import { AUTO_MODEL_ID, type RouterConfig } from "../agent/router.ts";
 import { parseFallbackModels } from "../agent/fallback-config.ts";
 import { featureEnabled } from "../features/features.ts";
+import { parseFeatures } from "../features/config.ts";
 import { autonomyAllowed, clampAutonomy, modelAllowed } from "../storage/org.ts";
 import { handoffBrief, isHandoffId, loadHandoff } from "../agent/handoff.ts";
 import { hasProjectConfig, isFolderTrusted, loadSettings, trustFolder, type RigwellSettings } from "../storage/settings.ts";
@@ -22,6 +23,8 @@ import { hostId, isValidSessionId, rigwellHome } from "../storage/paths.ts";
 import { createAdapter } from "../adapters/index.ts";
 import { streamWithRetry } from "../adapters/retry.ts";
 import { toolsForSession } from "../tools/registry.ts";
+import { createMemorySession } from "../memory/session.ts";
+import { missionMemoryScope, workstreamMemoryScope } from "../memory/scopes.ts";
 import { hasConfiguredIssueTracker } from "../connectors/issues/index.ts";
 import { decide } from "../permissions/gate.ts";
 import { DEFAULT_COMMAND_LISTS } from "../permissions/lists.ts";
@@ -42,6 +45,7 @@ import { automationSetupParams } from "../automations/setup.ts";
 import type { RpcClient } from "../sdk/client.ts";
 import { RemoteSessionStore } from "../machines/sessions.ts";
 import { liveStates } from "../machines/live-sessions.ts";
+import { listWorkstreamStores } from "../workstreams/store.ts";
 
 /** Sessions whose client went away while a prompt was open: kept for a reconnecting load_session (spec 3.1.5 pending lists). */
 const parked = new Map<string, { session: Session; files: SessionFiles; worktree?: SessionWorktree; timer: ReturnType<typeof setTimeout> }>();
@@ -71,6 +75,8 @@ export interface ConnectionOptions {
   /** The client can answer rigwell.request_permission (stream-jsonrpc). False for plain `exec "prompt"`. */
   canPrompt: boolean;
   runtimeSettingsPath?: string;
+  /** Local socket connections may choose a per-session --settings file; remote clients may not. */
+  allowRuntimeSettingsPath?: boolean;
   /** Values from exec flags; they override what initialize_session asks for. */
   forced?: { autonomyLevel?: AutonomyLevel; skipPermissions?: boolean; modelId?: string; machine?: string };
   retryBaseDelayMs?: number;
@@ -113,6 +119,7 @@ let processLimits: TaskLimits | undefined;
 const limitsFor = (s: Record<string, unknown>) => (processLimits ??= new TaskLimits((s.subagentLimits as any) ?? {}));
 
 export function createConnection(write: (line: string) => void, opts: ConnectionOptions) {
+  let runtimeSettingsPath = opts.runtimeSettingsPath;
   const fleet = async () => new (await import("../machines/fleet.ts")).MachineFleet({ ...opts.fleetOptions, connect: opts.connectMachine ?? opts.fleetOptions?.connect });
   let session: Session | undefined;
   let files: SessionFiles | undefined;
@@ -152,7 +159,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
   function trustedSync(cwd: string): boolean {
     const c = trustCache.get(cwd);
     if (c !== undefined) return c;
-    const user = loadSettings({ cwd, runtimeSettingsPath: opts.runtimeSettingsPath, trusted: false }).settings;
+    const user = loadSettings({ cwd, runtimeSettingsPath, trusted: false }).settings;
     return isFolderTrusted(cwd, user.trustedFolders);
   }
 
@@ -175,7 +182,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
 
   function environment(cwd: string) {
     const trusted = trustedSync(cwd);
-    const loaded = loadSettings({ cwd, runtimeSettingsPath: opts.runtimeSettingsPath, trusted });
+    const loaded = loadSettings({ cwd, runtimeSettingsPath, trusted });
     for (const w of loaded.warnings) opts.log?.(`[settings] ${w}`);
     const s = loaded.settings;
     // Org modelPolicy: blocked and not-allowed models disappear from the picker and cannot be selected (spec 12.2).
@@ -255,8 +262,32 @@ export function createConnection(write: (line: string) => void, opts: Connection
     const f = files!;
     const hooksConfig = loadHooksConfig({ cwd, trustProject: env.trusted });
     const sessionEnv = sessionEnvironment(p);
+    const extraScopes = [
+      ...(typeof p.workstreamId === "string" && /^[a-zA-Z0-9_-]+$/.test(p.workstreamId)
+        ? [workstreamMemoryScope(p.workstreamId, cwd, typeof p.workstreamTitle === "string" ? p.workstreamTitle : undefined)]
+        : []),
+      ...(typeof p.missionId === "string" && /^[a-zA-Z0-9_-]+$/.test(p.missionId)
+        ? [missionMemoryScope(p.missionId, cwd)]
+        : []),
+    ];
+    if (!extraScopes.some((s) => s.scope === "workstream")) {
+      try {
+        const lead = listWorkstreamStores().find((store) => { try { return store.read().leadSessionId === id; } catch { return false; } });
+        if (lead) {
+          const w = lead.read();
+          extraScopes.push(workstreamMemoryScope(lead.id, cwd, w.title));
+        }
+      } catch { /* no workstreams */ }
+    }
+    const featureMap = parseFeatures(env.s.features);
+    const memoryEnabled = featureMap.agent_memory ?? (env.s.memory?.enabled !== false);
+    const memory = createMemorySession({
+      cwd, sessionId: id,
+      enabled: memoryEnabled,
+      projectTrusted: env.trusted, settings: env.s.memory, extraScopes,
+    });
     return new Session({
-      id, cwd, settings,
+      id, cwd, settings, memory,
       ...(sessionEnv ? { extraEnv: sessionEnv.env, redact: (t: string) => redactSecrets(t, sessionEnv.secrets) } : {}),
       resolveModel: (mid) => findModel(env.models, mid),
       createAdapter: (model) => { opts.beforeModel?.(model); remoteMember?.beforeModel(model); return createAdapter(model); }, streamWithRetry: streamWithRetry as any,
@@ -359,6 +390,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
       return method === "load_session" ? { ...result, machine: sharedRemote.machine } : result;
     }
     if (method === "initialize_session" || method === "load_session" || method === "start_automation_setup") {
+      if (opts.allowRuntimeSettingsPath && typeof p.runtimeSettingsPath === "string" && p.runtimeSettingsPath) runtimeSettingsPath = resolve(p.runtimeSettingsPath);
       if (opts.forced?.machine) p = { ...p, machine: opts.forced.machine };
       if (remoteWorker) {
         if (method === "start_automation_setup" || p.sessionId !== remoteWorker.dir.split(/[\\/]/).at(-1)) throw new RpcError(ErrorCodes.CONFLICT, "Owned worker cannot select another session");

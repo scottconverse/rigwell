@@ -15,6 +15,7 @@ import { findSession } from "../storage/transcript.ts";
 import { createEditTool } from "../tools/edit.ts";
 import { createCreateTool } from "../tools/create.ts";
 import { protectTools } from "./protect.ts";
+import { missionMemoryScope } from "../memory/scopes.ts";
 import { acknowledgeFolder, checkReadiness, type Git } from "./readiness.ts";
 import { DEFAULT_LIMITS, MissionRunner, type Limits, type MissionSettings, type RunHandle } from "./runner.ts";
 import { MissionStore, missionDirFor, missionsRoot, type Feature } from "./store.ts";
@@ -179,6 +180,8 @@ export function createMissionService(opts: MissionServiceOptions = {}) {
       if (!s || !mission) return protectTools(tools, { role: "other" });
       const st = storeOf(s);
       recover(st, s.id);
+      const missionState = st.readState();
+      if (missionState?.missionId) s.addMemoryScope?.(missionMemoryScope(missionState.missionId, s.cwd));
       // While the orchestrator asks the user a question during planning, the mission waits for input.
       if (!askHooked.has(s)) {
         askHooked.add(s);
@@ -228,6 +231,9 @@ export function createMissionService(opts: MissionServiceOptions = {}) {
           switched = cfg.orchestratorModel;
         }
         s.updateSettings(patch as any);
+        const st = storeOf(s);
+        const state = st.readState() ?? st.writeState({});
+        s.addMemoryScope?.(missionMemoryScope(state.missionId, s.cwd));
         return { entered: true, readiness, ...(switched ? { modelSwitched: switched } : {}) };
       },
       mission_get() {

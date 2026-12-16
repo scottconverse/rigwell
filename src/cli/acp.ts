@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import type { AutonomyLevel, InteractionMode } from "../core/types.ts";
 import { createConnection, type ConnectionOptions } from "../daemon/connection.ts";
 import { encodeLine, ErrorCodes, RpcError } from "../protocol/rpc.ts";
+import { ensureProjectDir, resolveProjectIdentity } from "../memory/project.ts";
+import { memoryMethods } from "../memory/methods.ts";
 import type { ExecModeArgs } from "./exec-modes.ts";
 
 export const ACP_PROTOCOL_VERSION = 1;
@@ -398,8 +400,39 @@ export function createAcpServer(write: (line: string) => void, opts: AcpServerOp
     }
   }
 
+  async function memoryRpc(handle: SessionHandle, name: string, p: Record<string, unknown>): Promise<unknown> {
+    const identity = resolveProjectIdentity(handle.cwd);
+    if (!identity) throw new RpcError(ErrorCodes.INVALID_PARAMS, "This session's folder has no project memory identity");
+    const { dir } = ensureProjectDir(identity);
+    void dir;
+    const methods = memoryMethods();
+    const fn = methods[name];
+    if (!fn) throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown memory method: ${name}`);
+    return fn({ ...p, scopeKind: "project", scopeId: identity.id });
+  }
+
   async function handleMethod(method: string, p: Record<string, unknown>): Promise<unknown> {
     switch (method) {
+      case "memory/scopes":
+        return memoryRpc(requireSession(p), "memory_scopes", p);
+      case "memory/list":
+        return memoryRpc(requireSession(p), "memory_list", p);
+      case "memory/search":
+        return memoryRpc(requireSession(p), "memory_search", p);
+      case "memory/read":
+        return memoryRpc(requireSession(p), "memory_read", p);
+      case "memory/audit":
+        return memoryRpc(requireSession(p), "memory_audit", p);
+      case "memory/write":
+        return memoryRpc(requireSession(p), "memory_write", p);
+      case "memory/edit":
+        return memoryRpc(requireSession(p), "memory_edit", p);
+      case "memory/delete":
+        return memoryRpc(requireSession(p), "memory_delete", p);
+      case "memory/trash":
+        return memoryRpc(requireSession(p), "memory_trash", p);
+      case "memory/restore":
+        return memoryRpc(requireSession(p), "memory_restore", p);
       case "initialize": {
         const clientVer = typeof p.protocolVersion === "number" ? p.protocolVersion : ACP_PROTOCOL_VERSION;
         return {

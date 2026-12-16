@@ -221,4 +221,33 @@ describe("ACP JSON-RPC 2.0 server", () => {
       await h.acp.shutdown();
     }
   });
+
+  test("exposes project memory through ACP extension methods", async () => {
+    fakeServer = await startFakeAnthropic([]);
+    writeSettings(tmpHome, fakeServer.url);
+    const h = makeHarness(tmpRepo);
+    try {
+      const created = await h.request("session/new", { cwd: tmpRepo });
+      const sessionId = created.result.sessionId as string;
+      const wrote = await h.request("memory/write", { sessionId, path: "acp.md", content: "# ACP\n\nShared note\n", sources: ["note.txt"] });
+      expect(wrote.error).toBeUndefined();
+      const listed = await h.request("memory/list", { sessionId });
+      expect(listed.error).toBeUndefined();
+      expect(listed.result.notes.map((n: any) => n.path)).toContain("acp.md");
+      const found = await h.request("memory/search", { sessionId, query: "Shared", mode: "hybrid" });
+      expect(found.result.hits.map((n: any) => n.path)).toContain("acp.md");
+      const read = await h.request("memory/read", { sessionId, path: "acp.md" });
+      expect(read.result.content).toContain("Shared note");
+      const audit = await h.request("memory/audit", { sessionId });
+      expect(audit.error).toBeUndefined();
+      const deleted = await h.request("memory/delete", { sessionId, path: "acp.md", expectedSha256: read.result.sha256 });
+      expect(deleted.error).toBeUndefined();
+      const trash = await h.request("memory/trash", { sessionId });
+      expect(trash.result.entries).toHaveLength(1);
+      const restored = await h.request("memory/restore", { sessionId, name: trash.result.entries[0].name });
+      expect(restored.result.path).toBe("acp.md");
+    } finally {
+      await h.acp.shutdown();
+    }
+  });
 });

@@ -30,6 +30,10 @@ import type { AnalyticsMetric } from "../storage/analytics-records.ts";
 import { DeferredRegistry, type DeferredState } from "./deferred.ts";
 import { RequestBuilder } from "./request.ts";
 import { COORDINATION_TOOLS } from "../adapters/coordination-bridge.ts";
+import { MEMORY_READONLY_RULES, MEMORY_SYSTEM_RULES, isMemoryBlock } from "../memory/index.ts";
+import { childMemorySession } from "../memory/session.ts";
+import { captureTurnMemory } from "../memory/capture.ts";
+import type { MemoryScopeSpec, MemorySession } from "../memory/types.ts";
 import { contextBreakdown } from "./context-stats.ts";
 import { estimateTokens } from "./budget.ts";
 import type { HookRunner } from "../hooks/index.ts";
@@ -190,6 +194,8 @@ export interface SessionDeps {
   /** Per-session override from initialize_session. */
   toolExecutionModeOverride?: ToolExecutionMode;
   scriptLimits?: ScriptLimits;
+  /** Project memory for this session. Absent or disabled: no index, no memory tools. */
+  memory?: MemorySession;
   /** Restored state (load_session). */
   messages?: Message[];
   tokenUsage?: TokenUsage;
@@ -341,6 +347,7 @@ export class Session {
   workingState: WorkingState = "idle";
   providerLock?: string;
   private readFiles = new Map<string, FileReadRecord>();
+  private readonly memory?: MemorySession;
   private queue: QueuedUserMessage[] = [];
   private running = false;
   private abort?: AbortController;
@@ -428,6 +435,7 @@ export class Session {
     };
     this.id = deps.id;
     this.cwd = deps.cwd;
+    this.memory = deps.memory;
     this.settings = { ...deps.settings };
     if (deps.maxAutonomy) this.settings.autonomyLevel = clampAutonomy(this.settings.autonomyLevel, deps.maxAutonomy);
     this.messages = deps.messages ?? [];
@@ -495,6 +503,26 @@ export class Session {
 
   get specMode(): boolean { return this.settings.interactionMode === "spec"; }
 
+  /** Memory follows the same read-only rule as file edits, plus spec mode and subagents. */
+  private memoryReadOnly(): boolean {
+    return this.deps.isChild === true || this.specMode ||
+      (this.settings.autonomyLevel === "off" && !this.deps.skipPermissions);
+  }
+
+  /** Adds a workstream or mission scope to this session's memory view when it is created. */
+  addMemoryScope(scope: MemoryScopeSpec) {
+    this.memory?.addScope(scope);
+  }
+
+  private memoryQuery(): string {
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const m = this.messages[i]!;
+      if (m.role !== "user" || m.visibility === "llm_only") continue;
+      return m.content.filter((b): b is { type: "text"; text: string } => b.type === "text").map((b) => b.text).join("\n");
+    }
+    return "";
+  }
+
   /** The model this session asks now: in spec mode the spec model when one is set (spec 5.5.7). */
   activeModelId(): string {
     return this.specMode && this.settings.specModeModelId ? this.settings.specModeModelId : this.settings.modelId;
@@ -533,6 +561,9 @@ export class Session {
       fileEditProfile: this.profile().fileEditToolProfile, extraIds: [...(ids?.enabled ?? []), ...(ids?.additional ?? [])],
     });
     if (this.skillToolOn) t = [...t, skillTool(this.skills)];
+    if (this.memory) {
+      t = [...t, ...this.memory.tools({ readOnly: this.memoryReadOnly(), isChild: !!this.deps.isChild })];
+    }
     // The todo list is an interactive feature (spec 5.1).
     if (this.interactive && !this.deps.isChild) t = [...t, createTodoWriteTool()];
     if (this.deps.toolFilter) t = t.filter((x) => this.deps.toolFilter!.includes(x.name));
@@ -1152,7 +1183,8 @@ export class Session {
           const ctx = contextBlocks({
             cwd: this.cwd, interactionMode: this.settings.interactionMode, autonomy: this.settings.autonomyLevel,
             modelId: this.activeModelId(), shell: this.deps.shell, toolExecutionMode: this.effectiveMode(),
-            instructions: this.instrBlock, skills: this.skills.contextBlock(this.currentModel()?.maxContextLimit),
+            instructions: this.instrBlock, memory: this.memory?.blocks(text),
+            skills: this.skills.contextBlock(this.currentModel()?.maxContextLimit),
             extra: this.startupContext.splice(0).map((t) => `<system-reminder>\nSessionStart hook:\n${t}\n</system-reminder>`),
             todos: this.todos, sandboxLabel: sandboxStatusLabel(sandboxStatus(this.id, this.cwd)),
           });
@@ -1336,6 +1368,9 @@ export class Session {
     this.notifyUsage();
     if (turnError) this.deps.log?.(`[turn] ${this.id} ${turnId} failed: ${turnError.name}: ${turnError.message}`);
     await this.deps.persistence.appendTurnOutcome({ turnId, reason, resultKind: this.lastTurn.structured !== undefined ? "structured" : lastText ? "text" : null, ...(turnError ? { error: turnError } : {}) });
+    if (reason === "completed" && this.memory && !this.deps.isChild && !this.memoryReadOnly()) {
+      await captureTurnMemory(this.memory, { sessionId: this.id, userText: text, assistantText: lastText, messages: this.messages, cwd: this.cwd }).catch(() => {});
+    }
     await this.persistSettings();
     if (reason === "completed" && this.interactive && !this.deps.isChild && !visibility) void this.hooks?.notification("idle_prompt", "The agent finished its turn and is waiting for you.", turnId);
     this.notify({
@@ -1728,17 +1763,25 @@ export class Session {
     }
   }
 
-  /** The context blocks to re-inject after a compaction: the skills block is rebuilt so skills found during the session are in it. */
+  /** The context blocks to re-inject after a compaction: skills and memory are rebuilt from the current state. */
   private refreshedContext(inBlocks: string[]): string[] {
+    // Memory notes may have been written during the session, so rebuild that block too.
+    const memory = this.memory?.refresh(this.memoryQuery()) ?? [];
+    let blocks = inBlocks.filter((b) => !isMemoryBlock(b));
     // The todo list is carried: the todos block is rebuilt from the current list.
-    const todoAt = inBlocks.findIndex((b) => b.startsWith("<todos>"));
-    const blocks = todoAt >= 0 ? inBlocks.map((b, i) => (i === todoAt ? todosBlock(this.todos) : b)) : inBlocks;
+    const todoAt = blocks.findIndex((b) => b.startsWith("<todos>"));
+    if (todoAt >= 0) blocks = blocks.map((b, i) => (i === todoAt ? todosBlock(this.todos) : b));
     const fresh = this.skills.contextBlock(this.currentModel()?.maxContextLimit);
     const at = blocks.findIndex((b) => b.startsWith("<skills>"));
-    if (at >= 0) return fresh ? blocks.map((b, i) => (i === at ? fresh : b)) : blocks.filter((_, i) => i !== at);
-    if (!fresh) return blocks;
-    const session = blocks.findIndex((b) => b.startsWith("<session>"));
-    return session >= 0 ? [...blocks.slice(0, session), fresh, ...blocks.slice(session)] : [...blocks, fresh];
+    if (at >= 0) blocks = fresh ? blocks.map((b, i) => (i === at ? fresh : b)) : blocks.filter((_, i) => i !== at);
+    else if (fresh) {
+      const session = blocks.findIndex((b) => b.startsWith("<session>"));
+      blocks = session >= 0 ? [...blocks.slice(0, session), fresh, ...blocks.slice(session)] : [...blocks, fresh];
+    }
+    if (!memory.length) return blocks;
+    const before = blocks.findIndex((b) => b.startsWith("<skills>"));
+    const where = before >= 0 ? before : blocks.findIndex((b) => b.startsWith("<session>"));
+    return where >= 0 ? [...blocks.slice(0, where), ...memory, ...blocks.slice(where)] : [...blocks, ...memory];
   }
 
   private buildInput(model: ModelConfig, signal?: AbortSignal) {
@@ -1811,7 +1854,11 @@ export class Session {
       model, sessionId: this.id, mode: this.effectiveMode(), tools: this.tools(),
       messages: model.executionBackend ? this.messages.map((m) => /^repl-tool-(call|result):native-/.test(m.id) ? { ...m, visibility: undefined } : m) : this.messages,
       reasoningEffort: this.effectiveEffort(model), signal,
-      extraSystem: [...(prof.promptVariant ? [prof.promptVariant] : []), ...(this.deps.extraSystem ?? [])],
+      extraSystem: [
+        ...(this.memory ? [this.memoryReadOnly() ? MEMORY_READONLY_RULES : MEMORY_SYSTEM_RULES] : []),
+        ...(prof.promptVariant ? [prof.promptVariant] : []),
+        ...(this.deps.extraSystem ?? []),
+      ],
       systemPrompt: this.deps.systemPrompt, toolDescriptions: prof.toolDescriptionOverrides, cacheStrategy: prof.cache.strategy, openai: openaiFields(prof),
       ...(this.deps.cacheKey ? { cacheKey: this.deps.cacheKey } : {}),
     };
@@ -2626,12 +2673,13 @@ export class Session {
       ...this.deps,
       beforeTurn: undefined,
       id: childId, cwd: opts.cwd, settings,
+      memory: childMemorySession(this.memory, childId, opts.cwd),
       messages: undefined, tokenUsage: undefined, deferred: undefined, archived: undefined, compactionAnchorId: undefined,
       persistence: store.persistence, transcriptPath: store.transcriptPath,
       mcp: undefined, subagents: { ...sub, depth: opts.depth },
       // A subagent in a headless session never prompts: its permission requests are rejected (spec 5.5.6).
       autoRejectPermissionRequests: headless,
-      extraSystem: opts.agentSystemPrompt ? [opts.agentSystemPrompt] : undefined,
+      extraSystem: [...(opts.agentSystemPrompt ? [opts.agentSystemPrompt] : [])],
       toolFilter: opts.allowedTools?.length ? opts.allowedTools.filter((t) => !opts.removeTools.includes(t)) : undefined,
       isChild: true,
     }, {
