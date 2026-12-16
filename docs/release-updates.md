@@ -93,12 +93,18 @@ nonregular files in their replacement paths.
 
 ## The Update button
 
-The title bar shows an Update button when a newer version is available. The
-automatic check only sets this button and does not open a dialog. File > Check
-for Updates uses the same download and install steps.
+The title bar keeps an Update button visible in every state. At rest it reads
+`Updates`; a click starts a check and the label changes to `Checking...`. The
+automatic check every four hours only changes this button and does not open a
+dialog. File > Check for Updates uses the same download and install steps. A
+failed check shows its reason as the button tooltip and lets the next click try
+again. With no feed configured, the tooltip says so and points to Settings >
+General.
 
 | Button | Meaning | A click does this |
 |---|---|---|
+| `Updates` | No update is offered, or the last check found the app current. | Checks again. |
+| `Checking...` | A check is running. | Nothing; the button is disabled. |
 | `Update available` | The feed offers a newer version. | Starts the download. |
 | `Downloading` | The download runs. Windows and macOS show a percentage. | Nothing. |
 | `Restart to install` | The update passed its checks. | Restarts and installs. |

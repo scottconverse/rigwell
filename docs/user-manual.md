@@ -82,7 +82,7 @@ The key is kept in the credential store, not in the settings file, and is not sh
 
 A model that is already saved shows **Already saved.** Models that Rigwell uses now are marked **This app uses this**. **Test all connections** checks every sign-in again and looks for local servers again.
 
-Limits: "Use whatever model is loaded" is not offered, so pick a model by name. A saved local model shows only its model id as its name. When a connection gets a new key, the old key stays in the credential store. See the [0.5.2 release notes](release-0.5.2.md).
+Limits: "Use whatever model is loaded" is not offered, so pick a model by name. A saved local model is listed under its display name, with its version or variant tag from the API model name when it has one. When a connection gets a new key, the old key stays in the credential store. See the [0.5.2 release notes](release-0.5.2.md).
 
 #### Reasoning effort on llama-server
 
@@ -94,7 +94,7 @@ A local server with a limited number of slots makes later requests wait until a 
 
 ### Check your session profile and effort
 
-Before sending a task, check the model profile below the message box. Select the intended profile in the composer and check the adjacent **Reasoning** control if the task specifies an effort level. A model name in the prompt describes a requirement for the agent to follow. The composer selection controls which profile executes the turn.
+Before sending a task, check the model profile below the message box. Select the intended profile in the composer and check the adjacent **Reasoning** control if the task specifies an effort level. A model name in the prompt describes a requirement for the agent to follow. The composer selection controls which profile executes the turn. Model menus add the version or variant tag from the API model name after the display name, so two builds with different dated or quantized tags stay distinct.
 
 For future sessions, change **Model** in **Settings > Session Defaults**. For the current session, use its composer. Use **Tab** and **Shift+Tab** to move between controls. In the desktop composer, **Ctrl+Alt+M** toggles Spec mode and **Ctrl+Alt+R** cycles reasoning effort.
 

@@ -92,7 +92,7 @@ files:
     sha512: ...
     size: 178823051
 ```
-Help > Check for Updates compares `version` with the app version.
+The title bar keeps an `Updates` button visible in every state. Click it to check, or use File > Check for Updates. The app also checks in the background every four hours. A check compares `version` with the app version and never starts a download or install by itself.
 
 ## Renderer stack
 
@@ -107,7 +107,7 @@ React 19, xterm.js, tiptap (composer), shiki (code), KaTeX (math) and mermaid (d
 
 | Feature | Where | Notes |
 |---|---|---|
-| Voice dictation | composer microphone button, Ctrl+Shift+D, Settings > Voice dictation | offline first, see below |
+| Voice dictation | composer microphone button, Ctrl+Shift+D, Settings > Voice dictation | Whistle offline by default, see below |
 | API keys, environments, accounts | Settings > API keys, Environments, Accounts | secrets are write-only; sign-in uses `auth_*` |
 | Tray icon | Settings > General > Tray icon | Show/Hide, active sessions, attention, Quit |
 | Chrome cookie import | Browser tab > Import cookies | explicit, per site, never logged |
@@ -117,10 +117,12 @@ React 19, xterm.js, tiptap (composer), shiki (code), KaTeX (math) and mermaid (d
 
 ### Voice dictation
 
-By default nothing is configured, and the microphone button explains how to enable it. Recording happens in the window; the audio goes only to the backend you choose.
+Whistle, the built-in offline engine, is the default backend. The first dictation downloads the engine and model (about 18 MB) once and then records; Download now on Settings > Voice dictation starts the same download. Recording happens in the window.
 
+- Whistle: leave Settings > Voice dictation on the built-in engine and pick a language or Auto. A recording longer than about 28 seconds is split and joined back into one transcript.
 - Local command: install whisper.cpp (`whisper-cli`) and a ggml model, then Settings > Voice dictation > Local command, and set the model path. Or give a full command line with `{file}` for the recording: `whisper-cli -m /models/ggml-base.en.bin -f {file} -nt -np`. The Python `whisper` CLI works too (`whisper {file} --model base`).
 - Remote endpoint: an OpenAI-compatible `.../audio/transcriptions` URL. The recording is sent to that server. The API key is read from the environment variable you name; it is not stored in a file.
+- Off: keeps the microphone button and its setup explanation.
 
 ### Signed Linux updates (spec 14.5)
 
@@ -143,7 +145,7 @@ Browser tab > Import cookies. Pick a Chrome or Chromium profile, press Show site
 
 ### Tests for these features
 
-`bun test test/desktop/electron-wave4.test.ts` drives the real app: dictation with a fake speech-to-text program, secrets, OAuth against `test/fakes/fake-oauth.ts`, org labels, templates, overview and guided setup, tray (through the `RIGWELL_TEST_HOOKS=1` hook), spec handoff and cookie import with a synthetic database. Unit tests: `chrome-cookies`, `update-verify`, `dictation`, `tray`, `wave4-lib` in `test/desktop`, `test/tui/login.test.ts`.
+`bun test test/desktop/electron-wave4.test.ts` drives the real app: dictation with a fake speech-to-text program, secrets, OAuth against `test/fakes/fake-oauth.ts`, org labels, templates, overview and guided setup, tray (through the `RIGWELL_TEST_HOOKS=1` hook), spec handoff and cookie import with a synthetic database. `electron-update-button.test.ts` covers the always-visible updater control and its states. Unit tests: `chrome-cookies`, `update-state`, `update-verify`, `dictation`, `tray`, `wave4-lib` in `test/desktop`, `test/tui/login.test.ts`.
 
 ### Branch and PR review
 
