@@ -2,7 +2,7 @@
 
 Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or headless CLI/ACP interface to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes, and create or auto-fix pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
 
-[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.8.4 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/rigwell-setup-0.8.4-x64.exe) · [macOS 0.8.4 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/Rigwell-0.8.4-arm64.pkg) · [Linux 0.8.4 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/rigwell-0.8.4-x86_64.AppImage) · [Linux 0.8.4 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/rigwell-0.8.4-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
+[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.8.5 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/rigwell-setup-0.8.5-x64.exe) · [macOS 0.8.5 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/Rigwell-0.8.5-arm64.pkg) · [Linux 0.8.5 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/rigwell-0.8.5-x86_64.AppImage) · [Linux 0.8.5 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/rigwell-0.8.5-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
 
 ## What it does
 
@@ -14,11 +14,11 @@ Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or 
 
 ## Quick start
 
-Download **Rigwell 0.8.4** for your platform:
+Download **Rigwell 0.8.5** for your platform:
 
-- **Windows (x64):** [rigwell-setup-0.8.4-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/rigwell-setup-0.8.4-x64.exe) — signed, Smart-App-Control-clean NSIS installer.
-- **macOS (arm64):** [Rigwell-0.8.4-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/Rigwell-0.8.4-arm64.pkg) — signed, Apple-notarized, stapled installer package.
-- **Linux (x64):** [rigwell-0.8.4-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/rigwell-0.8.4-x86_64.AppImage) or [rigwell-0.8.4-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.4/rigwell-0.8.4-amd64.deb).
+- **Windows (x64):** [rigwell-setup-0.8.5-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/rigwell-setup-0.8.5-x64.exe) — signed, Smart-App-Control-clean NSIS installer.
+- **macOS (arm64):** [Rigwell-0.8.5-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/Rigwell-0.8.5-arm64.pkg) — signed, Apple-notarized, stapled installer package.
+- **Linux (x64):** [rigwell-0.8.5-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/rigwell-0.8.5-x86_64.AppImage) or [rigwell-0.8.5-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.5/rigwell-0.8.5-amd64.deb).
 
 Then follow the [installation guide](docs/install.md) and [first-task walkthrough](docs/user-manual.md#new-user-guide). Configure a model connection before starting a task. Do not paste credentials into a conversation.
 
@@ -49,15 +49,17 @@ On Windows, if Electron is missing after installation, run `node node_modules/el
 
 The [full user manual](docs/user-manual.md) includes new-user onboarding, a nontechnical-user guide, everyday workflows, technical configuration, troubleshooting, recovery and architecture with Mermaid diagrams.
 
-[0.8.4 Release Notes](docs/release-0.8.4.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
+[0.8.5 Release Notes](docs/release-0.8.5.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
 
 To build the public site, run `bun run site:build` and `bun run site:preview`, then open `http://127.0.0.1:4173/rigwell/`. See [website maintenance](website/README.md).
 
 ## Project status
 
-The current release is **0.8.4** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
+The current release is **0.8.5** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
 
-Version **0.8.4** stops false stalls on local model servers (requests waiting in line for a slot are no longer cut off), gives long sessions more room between compactions, and adds copy, find in chat, message history, edit, rewind, fork, right-click menus and built-in offline dictation; see the [0.8.4 release notes](docs/release-0.8.4.md).
+Version **0.8.5** adds persistent **agent memory**: project, workstream and mission notes; relevance-ranked context; guided audit and hash-safe repair; lexical, semantic and hybrid search; trash restore; redacted sharing; sync; ACP access; a `rigwell memory` CLI; and a desktop Memory browser; see the [0.8.5 release notes](docs/release-0.8.5.md).
+
+Version **0.8.4** stopped false stalls on local model servers (requests waiting in line for a slot are no longer cut off), gave long sessions more room between compactions, and added copy, find in chat, message history, edit, rewind, fork, right-click menus and built-in offline dictation; see the [0.8.4 release notes](docs/release-0.8.4.md).
 
 Version **0.8.3** made the **Model setup** page follow Rigwell's dark and light themes and signed the Linux update in every release; see the [0.8.3 release notes](docs/release-0.8.3.md).
 

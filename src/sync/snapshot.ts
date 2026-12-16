@@ -2,12 +2,13 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostId, rigwellHome } from "../storage/paths.ts";
 import { configuredSecretValues, redactSharedText, redactSharedValue } from "../sharing/redact.ts";
+import { listMemoryFiles } from "../memory/files.ts";
 import type { SyncConfig } from "./config.ts";
 import { hashFiles, unlinkedPath, type SyncItem } from "./target.ts";
 export { hashFiles } from "./target.ts";
 
 export const itemKey = (kind: string, id: string) => {
-  if (!["session", "automation", "mission", "workstream", "settings"].includes(kind) || !/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error("Invalid sync item key");
+  if (!["session", "automation", "mission", "workstream", "settings", "memory"].includes(kind) || !/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error("Invalid sync item key");
   return `${kind}/${id}`;
 };
 const names = (dir: string) => existsSync(dir) ? (unlinkedPath(dir), readdirSync(dir).filter((n) => /^[a-zA-Z0-9_-]+$/.test(n) && !lstatSync(join(dir, n)).isSymbolicLink() && lstatSync(join(dir, n)).isDirectory())) : [];
@@ -36,9 +37,25 @@ export function collectSnapshot(config: SyncConfig, options: { home?: string; ow
       }
     }
   }
-  if (config.kinds.includes("automation")) for (const id of names(join(home, "automations"))) add("automation", id, join(home, "automations", id), ["HEARTBEAT.md", "memory.md", "state.json"]);
+  if (config.kinds.includes("automation")) for (const id of names(join(home, "automations"))) {
+    const dir = join(home, "automations", id);
+    const memory = listMemoryFiles(join(dir, "memory"), { hiddenRoot: new Set(["state.json", "runs.json", "deliveries.json"]), maxFiles: 2000 }).map((f) => `memory/${f.path}`);
+    add("automation", id, dir, ["HEARTBEAT.md", "state.json", ...memory]);
+  }
   if (config.kinds.includes("mission")) for (const id of names(join(home, "missions"))) add("mission", id, join(home, "missions", id), ["state.json", "features.json", "mission.md", "validation-contract.md", "validation-state.json", "progress_log.jsonl", "handoffs.jsonl"]);
   if (config.kinds.includes("workstream")) for (const id of names(join(home, "workstreams"))) add("workstream", id, join(home, "workstreams", id), ["workstream.json", "roster.json", "listeners.json", "messages.jsonl", "events.jsonl"]);
+  if (config.kinds.includes("memory")) {
+    const reserved = new Set(["project.json", "events.jsonl", "events.1.jsonl"]);
+    const addMemory = (prefix: "p" | "w" | "m", id: string, root: string) => {
+      const files = listMemoryFiles(root, { hiddenRoot: reserved, maxFiles: 2000 })
+        .map((f) => f.path)
+        .filter((path) => !path.split("/").some((seg) => reserved.has(seg.toLowerCase())));
+      add("memory", `${prefix}_${id}`, root, files);
+    };
+    for (const id of names(join(home, "memory", "projects"))) addMemory("p", id, join(home, "memory", "projects", id));
+    for (const id of names(join(home, "memory", "workstreams"))) addMemory("w", id, join(home, "memory", "workstreams", id));
+    for (const id of names(join(home, "memory", "missions"))) addMemory("m", id, join(home, "memory", "missions", id));
+  }
   if (config.kinds.includes("settings") && config.settings.length) {
     const file = join(home, "settings.json"); unlinkedPath(file);
     const settings = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};

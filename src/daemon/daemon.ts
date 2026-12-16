@@ -9,6 +9,7 @@ import { mcpCountMethods } from "../mcp/config.ts";
 import { evalMethods } from "../eval/view.ts";
 import { spendMethods } from "../spend/spend.ts";
 import { featureMethods } from "../features/features.ts";
+import { memoryMethods } from "../memory/methods.ts";
 import { createConnection } from "./connection.ts";
 import { rigwellHome } from "../storage/paths.ts";
 import { automationTools, createAutomationService, type ServiceOptions } from "../automations/index.ts";
@@ -31,7 +32,7 @@ import { InboxService, type InboxDeps } from "../inbox/service.ts";
 
 export const defaultSocketPath = () => join(rigwellHome(), "daemon.sock");
 
-export async function startDaemon(opts: { socketPath: string; onShutdown?: () => void; advertise?: boolean; backgroundServices?: boolean; log?: (m: string) => void; retryBaseDelayMs?: number; inbox?: InboxDeps; automations?: false | ServiceOptions; delegation?: false | DelegationDeps; ws?: false | { port?: number; token?: string }; sidepane?: false | SidePaneOptions }) {
+export async function startDaemon(opts: { socketPath: string; onShutdown?: () => void; advertise?: boolean; backgroundServices?: boolean; log?: (m: string) => void; retryBaseDelayMs?: number; runtimeSettingsPath?: string; inbox?: InboxDeps; automations?: false | ServiceOptions; delegation?: false | DelegationDeps; ws?: false | { port?: number; token?: string }; sidepane?: false | SidePaneOptions }) {
   mkdirSync(dirname(opts.socketPath), { recursive: true });
   if (existsSync(opts.socketPath)) unlinkSync(opts.socketPath);
   const conns = new Set<ReturnType<typeof createConnection>>();
@@ -105,7 +106,7 @@ export async function startDaemon(opts: { socketPath: string; onShutdown?: () =>
       return { shuttingDown: true };
     },
   };
-  const mkConn = (write: (line: string) => void) => {
+  const mkConn = (write: (line: string) => void, local = false) => {
     let conn!: ReturnType<typeof createConnection>;
     const ctx: ConnCtx = {
       id: crypto.randomUUID(),
@@ -125,6 +126,7 @@ export async function startDaemon(opts: { socketPath: string; onShutdown?: () =>
     const stream = workstreams.attach({ session: () => conn.session, notify: ctx.notify, request });
     conn = createConnection(write, {
       canPrompt: true, log: opts.log, retryBaseDelayMs: opts.retryBaseDelayMs,
+      runtimeSettingsPath: opts.runtimeSettingsPath, allowRuntimeSettingsPath: local,
       machineControl,
       onNotification: (s, n) => {
         inbox.session(s, n);
@@ -139,7 +141,7 @@ export async function startDaemon(opts: { socketPath: string; onShutdown?: () =>
         return owner && session ? { session, alive: () => conns.has(owner) && !owner.closed && owner.session === session, subscribe: (notify) => session.subscribeNotifications(notify) } : undefined;
       },
       sharedRemoteSession: workstreams.sharedRemoteSession,
-      extraMethods: { ...auto?.methods, ...sidepane?.methodsFor(ctx), ...mission.methods, ...stream.methods, ...phone.methods, ...delegation?.methods, ...inbox.methods, ...plugins.methods, ...wikiMethods, ...academyMethods, ...analyticsMethods, ...mcpCountMethods, ...evalMethods, ...spendMethods, ...featureMethods },
+      extraMethods: { ...auto?.methods, ...sidepane?.methodsFor(ctx), ...mission.methods, ...stream.methods, ...phone.methods, ...delegation?.methods, ...inbox.methods, ...plugins.methods, ...wikiMethods, ...academyMethods, ...analyticsMethods, ...mcpCountMethods, ...evalMethods, ...spendMethods, ...featureMethods, ...memoryMethods() },
       notifyUserMessages: true,
       wrapTools: (tools) => stream.wrapTools(mission.wrapTools(tools)),
       extraTools: sidepane || autoTools.length ? () => [...(sidepane ? sidepane.tools() : []), ...autoTools] : undefined,
@@ -170,7 +172,7 @@ export async function startDaemon(opts: { socketPath: string; onShutdown?: () =>
     socket: {
       open(sock) {
         sock.data = { out: [] } as unknown as Data;
-        sock.data.conn = mkConn((line) => { sock.data.out.push(enc.encode(line)); flush(sock); });
+        sock.data.conn = mkConn((line) => { sock.data.out.push(enc.encode(line)); flush(sock); }, true);
       },
       drain(sock) { flush(sock); },
       data(sock, chunk) { sock.data.conn.peer.feed(dec.decode(chunk, { stream: true })); },

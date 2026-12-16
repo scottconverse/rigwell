@@ -34,6 +34,8 @@ async function setup(script: FakeTurn[], o: Opts = {}) {
   const home = mkdtempSync(join(tmpdir(), "rigwell-compact-home-"));
   writeFileSync(join(home, "settings.json"), JSON.stringify({
     customModels: [{ model: "fake-model", displayName: "Fake", provider: o.provider ?? "anthropic", baseUrl: server.url, apiKey: "test-key-not-real", ...o.model }, ...(o.extraModels ?? [])],
+    // These tests use a deliberately tiny limit; keep the base prompt small by turning off the default-on memory feature.
+    memory: { enabled: false },
     compactionTokenLimit: 9000,
     ...o.settings,
   }));

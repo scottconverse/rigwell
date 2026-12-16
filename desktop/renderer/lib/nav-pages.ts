@@ -9,6 +9,7 @@ export const MORE_PAGES: NavPage[] = [
   { id: "machines", label: "Machines", route: "/machines", palette: "Go to Machines" },
   { id: "imports", label: "Import session", route: "/imports", palette: "Import shared session" },
   { id: "sync", label: "Sync", route: "/sync", palette: "Sync between machines" },
+  { id: "memory", label: "Memory", route: "/memory", palette: "Go to Memory" },
   { id: "plugins", label: "Plugins", route: "/plugins", palette: "Go to Plugins" },
   { id: "wiki", label: "Wiki", route: "/wiki", palette: "Go to Wiki" },
   { id: "analytics", label: "Analytics", route: "/analytics", palette: "Go to Analytics" },

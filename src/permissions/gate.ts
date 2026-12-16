@@ -124,6 +124,16 @@ export function decide(tool: string, input: Record<string, unknown>, ctx: Permis
     case "Edit":
     case "Create":
       return decideFileWrite(tool, input, ctx);
+    case "MemoryList":
+    case "MemoryRead":
+    case "MemorySearch":
+    case "MemoryAudit":
+      return { decision: "allow" };
+    case "MemoryWrite":
+    case "MemoryEdit":
+      return decideMemoryWrite(tool, input, ctx);
+    case "MemoryDelete":
+      return decideMemoryDelete(input, ctx);
     case "GenerateDroid":
       return decideGenerateDroid(input, ctx);
     case "Execute":
@@ -175,6 +185,33 @@ function decideFileWrite(tool: "Edit" | "Create" | string, input: Record<string,
     details: { filePath, fileName, content: str(input.content) ?? "" },
     impactLevel: "medium",
     alwaysLevel: "low",
+  };
+}
+
+function decideMemoryWrite(tool: "MemoryWrite" | "MemoryEdit", input: Record<string, unknown>, ctx: PermissionContext): PermissionDecision {
+  // Memory is durable state written by the agent; spec mode allows research only.
+  if (ctx.interactionMode === "spec") return { decision: "block", message: SPEC_BLOCK };
+  if (ctx.autonomy !== "off") return { decision: "allow" };
+  return {
+    decision: "ask",
+    confirmationType: tool === "MemoryEdit" ? "edit" : "create",
+    details: { toolName: tool, path: str(input.path) ?? "", input },
+    impactLevel: "medium",
+    alwaysLevel: "low",
+    reason: "Writes to persistent project memory",
+  };
+}
+
+function decideMemoryDelete(input: Record<string, unknown>, ctx: PermissionContext): PermissionDecision {
+  if (ctx.interactionMode === "spec") return { decision: "block", message: SPEC_BLOCK };
+  if (ctx.autonomy !== "off") return { decision: "allow" };
+  return {
+    decision: "ask",
+    confirmationType: "edit",
+    details: { toolName: "MemoryDelete", path: str(input.path) ?? "", input },
+    impactLevel: "medium",
+    alwaysLevel: "low",
+    reason: "Moves a note from persistent project memory to the trash",
   };
 }
 

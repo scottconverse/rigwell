@@ -5,7 +5,7 @@ import { atomicText, type SyncTarget, unlinkedPath } from "./target.ts";
 
 import { SETTING_KEYS } from "./options.ts";
 export { SETTING_KEYS } from "./options.ts";
-export type SyncKind = "session" | "automation" | "mission" | "workstream" | "settings";
+export type SyncKind = "session" | "automation" | "mission" | "workstream" | "settings" | "memory";
 export interface SyncConfig { version: 1; target: SyncTarget; kinds: SyncKind[]; settings: string[]; folderIsAuthority?: true; leaseTarget?: SyncTarget }
 export const syncRoot = (home = rigwellHome()) => join(home, "sync");
 export function validateConfig(input: any, home = rigwellHome()): SyncConfig {
@@ -27,7 +27,7 @@ export function validateConfig(input: any, home = rigwellHome()): SyncConfig {
     }
     throw new Error("Choose a folder or confirm a private git remote");
   };
-  if (!input || input.version !== 1 || !Array.isArray(input.kinds) || input.kinds.some((k: any) => !["session", "automation", "mission", "workstream", "settings"].includes(k)) || !Array.isArray(input.settings) || input.settings.some((k: any) => !SETTING_KEYS.includes(k))) throw new Error("Invalid sync selections");
+  if (!input || input.version !== 1 || !Array.isArray(input.kinds) || input.kinds.some((k: any) => !["session", "automation", "mission", "workstream", "settings", "memory"].includes(k)) || !Array.isArray(input.settings) || input.settings.some((k: any) => !SETTING_KEYS.includes(k))) throw new Error("Invalid sync selections");
   const chosen = target(input.target);
   if (chosen.kind === "folder" && chosen.replicated && !input.leaseTarget) throw new Error("Replicated folders require a separate authoritative lease target");
   if (chosen.kind === "folder" && !input.leaseTarget && input.folderIsAuthority !== true) throw new Error("Confirm one authoritative shared folder, or choose a separate lease authority for replicated folders");

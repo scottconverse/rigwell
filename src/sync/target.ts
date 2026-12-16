@@ -9,13 +9,17 @@ export interface SyncDocument { version: 1; items: Record<string, SyncItem>; con
 export const emptyDocument = (): SyncDocument => ({ version: 1, items: {}, conflicts: [], leases: {} });
 const MAX = 64 * 1024 * 1024;
 export const hashFiles = (files: Record<string, string>) => createHash("sha256").update(JSON.stringify(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))).digest("hex");
+function safeSyncFileName(name: string): boolean {
+  if (!name || name.startsWith("/") || name.includes("\\") || name.includes("\0")) return false;
+  return name.split("/").every((part) => /^[a-zA-Z0-9_.-]+$/.test(part) && !part.startsWith(".") && part !== "..");
+}
 export function parseDocument(text: string): SyncDocument {
   if (Buffer.byteLength(text) > MAX) throw new Error("Sync target exceeds 64 MiB");
   const d = JSON.parse(text);
   if (d?.version !== 1 || !d.items || !Array.isArray(d.conflicts) || !d.leases) throw new Error("Invalid sync target");
   for (const item of [...Object.values(d.items), ...d.conflicts] as any[]) {
-    if (!item || !/^(session|automation|mission|workstream|settings)\/[a-zA-Z0-9_-]+$/.test(item.key) || typeof item.owner !== "string" || !/^[a-f0-9]{64}$/.test(item.hash) || !Number.isFinite(item.updatedAt) || !item.files || Array.isArray(item.files)) throw new Error("Invalid synced item");
-    for (const [name, value] of Object.entries(item.files)) if (!/^[a-zA-Z0-9_.-]+$/.test(name) || name.startsWith(".") || typeof value !== "string") throw new Error("Invalid synced file");
+    if (!item || !/^(session|automation|mission|workstream|settings|memory)\/[a-zA-Z0-9_-]+$/.test(item.key) || typeof item.owner !== "string" || !/^[a-f0-9]{64}$/.test(item.hash) || !Number.isFinite(item.updatedAt) || !item.files || Array.isArray(item.files)) throw new Error("Invalid synced item");
+    for (const [name, value] of Object.entries(item.files)) if (!safeSyncFileName(name) || typeof value !== "string") throw new Error("Invalid synced file");
     if (hashFiles(item.files) !== item.hash) throw new Error("Synced item hash does not match its content");
   }
   for (const [key, item] of Object.entries(d.items) as [string, SyncItem][]) if (key !== item.key) throw new Error("Synced item key mismatch");

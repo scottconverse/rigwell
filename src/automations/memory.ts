@@ -1,33 +1,21 @@
 // Per-automation persistent memory stored under <automationDir>/memory/.
 // All operations enforce strict path-traversal protection and a 1 MiB per-file cap.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { atomicWrite } from "./store.ts";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  DEFAULT_MEMORY_FILE_BYTES, deleteMemoryFile, listMemoryFiles, readMemoryFile,
+  resolveMemoryPathInRoot, writeMemoryFile,
+  type MemoryFileContent, type MemoryFileEntry, type MemoryWriteResult,
+} from "../memory/files.ts";
 
-export const MAX_MEMORY_FILE_BYTES = 1024 * 1024; // 1 MiB
+export const MAX_MEMORY_FILE_BYTES = DEFAULT_MEMORY_FILE_BYTES; // 1 MiB
 export const MEMORY_PROMPT_OPEN = "<automation_memory>";
 export const MEMORY_PROMPT_CLOSE = "</automation_memory>";
 
 /** Internal daemon state files that live in memory/ but are not user/agent memory notes. */
 const INTERNAL_MEMORY_FILES = new Set(["state.json", "runs.json", "deliveries.json"]);
 
-export interface MemoryFileEntry {
-  path: string;
-  sizeBytes: number;
-  updatedAt: number;
-}
-
-export interface MemoryFileContent {
-  path: string;
-  content: string;
-  updatedAt: number;
-}
-
-export interface MemoryWriteResult {
-  path: string;
-  sizeBytes: number;
-  updatedAt: number;
-}
+export type { MemoryFileContent, MemoryFileEntry, MemoryWriteResult };
 
 export interface MemoryEditResult extends MemoryWriteResult {
   content: string;
@@ -39,125 +27,29 @@ function memoryRoot(automationDir: string): string {
 
 /** Validates and resolves a relative path inside `<automationDir>/memory/`. */
 export function resolveMemoryPath(automationDir: string, relPath: string): { absPath: string; relPath: string } {
-  if (typeof relPath !== "string" || !relPath.trim()) {
-    throw new Error("Invalid memory path: path is required");
-  }
-  if (relPath.includes("\0")) {
-    throw new Error("Invalid memory path: null byte is not allowed");
-  }
-  const normalizedInput = relPath.replace(/\\/g, "/").trim();
-  if (
-    normalizedInput.startsWith("/") ||
-    /^[a-zA-Z]:/.test(normalizedInput) ||
-    isAbsolute(relPath)
-  ) {
-    throw new Error(`Invalid memory path "${relPath}": absolute paths are not allowed`);
-  }
-  const segments = normalizedInput.split("/").filter((s) => s.length > 0);
-  if (segments.length === 0) {
-    throw new Error("Invalid memory path: path is required");
-  }
-  for (const seg of segments) {
-    if (seg === "." || seg === "..") {
-      throw new Error(`Invalid memory path "${relPath}": path traversal is not allowed`);
-    }
-  }
-
-  const root = memoryRoot(automationDir);
-  const absPath = resolve(root, ...segments);
-  const rel = relative(root, absPath);
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
-    throw new Error(`Invalid memory path "${relPath}": escapes memory directory`);
-  }
-
-  // Reject symlinked components along the existing path prefix.
-  if (existsSync(root)) {
-    const realRoot = realpathSync(root);
-    let cur = root;
-    for (const seg of segments) {
-      cur = join(cur, seg);
-      if (!existsSync(cur)) break;
-      const st = lstatSync(cur);
-      if (st.isSymbolicLink()) {
-        throw new Error(`Invalid memory path "${relPath}": symlinks are not allowed`);
-      }
-      const realCur = realpathSync(cur);
-      const realRel = relative(realRoot, realCur);
-      if (realRel.startsWith("..") || isAbsolute(realRel)) {
-        throw new Error(`Invalid memory path "${relPath}": escapes memory directory`);
-      }
-    }
-  }
-
-  return { absPath, relPath: segments.join("/") };
+  return resolveMemoryPathInRoot(memoryRoot(automationDir), relPath);
 }
 
 export function listAutomationMemory(
   automationDir: string,
   opts: { includeInternal?: boolean } = {},
 ): MemoryFileEntry[] {
-  const root = memoryRoot(automationDir);
-  if (!existsSync(root)) return [];
-  const entries: MemoryFileEntry[] = [];
-
-  const walk = (dir: string, prefix: string) => {
-    for (const name of readdirSync(dir).sort()) {
-      const full = join(dir, name);
-      let st;
-      try {
-        st = lstatSync(full);
-      } catch {
-        continue;
-      }
-      if (st.isSymbolicLink()) continue;
-      const rel = prefix ? `${prefix}/${name}` : name;
-      if (st.isDirectory()) {
-        walk(full, rel);
-      } else if (st.isFile()) {
-        if (!opts.includeInternal && !prefix && INTERNAL_MEMORY_FILES.has(name)) continue;
-        entries.push({
-          path: rel.split(sep).join("/"),
-          sizeBytes: st.size,
-          updatedAt: Math.floor(st.mtimeMs),
-        });
-      }
-    }
-  };
-
-  walk(root, "");
-  return entries;
+  return listMemoryFiles(memoryRoot(automationDir), {
+    hiddenRoot: opts.includeInternal ? undefined : INTERNAL_MEMORY_FILES,
+  });
 }
 
 export function readAutomationMemory(automationDir: string, relPath: string): MemoryFileContent {
-  const { absPath, relPath: norm } = resolveMemoryPath(automationDir, relPath);
-  if (!existsSync(absPath)) {
-    throw new Error(`Memory file not found: ${norm}`);
-  }
-  const st = lstatSync(absPath);
-  if (st.isSymbolicLink() || !st.isFile()) {
-    throw new Error(`Memory file not found: ${norm}`);
-  }
-  return {
-    path: norm,
-    content: readFileSync(absPath, "utf8"),
-    updatedAt: Math.floor(st.mtimeMs),
-  };
+  return readMemoryFile(memoryRoot(automationDir), relPath);
 }
 
 export function writeAutomationMemory(automationDir: string, relPath: string, content: string): MemoryWriteResult {
-  const { absPath, relPath: norm } = resolveMemoryPath(automationDir, relPath);
+  const { relPath: norm } = resolveMemoryPath(automationDir, relPath);
   const sizeBytes = Buffer.byteLength(content, "utf8");
   if (sizeBytes > MAX_MEMORY_FILE_BYTES) {
     throw new Error(`Memory file "${norm}" exceeds the 1 MiB size limit (${sizeBytes} bytes)`);
   }
-  mkdirSync(dirname(absPath), { recursive: true });
-  atomicWrite(absPath, content);
-  const st = lstatSync(absPath);
-  return {
-    path: norm,
-    sizeBytes: st.size,
-    updatedAt: Math.floor(st.mtimeMs),
-  };
+  return writeMemoryFile(memoryRoot(automationDir), norm, content, { maxBytes: MAX_MEMORY_FILE_BYTES });
 }
 
 export function editAutomationMemory(
@@ -185,16 +77,7 @@ export function editAutomationMemory(
 }
 
 export function deleteAutomationMemory(automationDir: string, relPath: string): { path: string; deleted: boolean } {
-  const { absPath, relPath: norm } = resolveMemoryPath(automationDir, relPath);
-  if (!existsSync(absPath)) {
-    throw new Error(`Memory file not found: ${norm}`);
-  }
-  const st = lstatSync(absPath);
-  if (st.isSymbolicLink() || !st.isFile()) {
-    throw new Error(`Memory file not found: ${norm}`);
-  }
-  rmSync(absPath);
-  return { path: norm, deleted: true };
+  return deleteMemoryFile(memoryRoot(automationDir), relPath);
 }
 
 /**

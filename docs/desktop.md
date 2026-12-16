@@ -39,13 +39,15 @@ Agent tool: `Browser`.
 
 ## Pages added in the gap wave
 
-Routes: `#/missions`, `#/missions/<sessionId>`, `#/automations`, `#/automations/<id>`, and settings pages `session-defaults`, `missions`,
+Routes: `#/missions`, `#/missions/<sessionId>`, `#/automations`, `#/automations/<id>`, `#/memory`, and settings pages `session-defaults`, `missions`,
 `custom-models`, `worktrees`, `connectors`, `session-management`, `usage`. The sidebar lists Mission Control and Automations, shows pinned
 sessions first and hides archived ones, and has an Add folder button that runs the trust prompt. The session header menu has Pin, Rename and
 Archive (`rigwell.pin_session`, `rename_session`, `archive_session`; `list_sessions` falls back to `daemon.list_sessions` on older daemons).
 The composer has a searchable model picker, a Normal / Spec / Mission mode menu, and Connectors and Skills dialogs. Home has a Worktree toggle
 (defaults to the `runInWorktree` setting). The browser pane can reopen closed tabs, move tabs, step to the next or previous tab and take a screenshot.
 Main process helpers: `desktop/main/user-settings.ts` (masked settings file, trusted folders, setup profiles) and `desktop/main/skills.ts`.
+
+The Memory page (`#/memory`) uses daemon `memory_*` RPC methods to browse project, workstream, and mission scopes, search with lexical, semantic, or hybrid modes, inspect notes, run the audit, delete to trash, and restore trashed notes.
 
 ## Pull requests
 

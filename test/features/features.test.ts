@@ -10,11 +10,11 @@ import { startFakeAnthropic } from "../fakes/fake-anthropic.ts";
 import { setup } from "../workstreams/helpers.ts";
 import { workstreamSettings } from "../../src/workstreams/index.ts";
 
-test("registered local feature flags default off, preserve explicit legacy opt-ins and validate before settings writes", () => {
+test("registered local feature flags use their defaults, preserve explicit legacy opt-ins and validate before settings writes", () => {
   const env = tmpEnv(), prior = process.env.RIGWELL_ORG_MANAGED_SETTINGS_LOCAL_PATH;
   try {
-    delete process.env.RIGWELL_ORG_MANAGED_SETTINGS_LOCAL_PATH; expect(readFeatures().features.every((f) => !f.enabled && f.source === "default off")).toBe(true);
-    updateUserSettings(env.rigwellHome, { allowSubagentsInScripts: true, workstreams: { allowNestedSpawn: true } }); expect(readFeatures().features.every((f) => f.enabled && f.source === "legacy opt-in")).toBe(true);
+    delete process.env.RIGWELL_ORG_MANAGED_SETTINGS_LOCAL_PATH; expect(readFeatures().features.filter((f) => f.id !== "agent_memory").every((f) => !f.enabled && f.source === "default off")).toBe(true); expect(readFeatures().features.find((f) => f.id === "agent_memory")).toMatchObject({ enabled: true, source: "default on" });
+    updateUserSettings(env.rigwellHome, { allowSubagentsInScripts: true, workstreams: { allowNestedSpawn: true }, memory: { enabled: true } }); expect(readFeatures().features.every((f) => f.enabled && f.source === "legacy opt-in")).toBe(true);
     updateUserSettings(env.rigwellHome, { features: { script_subagents: false, nested_workstreams: false } }); const before = readFileSync(join(env.rigwellHome, "settings.json"), "utf8");
     for (const value of [[], "on", { arbitrary: true }, { script_subagents: "true" }, new Date()]) expect(() => updateUserSettings(env.rigwellHome, { features: value })).toThrow(); expect(readFileSync(join(env.rigwellHome, "settings.json"), "utf8")).toBe(before); expect(featureEnabled("script_subagents", true)).toBe(false);
     writeJson(join(env.root, ".rigwell/settings.json"), { features: { script_subagents: true } }); expect(featureEnabled("script_subagents", true)).toBe(false);

@@ -130,7 +130,7 @@ export async function runTui(opts: TuiOptions): Promise<number> {
     };
     c.onClose = () => { if (c === client && !finishing) dispatch({ type: "disconnected", message: "Connection to the session closed." }); };
     const result = load
-      ? await c.request("load_session", { sessionId: load, cwd })
+      ? await c.request("load_session", { sessionId: load, cwd, ...(typeof params.runtimeSettingsPath === "string" ? { runtimeSettingsPath: params.runtimeSettingsPath } : {}) })
       : await c.request("initialize_session", { machineId: "default", cwd, sessionOriginHint: "tui", ...params });
     // Prompts the resumed session still waits on: answered through answer_request (the harness has no request open for us).
     for (const pr of [...(result?.pendingPermissions ?? []), ...(result?.pendingAskUserRequests ?? [])]) {

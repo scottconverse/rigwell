@@ -3,7 +3,7 @@
 // > project > user > builtin. Within a level `settings.local.json` wins over `settings.json`.
 // Merge: plain objects deep-merge; arrays and scalars REPLACE (command lists included: the
 // higher level's list is the whole list; no concatenation).
-// Project/folder config is always loaded (no trustedFolders gate) in Phase 1.
+// Project and folder config loads only for trusted folders (spec 12.2); user settings always load.
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AutonomyLevel, InteractionMode, ReasoningEffort } from "../core/types.ts";
@@ -70,6 +70,16 @@ export interface RigwellSettings {
   autoRouter?: { classifierModel: string; candidates: { model: string; description: string; inputCost: number }[]; threshold?: number; timeoutMs?: number };
   fallbackModels?: string[];
   features?: Record<string, boolean>;
+  /** Agent memory (Labs `agent_memory`): limits only; the feature flag is the on/off switch. */
+  memory?: {
+    enabled?: boolean;
+    location?: "central";
+    indexMaxChars?: number;
+    maxNoteBytes?: number;
+    maxNotes?: number;
+    automations?: boolean;
+    sync?: boolean;
+  };
   compactionThresholdCheckEnabled?: boolean;
   /** "current-model": compaction summaries use the active model; "default" (or unset): `compactionModel` when set. */
   compactionModelMode?: "current-model" | "default";
