@@ -9,6 +9,7 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
+    "deskdive:fetch": "bun scripts/fetch-deskdive.ts",
     "site:build": "bun website/build.ts",
     "site:preview": "bun website/serve.ts",
     "site:dev": "bun run site:build && bun --watch website/serve.ts"

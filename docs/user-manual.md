@@ -572,7 +572,7 @@ For the current release: [0.8.5 release notes](release-0.8.5.md).
 
 For installation and daily use: [Install](install.md), [Authentication](auth.md), [Desktop](desktop.md), [Review](review.md), [Clients](clients.md).
 
-For connected work: [Machines](machines.md), [Phone](phone.md), [Sync](sync.md), [Sharing](sharing.md), [Connectors](connectors.md), [Plugins](plugins.md).
+For connected work: [Machines](machines.md), [Phone](phone.md), [Sync](sync.md), [Sharing](sharing.md), [Connectors](connectors.md), [Desktop control](desktop-control.md), [Plugins](plugins.md).
 
 For operations: [Workstreams](workstreams.md), [Automations](automations.md), [Triggers](automation-triggers.md), [Delegation](delegation.md), [Inbox](inbox.md), [Policy](policy.md), [Spend limits](spend-limits.md), [Profiles](local-profiles.md), [Release updates](release-updates.md).
 

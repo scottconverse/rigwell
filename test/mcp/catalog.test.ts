@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConnectorCatalog, mcpSecret } from "../../src/mcp/catalog.ts";
 import { McpManager } from "../../src/mcp/manager.ts";
@@ -16,7 +16,7 @@ test("catalog listing is inert, bundled and user JSON are merged, and additions 
     const catalog = new ConnectorCatalog(); expect(hits).toBe(0);
     const source = `http://localhost:${server.port}/catalog.json`;
     const listed = await catalog.list([source, source]); expect(hits).toBe(1); expect(listed.warnings).toEqual([]);
-    expect(listed.entries.map((e) => e.name)).toEqual(["linear", "notion", "sentry", "fixture"]);
+    expect(listed.entries.map((e) => e.name)).toEqual(["linear", "notion", "sentry", "deskdive", "fixture"]);
     const row = listed.entries.at(-1)!; current = { connectors: [{ ...base, url: "http://localhost:2/changed" }] };
     expect(catalog.prepare(row.key)).toMatchObject({ name: "fixture", url: base.url, oauth: false }); expect(hits).toBe(1);
     const file = join(env.root, "catalog.json"); writeJson(file, [base]);
@@ -32,7 +32,7 @@ test("catalog validates source redirects, bounds and entries without starting an
   try {
     const c = new ConnectorCatalog();
     const r = await c.list([`http://localhost:${server.port}/redirect`, `http://localhost:${server.port}/large`, "http://example.com/catalog.json"]);
-    expect(r.warnings).toHaveLength(3); expect(r.entries).toHaveLength(3); expect(trapHits).toBe(0);
+    expect(r.warnings).toHaveLength(3); expect(r.entries).toHaveLength(4); expect(trapHits).toBe(0);
     const file = join(env.root, "catalog.json");
     for (const invalid of [{ ...base, args: [3] }, { ...base, url: "{{missing}}" }, { ...base, url: "https://example.com/{{token}}", inputs: [{ name: "token", label: "Token", secret: true }] }, { ...base, transport: "stdio", command: "command", auth: "oauth" }]) {
       writeJson(file, [invalid]); expect((await c.list([file])).warnings).toHaveLength(1);
@@ -41,6 +41,23 @@ test("catalog validates source redirects, bounds and entries without starting an
     writeJson(file, [{ ...base, transport: "stdio", auth: "none", command: process.execPath, args: ["-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, 'bad')`] }]);
     expect((await c.list([file])).entries.at(-1)?.transport).toBe("stdio"); expect(existsSync(marker)).toBe(false);
   } finally { server.stop(true); trap.stop(true); env.cleanup(); }
+});
+
+test("the bundled desktop entry resolves the staged DeskDive binary and forbids the token elsewhere", async () => {
+  const env = tmpEnv(); const previous = process.env.RIGWELL_DESKDIVE;
+  try {
+    const binary = join(env.root, "deskdive.exe"); process.env.RIGWELL_DESKDIVE = binary;
+    const catalog = new ConnectorCatalog(); const row = (await catalog.list()).entries.find((e) => e.name === "deskdive")!;
+    expect(row).toMatchObject({ transport: "stdio", command: "{{rigwell.deskdive}}", args: ["mcp"] });
+    expect(() => catalog.prepare(row.key)).toThrow("missing file");
+    writeFileSync(binary, "");
+    expect(catalog.prepare(row.key)).toMatchObject({ name: "deskdive", type: "stdio", command: binary, args: ["mcp"] });
+    const file = join(env.root, "catalog.json"); writeJson(file, [{ ...base, url: "https://example.com/{{rigwell.deskdive}}" }]);
+    expect((await catalog.list([file])).warnings).toHaveLength(1);
+  } finally {
+    if (previous === undefined) delete process.env.RIGWELL_DESKDIVE; else process.env.RIGWELL_DESKDIVE = previous;
+    env.cleanup();
+  }
 });
 
 test("stdio catalog arguments stay separate and secret environment values resolve only at spawn", async () => {

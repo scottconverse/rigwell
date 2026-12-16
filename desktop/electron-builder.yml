@@ -20,12 +20,15 @@ files:
   - assets/tray/**
   - package.json
   - "!node_modules/**"
-# Outside the asar: the bun runtime and the daemon sources (resources/bun, resources/daemon).
+# Outside the asar: the bun runtime and the daemon sources (resources/bun, resources/daemon), plus the pinned
+# DeskDive core (resources/deskdive) that the Desktop catalog entry starts for capture and input.
 extraResources:
   - from: build/stage/bun
     to: bun
   - from: build/stage/daemon
     to: daemon
+  - from: build/stage/deskdive
+    to: deskdive
 afterPack: packaging/fuses.cjs
 protocols:
   - name: Rigwell

@@ -7,6 +7,8 @@ and completion status; the daemon does not open a browser itself. Installed serv
 The bundled catalog is src/mcp/connectors.json. It configures public MCP servers run by
 [Linear](https://linear.app/docs/mcp), [Notion](https://developers.notion.com/guides/mcp/get-started-with-mcp)
 and [Sentry](https://mcp.sentry.dev/). Rigwell does not host these services. Their accounts and access rules apply.
+It also carries one local entry, DeskDive desktop control, which starts the bundled core and needs no account;
+see [Desktop control](desktop-control.md).
 
 Additional catalog sources are saved in user settings as mcpCatalogUrls. Enter one HTTPS JSON URL or absolute
 JSON file path per line in Catalog, then save. For a JSON file in a remote Git repository, use its raw-file URL.
