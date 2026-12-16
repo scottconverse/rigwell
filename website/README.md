@@ -17,7 +17,7 @@ Build output is ignored under `website/dist`. The deployment prefix is `/rigwell
 
 ## Deployment
 
-The `website` GitHub Actions workflow builds and deploys GitHub Pages from `phase-1-core-loop`. The public URL is https://scottconverse.github.io/rigwell/. The historical `/rigwell/manual/` URL redirects to the current generated manual. Deployment needs Pages configured with the GitHub Actions source. Pull requests build without publishing.
+The `website` GitHub Actions workflow builds and deploys GitHub Pages. Publication runs from `main` with `workflow_dispatch`; the workflow also retains a push trigger for the legacy `phase-1-core-loop` branch. The public URL is https://scottconverse.github.io/rigwell/. The historical `/rigwell/manual/` URL redirects to the current generated manual. Deployment needs Pages configured with the GitHub Actions source. Pull requests build without publishing.
 
 ## Maintenance
 

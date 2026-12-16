@@ -1,18 +1,18 @@
 # Road to full parity with Factory's CLI and desktop app
 
-Updated 2026-11-17. This preserves the approved build order and individually
-recorded implementation/acceptance status. Windows maintenance release **0.5.2**;
-Linux/macOS distributions remain **0.4.0**. The latest user documentation is
-[the manual](../user-manual.md) and [0.5.2 notes](../release-0.5.2.md).
+Updated 2026-12-15. This preserves the approved build order and individually
+recorded implementation/acceptance status. The current release is **0.8.5**
+across Windows, macOS, and Linux. The latest user documentation is
+[the manual](../user-manual.md) and [0.8.5 notes](../release-0.8.5.md).
 Do not restart completed items or expand the current task from this historical
 list. Remaining quality or external-account limits stay explicit below.
 
 Built-in direct OAuth registrations require the operator's own public client
 IDs when that route is chosen. Existing signed-in native-client subscriptions
 work through their own clients without those registrations. Windows signing
-uses the established Azure service, not a new certificate purchase. The owner
-has no Apple signing certificate or available real Mac hardware; no macOS
-signing/notarization or real-hardware pass is claimed. Bedrock is optional,
+uses the established Azure service, not a new certificate purchase. macOS
+packages are signed, notarized, and stapled by the GitHub Actions signing
+workflow; real macOS hardware remains unavailable. Bedrock is optional,
 documented and fake-tested; the owner has no account and excluded live testing.
 Hosted Stax is next-version work and the DevHarmonics proposal is withdrawn.
 

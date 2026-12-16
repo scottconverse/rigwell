@@ -113,15 +113,16 @@ restarts the app.
 
 ## Current published platform versions
 
-Windows uses 0.5.2. Its `latest.yml` and blockmap are generated from the final
-signed installer, not the unsigned packaging output. The release includes
-SHA256SUMS.txt, the signing receipt and release-acceptance.json. See
-[0.5.2 release notes](release-0.5.2.md) for exact source and installed evidence.
-Linux and macOS remain at 0.4.0. The latest release carries their 0.4.0 feed
-metadata with absolute links to the existing immutable 0.4.0 assets; versions,
-hashes, lengths and Linux signatures remain unchanged. A 0.4.0 installation on
-those platforms stays current, and earlier installations can still find 0.4.0.
-A Windows-only patch does not relabel or rebuild the other platforms.
+Rigwell 0.8.5 is the current published release on Windows, macOS, and Linux.
+See the [0.8.5 release notes](release-0.8.5.md) for source, verification and
+download details.
+
+Windows uses `rigwell-setup-0.8.5-x64.exe`. Its `latest.yml` and blockmap are
+generated from the final signed installer, not the unsigned packaging output.
+macOS uses `Rigwell-0.8.5-arm64.pkg`, signed with Developer ID certificates,
+notarized by Apple and stapled. Linux uses `rigwell-0.8.5-x86_64.AppImage` with
+its signed `.sig` and `latest-linux.yml`, plus `rigwell-0.8.5-amd64.deb`.
+Every release includes `SHA256SUMS.txt` covering all published assets.
 
 ## Acceptance evidence and limits
 
@@ -153,7 +154,7 @@ checks pass. Clean-runner installed first run passed for all three platforms on
 rollback passed on `59dc19d` and again in explicit dispatch `43732261845` on
 workflow successor `3787b24`. The receipt distinguishes loopback package
 verification from native update-dialog interaction.
-The owner has no macOS Developer ID certificate; notarization is not claimed.
+macOS packages are signed with Developer ID certificates, notarized by Apple, and stapled by the separate signing workflow using the organization's signing secrets.
 
 For signed Windows package acceptance, dispatch the existing platform workflow
 on the working branch with `signed_baseline_run` and `signed_candidate_run`

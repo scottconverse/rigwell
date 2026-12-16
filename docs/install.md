@@ -87,9 +87,9 @@ daemon, and checks the first-run model setup page. No model is called and no
 personal settings or credentials are imported. Packages and JSON receipts are
 retained as workflow artifacts for seven days.
 
-### Windows 0.5.2 release
+### Earlier Windows releases
 
-See the [0.5.2 release notes](release-0.5.2.md) for the current signed installer. The release assets include the signing receipt and the clean-install acceptance record.
+See the [0.5.2 release notes](release-0.5.2.md) for that earlier signed installer and its clean-install acceptance record.
 
 ### Windows 0.4.1 patch history
 
