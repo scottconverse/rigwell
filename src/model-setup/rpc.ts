@@ -28,6 +28,7 @@ import {
   type OllamaSignInState,
   type OllamaStatusResult,
 } from "./core/ollama.ts";
+import { OllamaPull, type OllamaPullLike, type OllamaPullState } from "./core/ollama-pull.ts";
 import {
   discoverModels,
   normalizeConnection,
@@ -39,6 +40,7 @@ export type ModelSetupMethodsDeps = {
   catalog(force: boolean): Promise<LocalCatalog>;
   cli: Pick<CliSignIn, "status" | "start" | "poll" | "cancel">;
   ollamaSignIn: Pick<OllamaSignIn, "start" | "poll" | "cancel">;
+  ollamaPull: OllamaPullLike;
   ollamaStatus(): Promise<OllamaStatusResult>;
   discover(connection: { baseUrl: string; apiKey?: string }): Promise<string[]>;
   test(connection: { baseUrl: string; modelId: string; apiKey?: string }): Promise<ConnectionTestResult>;
@@ -186,6 +188,19 @@ function connectionInput(p: Record<string, unknown>, deps: ModelSetupMethodsDeps
   }
 }
 
+function ollamaPullInput(p: Record<string, unknown>): { baseUrl: string; model: string } {
+  const baseUrl = requireString(p.baseUrl, "baseUrl");
+  let normalized: string;
+  try {
+    normalized = normalizeConnection({ name: "Ollama", baseUrl }).baseUrl;
+  } catch (e) {
+    throw new RpcError(ErrorCodes.INVALID_PARAMS, e instanceof Error ? e.message : "Invalid baseUrl");
+  }
+  const model = requireString(p.model, "model");
+  if (model.length > 300) throw new RpcError(ErrorCodes.INVALID_PARAMS, "model is too long");
+  return { baseUrl: normalized, model };
+}
+
 export function createModelSetupMethods(deps: ModelSetupMethodsDeps) {
   return async function handleModelSetupMethod(
     method: string,
@@ -210,6 +225,14 @@ export function createModelSetupMethods(deps: ModelSetupMethodsDeps) {
         return { handled: true, result: deps.ollamaSignIn.poll() };
       case "model_setup_ollama_signin_cancel":
         return { handled: true, result: deps.ollamaSignIn.cancel() };
+      case "model_setup_ollama_pull_start": {
+        const { baseUrl, model } = ollamaPullInput(p);
+        return { handled: true, result: await deps.ollamaPull.start(baseUrl, model) };
+      }
+      case "model_setup_ollama_pull_poll":
+        return { handled: true, result: deps.ollamaPull.poll(requireId(p.id)) };
+      case "model_setup_ollama_pull_cancel":
+        return { handled: true, result: deps.ollamaPull.cancel(requireId(p.id)) };
       case "model_setup_cli_models":
         return { handled: true, result: { models: deps.cliModels(requireProvider(p.provider)) } };
       case "model_setup_discover": {
@@ -239,11 +262,13 @@ const cliSignIn = new CliSignIn({
   },
 });
 const ollamaSignIn = new OllamaSignIn();
+const ollamaPull = new OllamaPull();
 
 export const handleModelSetupMethod = createModelSetupMethods({
   catalog: (force) => refreshCatalog(force),
   cli: cliSignIn,
   ollamaSignIn,
+  ollamaPull,
   ollamaStatus: () => ollamaStatus(),
   discover: (connection) => discoverModels(connection),
   test: (connection) => testConnection(connection),
@@ -254,4 +279,4 @@ export const handleModelSetupMethod = createModelSetupMethods({
   savedCustomModels: () => loadSettings({ cwd: rigwellHome(), trusted: false }).settings.customModels ?? [],
 });
 
-export type { CliAttempt, CliProvider, CliStatusEntry, OllamaSignInState, OllamaStatusResult };
+export type { CliAttempt, CliProvider, CliStatusEntry, OllamaSignInState, OllamaPullState, OllamaStatusResult };

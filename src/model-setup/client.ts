@@ -8,6 +8,7 @@
 import type { LocalCatalog } from "./core/local-discovery.ts";
 import type { CliAttempt, CliProvider, CliStatusEntry } from "./core/cli-signin.ts";
 import type { OllamaSignInState, OllamaStatusResult } from "./core/ollama.ts";
+import type { OllamaPullState } from "./core/ollama-pull.ts";
 import type {
   ConnectionTestResult,
   NormalizedConnection,
@@ -47,6 +48,11 @@ export interface ModelSetupClient {
   ollamaSignInStart(): Promise<OllamaSignInState>;
   ollamaSignInPoll(): Promise<OllamaSignInState | null>;
   ollamaSignInCancel(): Promise<OllamaSignInState | null>;
+
+  /** Pull or update an Ollama model. Optional: a host may not offer it. */
+  ollamaPullStart?(baseUrl: string, model: string): Promise<OllamaPullState>;
+  ollamaPullPoll?(id: number): Promise<OllamaPullState | null>;
+  ollamaPullCancel?(id: number): Promise<OllamaPullState | null>;
 
   discoverModels(connection: ConnectionRequest): Promise<string[]>;
   testConnection(connection: TestRequest): Promise<ConnectionTestResult>;

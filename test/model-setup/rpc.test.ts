@@ -51,10 +51,32 @@ function methods(options: { signedIn?: () => boolean } = {}) {
   });
   const discovered: string[] = [];
   const discoveredOptions: string[] = [];
+  const pullCalls: { method: string; args: unknown[] }[] = [];
+  const pulls = new Map<number, any>();
+  let nextPull = 1;
+  const ollamaPull = {
+    start: async (baseUrl: string, model: string) => {
+      pullCalls.push({ method: "start", args: [baseUrl, model] });
+      const state = { id: nextPull++, baseUrl, model, status: "starting" as const, detail: "Starting the model pull…" };
+      pulls.set(state.id, state);
+      return state;
+    },
+    poll: (id: number) => {
+      pullCalls.push({ method: "poll", args: [id] });
+      return pulls.get(id) ?? null;
+    },
+    cancel: (id: number) => {
+      pullCalls.push({ method: "cancel", args: [id] });
+      const state = pulls.get(id);
+      if (state) state.status = "cancelled";
+      return state ?? null;
+    },
+  };
   const handle = createModelSetupMethods({
     catalog: (force) => discoverLocalServers({ fetchFn: localFetch, includeDefaults: true, now: () => 1 }),
     cli,
     ollamaSignIn: { start: async () => null as any, poll: () => null, cancel: () => null },
+    ollamaPull,
     ollamaStatus: async () => ({ running: false, baseUrl: "http://127.0.0.1:11434" }),
     discover: async (connection) => { discoveredOptions.push(connection.baseUrl); return ["from-server"]; },
     test: async () => ({ ok: true, message: "ok", capabilities: { chatCompletions: true, responses: null, modelDiscovery: null }, latencyMs: 1 }),
@@ -64,7 +86,7 @@ function methods(options: { signedIn?: () => boolean } = {}) {
       { provider: "generic-chat-completion-api", baseUrl: "https://models.example.com/v1", model: "big", apiKey: "keychain:secret:saved-key" },
     ],
   });
-  return { handle, child, spawns, discovered, discoveredOptions, advance: (ms: number) => { clock += ms; } };
+  return { handle, child, spawns, discovered, discoveredOptions, pullCalls, advance: (ms: number) => { clock += ms; } };
 }
 
 describe("model_setup_* daemon methods", () => {
@@ -146,6 +168,37 @@ describe("model_setup_* daemon methods", () => {
     expect(codex).toEqual({ handled: true, result: { models: ["gpt-5-codex"] } });
     const bad = await handle("model_setup_cli_models", { provider: "other" }).catch((e) => e);
     expect((bad as any).code).toBe(ErrorCodes.INVALID_PARAMS);
+  });
+
+  test("ollama pull starts, polls and cancels a model update", async () => {
+    const { handle, pullCalls } = methods();
+    const started = (await handle("model_setup_ollama_pull_start", {
+      baseUrl: "http://127.0.0.1:11434/v1/",
+      model: "fake-model:latest",
+    }) as { result: any }).result;
+    expect(started).toMatchObject({
+      id: 1, baseUrl: "http://127.0.0.1:11434/v1", model: "fake-model:latest", status: "starting",
+    });
+    const polled = (await handle("model_setup_ollama_pull_poll", { id: 1 }) as { result: any }).result;
+    expect(polled.status).toBe("starting");
+    const cancelled = (await handle("model_setup_ollama_pull_cancel", { id: 1 }) as { result: any }).result;
+    expect(cancelled.status).toBe("cancelled");
+    expect(pullCalls).toEqual([
+      { method: "start", args: ["http://127.0.0.1:11434/v1", "fake-model:latest"] },
+      { method: "poll", args: [1] },
+      { method: "cancel", args: [1] },
+    ]);
+  });
+
+  test("ollama pull rejects bad URLs, missing model names and invalid ids", async () => {
+    const { handle } = methods();
+    const creds = await handle("model_setup_ollama_pull_start", { baseUrl: "http://user:secret@127.0.0.1:11434/v1", model: "m" }).catch((e) => e);
+    expect((creds as any).code).toBe(ErrorCodes.INVALID_PARAMS);
+    expect(String((creds as any).message)).toContain("must not include credentials");
+    const missing = await handle("model_setup_ollama_pull_start", { baseUrl: "http://127.0.0.1:11434/v1" }).catch((e) => e);
+    expect((missing as any).code).toBe(ErrorCodes.INVALID_PARAMS);
+    const badId = await handle("model_setup_ollama_pull_poll", { id: 0 }).catch((e) => e);
+    expect((badId as any).code).toBe(ErrorCodes.INVALID_PARAMS);
   });
 
   test("readCodexModel reads only the model line from config.toml", async () => {

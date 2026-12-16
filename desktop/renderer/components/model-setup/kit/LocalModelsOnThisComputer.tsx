@@ -12,10 +12,11 @@ import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
 import type { LocalCatalog } from "../../../../../src/model-setup/core/local-discovery.ts";
+import type { OllamaPullState } from "../../../../../src/model-setup/core/ollama-pull.ts";
 import { LOADED_SENTINEL } from "../../../../../src/model-setup/core/choice.ts";
 import type { ModelChoice, ModelSetupClient } from "../../../../../src/model-setup/client.ts";
 import { LocalServerCard } from "./LocalServerCard.tsx";
-import type { ModelSetupCopy } from "./copy.ts";
+import { formatCopy, type ModelSetupCopy } from "./copy.ts";
 import { errorText } from "./helpers.ts";
 
 const CATALOG_REFRESH_MS = 60_000;
@@ -47,6 +48,8 @@ export function LocalModelsOnThisComputer({
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [pending, setPending] = useState(false);
+  const [pull, setPull] = useState<OllamaPullState | null>(null);
+  const [pulling, setPulling] = useState(false);
   const [choices, setChoices] = useState<ModelChoice[]>(saved);
   const mounted = useRef(true);
 
@@ -131,12 +134,76 @@ export function LocalModelsOnThisComputer({
     }
   }
 
+  function pullText(state: OllamaPullState): { text: string; percent?: number } {
+    if (state.status === "starting") return { text: copy.ollamaPullStarting };
+    if (state.total !== undefined && state.completed !== undefined && state.total > 0) {
+      const percent = Math.max(0, Math.min(100, Math.round((state.completed / state.total) * 100)));
+      return { text: formatCopy(copy.ollamaPullPercent, { model: state.model, percent }), percent };
+    }
+    return { text: formatCopy(copy.ollamaPullRunning, { model: state.model }) };
+  }
+
+  async function pullModel(baseUrl: string, model: string) {
+    const wanted = model.trim();
+    if (!wanted) {
+      setError(copy.ollamaPullModelRequired);
+      return;
+    }
+    if (!client.ollamaPullStart || !client.ollamaPullPoll || pulling) return;
+    setError("");
+    setNote("");
+    setPulling(true);
+    let state: OllamaPullState | null = null;
+    try {
+      state = await client.ollamaPullStart(baseUrl, wanted);
+      if (!mounted.current) return;
+      setPull(state);
+      while (state && (state.status === "starting" || state.status === "running")) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        if (!mounted.current) return;
+        state = await client.ollamaPullPoll!(state.id);
+        if (mounted.current && state) setPull(state);
+        if (!state) break;
+      }
+      if (!mounted.current) return;
+      if (state?.status === "done") {
+        const next = await client.catalog(true);
+        if (!mounted.current) return;
+        setCatalog(next);
+        onCatalog?.(next);
+        setNote(formatCopy(copy.ollamaPullDone, { model: wanted }));
+      } else if (state?.status === "cancelled") {
+        setNote(copy.ollamaPullCancelled);
+      } else {
+        setError(state?.detail || copy.ollamaPullFailed);
+      }
+    } catch (e) {
+      if (mounted.current) setError(errorText(e, copy.ollamaPullFailed));
+    } finally {
+      if (mounted.current) {
+        setPull(null);
+        setPulling(false);
+      }
+    }
+  }
+
+  async function cancelPull() {
+    if (!client.ollamaPullCancel || !pull) return;
+    try {
+      const next = await client.ollamaPullCancel(pull.id);
+      if (mounted.current && next) setPull(next);
+    } catch (e) {
+      if (mounted.current) setError(errorText(e, copy.ollamaPullFailed));
+    }
+  }
+
   const savedLocal = choices.find((choice): choice is Extract<ModelChoice, { kind: "local" }> => choice.kind === "local");
   const sentinel = isSentinelChoice(savedLocal);
   const chosen =
     savedLocal && !sentinel ? { baseUrl: savedLocal.baseUrl, model: savedLocal.model } : null;
 
   if (catalog === null && !error) return null;
+  const activePull = pull ? { baseUrl: pull.baseUrl, ...pullText(pull) } : null;
 
   return (
     <div className="msk-panel">
@@ -174,6 +241,10 @@ export function LocalModelsOnThisComputer({
             onPick={(model) =>
               void save({ kind: "local", baseUrl: server.baseUrl, model, displayName: model })
             }
+            pullState={activePull && activePull.baseUrl === server.baseUrl ? activePull : null}
+            pullBusy={pulling}
+            onPull={client.ollamaPullStart ? (model) => void pullModel(server.baseUrl, model) : undefined}
+            onCancelPull={client.ollamaPullCancel ? () => void cancelPull() : undefined}
           />
         ))}
       </div>

@@ -8,9 +8,11 @@ import { toForm, validate } from "../../desktop/renderer/lib/custom-models.ts";
 function fakeHost(initial: Record<string, any>[] = []) {
   const state = { userSettings: { customModels: initial } as Record<string, any> };
   const writes: Record<string, unknown>[] = [];
+  const requests: { method: string; params?: Record<string, unknown> }[] = [];
   let refreshes = 0;
   const host: ModelSetupHost = {
     request: async <T,>(method: string, params?: Record<string, unknown>) => {
+      requests.push({ method, params });
       if (method === "model_setup_cli_models") {
         const models = params?.provider === "claude" ? ["sonnet", "opus", "haiku"] : ["gpt-5-codex"];
         return { models } as T;
@@ -22,7 +24,7 @@ function fakeHost(initial: Record<string, any>[] = []) {
     readUserSettings: async () => state.userSettings,
     refresh: async () => { refreshes += 1; },
   };
-  return { host, state, writes, refreshes: () => refreshes };
+  return { host, state, writes, requests, refreshes: () => refreshes };
 }
 
 const saved = (state: { userSettings: Record<string, any> }) => state.userSettings.customModels as Record<string, any>[];
@@ -167,6 +169,21 @@ describe("saveChoice writes Rigwell custom models", () => {
     expect(saved(state)).toHaveLength(1);
     expect(writes).toHaveLength(1);
     expect(refreshes()).toBe(2);
+  });
+});
+
+describe("Ollama model pull client", () => {
+  test("start, poll and cancel call the model_setup_ollama_pull methods", async () => {
+    const { host, requests } = fakeHost();
+    const client = createModelSetupClient(host);
+    await client.ollamaPullStart!("http://127.0.0.1:11434/v1", "fake-model:latest");
+    await client.ollamaPullPoll!(7);
+    await client.ollamaPullCancel!(7);
+    expect(requests).toEqual([
+      { method: "model_setup_ollama_pull_start", params: { baseUrl: "http://127.0.0.1:11434/v1", model: "fake-model:latest" } },
+      { method: "model_setup_ollama_pull_poll", params: { id: 7 } },
+      { method: "model_setup_ollama_pull_cancel", params: { id: 7 } },
+    ]);
   });
 });
 

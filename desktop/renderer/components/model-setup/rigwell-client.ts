@@ -8,6 +8,7 @@ import type {
 } from "../../../../src/model-setup/core/cli-signin.ts";
 import { inferKind, type LocalCatalog } from "../../../../src/model-setup/core/local-discovery.ts";
 import type { OllamaSignInState, OllamaStatusResult } from "../../../../src/model-setup/core/ollama.ts";
+import type { OllamaPullState } from "../../../../src/model-setup/core/ollama-pull.ts";
 import type { ConnectionTestResult } from "../../../../src/model-setup/core/connections.ts";
 import type { ConnectionRequest, ModelChoice, ModelSetupClient, SaveChoiceResult, TestRequest } from "../../../../src/model-setup/client.ts";
 import { emptyForm, toEntry, validate, type ModelForm } from "../../lib/custom-models.ts";
@@ -121,6 +122,18 @@ export function createModelSetupClient(host: ModelSetupHost): ModelSetupClient {
 
     ollamaSignInCancel(): Promise<OllamaSignInState | null> {
       return host.request<OllamaSignInState | null>("model_setup_ollama_signin_cancel");
+    },
+
+    ollamaPullStart(baseUrl: string, model: string): Promise<OllamaPullState> {
+      return host.request<OllamaPullState>("model_setup_ollama_pull_start", { baseUrl, model });
+    },
+
+    ollamaPullPoll(id: number): Promise<OllamaPullState | null> {
+      return host.request<OllamaPullState | null>("model_setup_ollama_pull_poll", { id });
+    },
+
+    ollamaPullCancel(id: number): Promise<OllamaPullState | null> {
+      return host.request<OllamaPullState | null>("model_setup_ollama_pull_cancel", { id });
     },
 
     async discoverModels(connection: ConnectionRequest): Promise<string[]> {

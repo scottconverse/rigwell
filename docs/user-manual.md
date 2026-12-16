@@ -70,7 +70,7 @@ The page has three groups.
 
 The Ollama card shows whether Ollama is running and signed in. Its sign-in is optional; you need it only for Ollama Cloud models. Ollama prints a link; open it to finish.
 
-**Local & self-hosted.** Rigwell looks for LM Studio (port 1234), Ollama (ports 11434 and 11435) and llama.cpp (port 8080) on this computer and lists their chat models. Choose **Use this one** beside a model to save it. The first request can load the model and take a minute. **Refresh** looks again. A server that does not answer shows **Could not reach**.
+**Local & self-hosted.** Rigwell looks for LM Studio (port 1234), Ollama (ports 11434 and 11435) and llama.cpp (port 8080) on this computer and lists their chat models. Choose **Use this one** beside a model to save it. The first request can load the model and take a minute. **Refresh** looks again. For Ollama, type a full model name and tag in **Model name and tag** and choose **Pull / update** to download a new model or update an existing one; **Update** beside a model pulls that tag again. Progress is shown and can be cancelled, and the list refreshes when the pull finishes. Cloud models are marked as spending credits and can still be selected. A server that does not answer shows **Could not reach**.
 
 **API connection.** Use this for any service with an OpenAI-compatible API.
 
