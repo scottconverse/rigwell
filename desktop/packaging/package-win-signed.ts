@@ -67,6 +67,8 @@ for (const a of artifacts) {
 // 3. Build. The electron-builder hook signs the app exe and dll files, the uninstaller and the installer.
 run(process.execPath, ["run", "build.ts"], env);
 run(process.execPath, ["run", "packaging/stage.ts"], env);
+// Staging wipes build/stage, so the pinned DeskDive core is fetched after it.
+run(process.execPath, ["run", "fetch:deskdive", "--", "--target", "x86_64-pc-windows-msvc"], env);
 run("node", [join(desk, "node_modules", "electron-builder", "cli.js"), "--config", "electron-builder.yml", "--win"], env);
 
 // 4. The build must have used only the cache folders signed above.

@@ -73,8 +73,10 @@ async function main(argv: string[]): Promise<void> {
   const flag = (name: string) => argv.includes(name);
   const value = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
   const target = value("--target");
-  const asset = target ? ASSETS.find((a) => a.target === target) : assetFor(process.platform, process.arch);
-  if (!asset) throw new Error(`No pinned DeskDive build for ${target ?? `${process.platform}/${process.arch}`}; pinned: ${ASSETS.map((a) => a.target).join(", ")}`);
+  // The package scripts set RIGWELL_TARGET_PLATFORM, so a cross-build stages the core for the target, not the host.
+  const platform = (process.env.RIGWELL_TARGET_PLATFORM as NodeJS.Platform | undefined) ?? process.platform;
+  const asset = target ? ASSETS.find((a) => a.target === target) : assetFor(platform, process.arch);
+  if (!asset) throw new Error(`No pinned DeskDive build for ${target ?? `${platform}/${process.arch}`}; pinned: ${ASSETS.map((a) => a.target).join(", ")}`);
 
   const url = `https://github.com/${REPOSITORY}/releases/download/${VERSION}/${asset.file}`;
   console.log(`deskdive ${VERSION} ${asset.target}: ${asset.file}`);

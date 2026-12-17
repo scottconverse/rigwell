@@ -119,15 +119,15 @@ restarts the app.
 
 ## Current published platform versions
 
-Rigwell 0.8.5 is the current published release on Windows, macOS, and Linux.
-See the [0.8.5 release notes](release-0.8.5.md) for source, verification and
+Rigwell 0.8.6 is the current published release on Windows, macOS, and Linux.
+See the [0.8.6 release notes](release-0.8.6.md) for source, verification and
 download details.
 
-Windows uses `rigwell-setup-0.8.5-x64.exe`. Its `latest.yml` and blockmap are
+Windows uses `rigwell-setup-0.8.6-x64.exe`. Its `latest.yml` and blockmap are
 generated from the final signed installer, not the unsigned packaging output.
-macOS uses `Rigwell-0.8.5-arm64.pkg`, signed with Developer ID certificates,
-notarized by Apple and stapled. Linux uses `rigwell-0.8.5-x86_64.AppImage` with
-its signed `.sig` and `latest-linux.yml`, plus `rigwell-0.8.5-amd64.deb`.
+macOS uses `Rigwell-0.8.6-arm64.pkg`, signed with Developer ID certificates,
+notarized by Apple and stapled. Linux uses `rigwell-0.8.6-x86_64.AppImage` with
+its signed `.sig` and `latest-linux.yml`, plus `rigwell-0.8.6-amd64.deb`.
 Every release includes `SHA256SUMS.txt` covering all published assets.
 
 ## Acceptance evidence and limits
