@@ -50,7 +50,15 @@ export function assetFor(platform: NodeJS.Platform, arch: string): Asset | undef
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 function unpack(file: string, archive: Asset["archive"], into: string): void {
-  // bsdtar reads zip on Windows and macOS; GNU tar does not, so Linux uses unzip.
+  // Git Bash on the Windows runner ships GNU tar, which reads "C:/..." as a remote host. Expand-Archive is portable there.
+  if (archive === "zip" && process.platform === "win32") {
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      "Expand-Archive -LiteralPath $env:RIGWELL_ZIP -DestinationPath $env:RIGWELL_UNZIP -Force"], {
+      encoding: "utf8", windowsHide: true, env: { ...process.env, RIGWELL_ZIP: file, RIGWELL_UNZIP: into },
+    });
+    if (result.status !== 0) throw new Error(`Expand-Archive failed for ${path.basename(file)}: ${(result.stderr || result.stdout || "").trim()}`);
+    return;
+  }
   const program = archive === "tar.gz" ? "tar" : process.platform === "linux" ? "unzip" : "tar";
   const args = archive === "tar.gz" ? ["-xzf", file, "-C", into] : process.platform === "linux" ? ["-o", "-q", file, "-d", into] : ["-xf", file, "-C", into];
   const result = spawnSync(program, args, { encoding: "utf8" });
