@@ -93,16 +93,16 @@ const { pw, reason } = chromiumStatus("composer footer headless acceptance");
     const longBar = await page.locator(".composer .chips").boundingBox();
     expect(longBar!.height).toBeLessThan(40);
     const value = page.locator(".model-chip .chip-value");
-    expect(await value.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await value.evaluate((el: HTMLElement) => el.scrollWidth > el.clientWidth)).toBe(true);
     // The model name gives up the width; the reasoning value must stay readable.
     const reasoningValue = page.getByRole("button", { name: "Reasoning High", exact: true }).locator(".chip-value");
-    expect(await reasoningValue.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await reasoningValue.evaluate((el: HTMLElement) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
     // A narrow composer drops the chip labels and keeps every control, and Send, inside the box. The model group
     // once shrank to zero here and painted over its neighbour, which also pushed Send out of the composer.
     await page.addStyleTag({ content: ".home-inner { width: 420px; max-width: none; }" });
     await page.waitForTimeout(100);
-    expect(await page.locator(".composer .chip-label").first().evaluate((el) => getComputedStyle(el).display)).toBe("none");
+    expect(await page.locator(".composer .chip-label").first().evaluate((el: HTMLElement) => getComputedStyle(el).display)).toBe("none");
     const narrow = await page.evaluate(() => {
       const box = (el: Element) => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; };
       const composer = box(document.querySelector(".composer")!);
@@ -110,7 +110,7 @@ const { pw, reason } = chromiumStatus("composer footer headless acceptance");
       return { composer, controls, model: box(document.querySelector(".model-chip")!) };
     });
     expect(narrow.model.w).toBeGreaterThan(50);
-    expect(narrow.controls.every((c) => c.l >= narrow.composer.l && c.r <= narrow.composer.r)).toBe(true);
+    expect(narrow.controls.every((c: { l: number; r: number }) => c.l >= narrow.composer.l && c.r <= narrow.composer.r)).toBe(true);
     for (let i = 0; i < narrow.controls.length; i++) for (let j = i + 1; j < narrow.controls.length; j++) {
       const a = narrow.controls[i], b = narrow.controls[j];
       const overlapX = Math.min(a.r, b.r) - Math.max(a.l, b.l);
