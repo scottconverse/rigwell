@@ -6,10 +6,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 const root = resolve(import.meta.dir, '..');
 const out = join(import.meta.dir, 'dist');
 const base = '/rigwell/';
-// The published site advertises the newest release, so download links name that
-// version even while package.json on main moves ahead to the next one. Bump this
-// in the same commit that bumps package.json for a release.
-const version = '0.8.5';
+const version = JSON.parse(await readFile(join(root,'package.json'),'utf8')).version as string;
 await mkdir(join(out, 'docs'), {recursive:true});
 await cp(join(import.meta.dir, 'public'), out, {recursive:true});
 for (const name of ['styles.css','site.js']) await cp(join(import.meta.dir,name),join(out,name));
