@@ -12,9 +12,9 @@ a backup of your Rigwell profile when upgrading.
 
 ## Windows
 
-Current release: [signed Windows 0.8.7 installer](https://github.com/scottconverse/rigwell/releases/download/v0.8.7/rigwell-setup-0.8.7-x64.exe). See [0.8.7 release notes](release-0.8.7.md).
+Current release: [signed Windows 0.8.8 installer](https://github.com/scottconverse/rigwell/releases/download/v0.8.8/rigwell-setup-0.8.8-x64.exe). See [0.8.8 release notes](release-0.8.8.md).
 
-Run `rigwell-setup-0.8.7-x64.exe`. Every program file and installer plugin is Authenticode-signed for Smart-App-Control-clean installation. The NSIS installer installs for the current
+Run `rigwell-setup-0.8.8-x64.exe`. Every program file and installer plugin is Authenticode-signed for Smart-App-Control-clean installation. The NSIS installer installs for the current
 user and lets you choose its destination. Verify the installer signature in
 Properties > Digital Signatures: the publisher must be Scott Converse. The
 release receipt records the expected SHA-256 and timestamp. A missing or invalid
@@ -33,9 +33,9 @@ data migrations.
 
 ## macOS
 
-Current release: [signed, Apple-notarized macOS 0.8.7 installer (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.8.7/Rigwell-0.8.7-arm64.pkg).
+Current release: [signed, Apple-notarized macOS 0.8.8 installer (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.8.8/Rigwell-0.8.8-arm64.pkg).
 
-Double-click `Rigwell-0.8.7-arm64.pkg` and follow the standard macOS Installer
+Double-click `Rigwell-0.8.8-arm64.pkg` and follow the standard macOS Installer
 prompts. The package is signed with Developer ID certificates, notarized by
 Apple, and stapled so Gatekeeper verifies it cleanly without bypass steps.
 Open `Rigwell.app` from `/Applications` to configure account or local-model
@@ -44,18 +44,18 @@ access. Keep the `.pkg` until the upgrade has been checked.
 You can verify the package signature and notarization ticket from Terminal:
 
 ```sh
-pkgutil --check-signature Rigwell-0.8.7-arm64.pkg
-xcrun stapler validate Rigwell-0.8.7-arm64.pkg
+pkgutil --check-signature Rigwell-0.8.8-arm64.pkg
+xcrun stapler validate Rigwell-0.8.8-arm64.pkg
 ```
 
 ## Linux
 
-Current release: [Linux 0.8.7 AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.7/rigwell-0.8.7-x86_64.AppImage) and [Linux 0.8.7 Debian package](https://github.com/scottconverse/rigwell/releases/download/v0.8.7/rigwell-0.8.7-amd64.deb).
+Current release: [Linux 0.8.8 AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.8/rigwell-0.8.8-x86_64.AppImage) and [Linux 0.8.8 Debian package](https://github.com/scottconverse/rigwell/releases/download/v0.8.8/rigwell-0.8.8-amd64.deb).
 
 Install the Debian package with your package manager:
 
 ```sh
-sudo apt install ./rigwell-0.8.7-amd64.deb
+sudo apt install ./rigwell-0.8.8-amd64.deb
 ```
 
 Alternatively, make the AppImage executable and run it from a directory you

@@ -31,4 +31,4 @@ Release follow-up: signed Windows installation, version upgrade and rollback pas
 
 Previous Windows patch: [0.4.1](release-0.4.1.md) passed a settings-preserving signed Halo upgrade, installed approval/proposal-reconnect checks and clean-runner installation. Its installed verification was headless. The broader 0.4.0 native probe and signed rollback evidence above remain historical evidence, rather than a new interactive 0.4.1 trial.
 
-The [0.8.7 release notes](release-0.8.7.md) record the current package. Earlier notes record the [0.5.2](release-0.5.2.md) Model setup package, the [0.4.5](release-0.4.5.md) desktop interface and Mission worker changes, and the [0.4.4](release-0.4.4.md) headless Workstream acceptance.
+The [0.8.8 release notes](release-0.8.8.md) record the current package. Earlier notes record the [0.5.2](release-0.5.2.md) Model setup package, the [0.4.5](release-0.4.5.md) desktop interface and Mission worker changes, and the [0.4.4](release-0.4.4.md) headless Workstream acceptance.

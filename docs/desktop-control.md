@@ -97,10 +97,12 @@ A 35B-class mixture model resident on the integrated GPU took 509 ms per step wi
 1025 ms with thinking off, and 4791 ms with thinking on. The default 60 s deadline is reached by multi-step
 tasks on that hardware, so raise model_timeout_secs before reporting a slow first step.
 
-The measurements above come from the build this repository pins: upstream v0.2.0 with four open pull requests
-applied (37, 38, 40 and 42). Scoped capture and model_timeout_secs are part of that binary, so the default
+The measurements above come from the build this repository pins: upstream v0.2.0 with five open pull requests
+applied (37, 38, 40, 42 and 71). Scoped capture and model_timeout_secs are part of that binary, so the default
 capture already limits itself to the active monitor at 1280x720. Passing monitor_id and max_size is still the
-way to ask for a different monitor or a different size.
+way to ask for a different monitor or a different size. Pull request 71 keeps absolute pointer moves and
+readback in physical pixels when monitors use different scale factors, so a mixed-DPI desktop no longer moves
+the pointer to a scaled fraction of the requested position.
 
 ## What each platform gets
 
@@ -125,15 +127,17 @@ are a separate install with their own GPU requirements.
 
 ## Building a release that carries it
 
-The binary is not committed. bun run deskdive:fetch downloads the pinned v0.2.0-rigwell.1 release asset for
+The binary is not committed. bun run deskdive:fetch downloads the pinned v0.2.0-rigwell.2 release asset for
 this platform, checks the published SHA-256, and stages it in desktop/build/stage/deskdive, where
 electron-builder copies it to resources/deskdive. Pass --target to stage another platform's binary and --check
 to verify a pin without staging.
 
-v0.2.0-rigwell.1 is built from upstream acabc64 with the four pull requests above applied, and published on
+v0.2.0-rigwell.2 is built from upstream acabc64 with the five pull requests above applied, and published on
 scottconverse/DeskDive because those pull requests are still open upstream. Three targets are pinned: Windows
 x64, Linux x64 and macOS arm64. Any other platform stops the fetch with a message naming the pinned targets,
-so use an upstream build there. The pin returns to lymvista/DeskDive once the pull requests are merged.
+so use an upstream build there. The macOS archive was rebuilt for this release even though pull request 71
+touches only the Windows backend, so its product code matches v0.2.0-rigwell.1. The pin returns to
+lymvista/DeskDive once the pull requests are merged.
 
 The Windows asset is Authenticode signed already. Sign again only after staging a binary built by hand;
 sign-civiccast reports a valid existing signature and leaves the file alone:
