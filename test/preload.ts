@@ -4,6 +4,7 @@
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { installTestProcessCleanup } from "./cleanup.ts";
 
 // Personal instructions, skills and credentials must never enter fixture sessions.
 // Keep the browser install cache visible after isolating the personal home.
@@ -26,5 +27,7 @@ delete process.env.RIGWELL_PROFILE;
 delete process.env.RIGWELL_PROFILE_DEFAULT_USER_DATA;
 process.env.RIGWELL_TRUST_CWD = "1";
 process.env.RIGWELL_NO_AUTO_TITLE = "1";
+// Ctrl+C and killed runs skip afterAll, so the test process owns browser cleanup itself.
+installTestProcessCleanup();
 // Desktop suites drive the real app. Keep those windows off every display so a test run cannot cover the desktop.
 process.env.RIGWELL_TEST_OFFSCREEN = "1";

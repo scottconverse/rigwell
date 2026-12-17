@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startDaemon } from "../../src/daemon/daemon.ts";
 import type { SidePaneOptions } from "../../src/sidepane/index.ts";
+import { startTestProcessWatchdog } from "../cleanup.ts";
 import { RpcClient } from "../../src/sdk/client.ts";
 import { SocketTransport } from "../../src/sdk/transport.ts";
 import { makeHome } from "../e2e/helpers.ts";
@@ -100,6 +101,7 @@ export function chromiumStatus(label: string): { pw: any | null; reason: string 
     if (!exe || !existsSync(exe)) reason = `chromium not installed at ${exe || "(unknown)"} (run: npx playwright install chromium, in desktop/)`;
   }
   if (reason) console.log(`[${label} skipped: ${reason}]`);
+  else startTestProcessWatchdog();
   return { pw: reason ? null : pw, reason };
 }
 
@@ -111,6 +113,7 @@ export function electronStatus(label: string): { pw: any | null; electronBin: st
     : !existsSync(electronBin) ? `electron binary missing at ${electronBin} (npm install in desktop/ ran with --ignore-scripts? run node node_modules/electron/install.js)`
     : process.platform === "linux" && !Bun.which("Xvfb") && !process.env.DISPLAY ? "no X server: neither Xvfb on PATH nor DISPLAY set" : "";
   if (reason) console.log(`[${label} skipped: ${reason}]`);
+  else startTestProcessWatchdog();
   return { pw, electronBin, reason };
 }
 

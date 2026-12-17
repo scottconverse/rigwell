@@ -19,6 +19,10 @@ import {
   type ExecOutputFormat,
 } from "./exec-modes.ts";
 
+// A supervisor, shell pipe or terminal can close stdout or stderr while a command is still logging.
+// Treat EPIPE as the reader leaving, not as a crash.
+for (const stream of [process.stdout, process.stderr]) stream.on("error", (error: NodeJS.ErrnoException) => { if (error.code !== "EPIPE") throw error; });
+
 const log = (m: string) => process.stderr.write(m + "\n");
 
 const USAGE = `Usage:
