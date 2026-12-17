@@ -294,7 +294,7 @@ function Loaded({ ctl, onSplit }: { ctl: SessionController; onSplit?: () => void
           disabledShortcuts={off} autoFocus placeholder="Message the agent" session={ctl} cwd={state.cwd} autoAvailable={!!a.userSettings.autoRouter} onMission={() => void enterMission()}
           onChange={(p) => void ctl.updateSettings({ ...p })} queued={state.queued} onSend={(t, atts, placement) => void ctl.send(t, atts ? toParams(atts) : {}, placement)} onStop={() => ctl.interrupt()}
           onEditQueued={(m) => void editQueued(m)} onDeleteQueued={(m) => void deleteQueued(m)} onSteerQueued={(m) => void steerQueued(m)}
-          extra={<button className="chip" onClick={() => { const last = [...state.items].reverse().find((i) => i.kind === "assistant"); setPrefill(last && last.kind === "assistant" ? `About this: "${last.text.slice(0, 200)}"\n\n` : ""); showTab("side"); }}>Side chat</button>}
+          extra={<button type="button" className="chip" aria-label="Side chat" title="Open a side chat about the latest answer" onClick={() => { const last = [...state.items].reverse().find((i) => i.kind === "assistant"); setPrefill(last && last.kind === "assistant" ? `About this: "${last.text.slice(0, 200)}"\n\n` : ""); showTab("side"); }}><NavIcon d={ICONS24.chat} grid={24} size={16} /></button>}
         />
         {toast && <div className="toast" role="status">{toast}</div>}
         {dialog === "rename" && <TextDialog title="Rename session" label="Title" initial={state.title} action="Rename" onCancel={() => setDialog(null)} onSubmit={(v) => { setDialog(null); void act(() => ctl.rename(v), "Renamed"); }} />}

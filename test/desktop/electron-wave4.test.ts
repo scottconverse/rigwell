@@ -257,8 +257,9 @@ maybe("desktop app: wave 4 features", () => {
 
   test("spec handoff: the option shows the context savings and a new session continues the plan", async () => {
     await newSession();
-    await page.locator(".home").getByRole("button", { name: "Normal", exact: true }).click();
+    await page.locator(".home").getByRole("button", { name: "Mode Normal", exact: true }).click();
     await page.locator(".home").getByRole("menuitemradio", { name: /Spec/ }).click();
+    await page.locator(".home").getByRole("button", { name: "Mode Spec", exact: true }).waitFor();
     await send("SPEC write me a plan");
     const panel = page.getByRole("alertdialog", { name: "Specification for approval" });
     await why("spec panel", () => panel.waitFor({ timeout: 40_000 }));

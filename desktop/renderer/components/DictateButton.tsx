@@ -3,13 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { dictationFirstStep, startRecording, type Recording } from "../lib/dictation.ts";
 import { bridge } from "../lib/rpc.ts";
+import { ICONS24, NavIcon } from "./NavIcon.tsx";
 
 type Phase = "idle" | "recording" | "preparing" | "working";
+const BARS = [0.45, 0.75, 1, 0.7, 0.4];
 
 export function DictateButton({ onText, disabled, shortcut }: { onText(text: string): void; disabled?: boolean; shortcut?: boolean }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [note, setNote] = useState<{ text: string; help?: boolean } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [level, setLevel] = useState(0);
   const rec = useRef<Recording | null>(null);
+  const started = useRef(0);
 
   const toggle = async () => {
     if (phase === "working" || phase === "preparing") return;
@@ -47,12 +52,32 @@ export function DictateButton({ onText, disabled, shortcut }: { onText(text: str
     return () => window.removeEventListener("keydown", h);
   }, [shortcut]);
   useEffect(() => () => rec.current?.cancel(), []);
+  useEffect(() => {
+    if (phase !== "recording") { setElapsed(0); setLevel(0); return; }
+    started.current = Date.now();
+    const clock = window.setInterval(() => setElapsed(Math.floor((Date.now() - started.current) / 1000)), 500);
+    const meter = window.setInterval(() => setLevel(rec.current?.level?.() ?? 0), 100);
+    return () => { window.clearInterval(clock); window.clearInterval(meter); };
+  }, [phase]);
+  const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
 
   return (
     <div className="chip-wrap">
-      <button className={phase === "recording" ? "chip rec" : "chip"} aria-label={phase === "recording" ? "Stop dictation" : phase === "preparing" ? "Setting up dictation" : "Dictate"} aria-pressed={phase === "recording"} disabled={disabled || phase === "working" || phase === "preparing"}
-        title="Voice dictation (Ctrl+Shift+D)" onClick={() => void toggle()}>
-        {phase === "recording" ? "Stop" : phase === "preparing" ? "Setting up..." : phase === "working" ? "Listening..." : "Dictate"}
+      <button type="button" className={`chip control${phase === "recording" ? " rec" : ""}`} aria-label={phase === "recording" ? "Stop dictation" : phase === "preparing" ? "Setting up dictation" : phase === "working" ? "Transcribing dictation" : "Dictate"} aria-pressed={phase === "recording"} disabled={disabled || phase === "working" || phase === "preparing"}
+        title={phase === "recording" ? `Recording ${clock}. Click Stop to transcribe (Ctrl+Shift+D)` : phase === "preparing" ? "Setting up dictation" : phase === "working" ? "Transcribing dictation" : "Voice dictation (Ctrl+Shift+D)"} onClick={() => void toggle()}>
+        {phase === "recording" ? (
+          <>
+            <span className="rec-dot" aria-hidden="true" />
+            <span className="rec-bars" aria-hidden="true">{BARS.map((m, i) => <span key={i} style={{ height: `${Math.max(18, Math.round(level * 100 * m))}%` }} />)}</span>
+            <span className="rec-time">{clock}</span>
+          </>
+        ) : phase === "preparing" ? (
+          <><NavIcon d={ICONS24.mic} grid={24} size={16} /><span>Setting up...</span></>
+        ) : phase === "working" ? (
+          <><span className="rec-dot waiting" aria-hidden="true" /><span>Transcribing...</span></>
+        ) : (
+          <NavIcon d={ICONS24.mic} grid={24} size={16} />
+        )}
       </button>
       {note && (
         <div className="menu note" role="status" aria-label="Dictation">

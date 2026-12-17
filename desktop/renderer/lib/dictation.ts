@@ -7,6 +7,8 @@ export interface Recording {
   stop(): Promise<Uint8Array>;
   /** Stops and discards. */
   cancel(): void;
+  /** Current input level, 0 to 1. Missing when the browser cannot analyse the stream. */
+  level?(): number;
 }
 
 /** What the microphone button does on its first click: record, install the built-in engine, or explain the setup. */
@@ -24,8 +26,26 @@ export async function startRecording(): Promise<Recording> {
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   rec.start();
-  const release = () => stream.getTracks().forEach((t) => t.stop());
+  // The level meter is optional: if Web Audio is unavailable, recording still works.
+  let audio: AudioContext | undefined;
+  let analyser: AnalyserNode | undefined;
+  let samples: Uint8Array<ArrayBuffer> | undefined;
+  try {
+    audio = new AudioContext();
+    void audio.resume().catch(() => {});
+    analyser = audio.createAnalyser();
+    analyser.fftSize = 256;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    samples = new Uint8Array(analyser.fftSize);
+  } catch { audio = undefined; analyser = undefined; samples = undefined; }
+  const release = () => { stream.getTracks().forEach((t) => t.stop()); if (audio) void audio.close().catch(() => {}); };
   return {
+    level: analyser && samples ? () => {
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const v of samples) { const x = (v - 128) / 128; sum += x * x; }
+      return Math.min(1, Math.sqrt(sum / samples.length) * 4);
+    } : undefined,
     stop: () => new Promise<Uint8Array>((resolve, reject) => {
       rec.onstop = async () => {
         release();

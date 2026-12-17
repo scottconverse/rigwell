@@ -129,7 +129,7 @@ uiTest("desktop composer navigates and rejects or edits real Workstream proposal
     fixture = await openWorkstreamFixture(d, tmp("ws-proposal-ui"));
     const { page } = fixture;
     const editor = page.getByRole("textbox", { name: "Message", exact: true });
-    const profile = page.getByRole("button", { name: "Test profile", exact: true });
+    const profile = page.getByRole("button", { name: "Model: Test profile", exact: true });
     const focused = (locator: any) => locator.evaluate((el: Element) => el === document.activeElement);
     await editor.fill("PROPOSE");
     await editor.focus();

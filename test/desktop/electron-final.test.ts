@@ -134,8 +134,9 @@ maybe("desktop app: final gaps", () => {
   test("spec mode: add guidance, edit the plan, approve; the edit and the comment reach the model", async () => {
     await newSession();
     await page.locator(".home .composer[data-ready=true]").waitFor({ timeout: 30_000 });
-    await page.locator(".home").getByRole("button", { name: "Normal", exact: true }).click();
+    await page.locator(".home").getByRole("button", { name: "Mode Normal", exact: true }).click();
     await page.locator(".home").getByRole("menuitemradio", { name: /Spec/ }).click();
+    await page.locator(".home").getByRole("button", { name: "Mode Spec", exact: true }).waitFor();
     await send("SPEC write me a plan");
     const panel = page.getByRole("alertdialog", { name: "Specification for approval" });
     await panel.waitFor({ timeout: 30_000 });

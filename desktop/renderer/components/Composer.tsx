@@ -10,27 +10,36 @@ import type { QueuedMessage, QueuePlacement } from "../lib/queued.ts";
 import { ConnectorsDialog, SkillsDialog } from "./Dialogs.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
 import { ICONS24, NavIcon } from "./NavIcon.tsx";
+import { MenuChip, MenuChoice, MenuLink } from "./ComposerControls.tsx";
 import { DictateButton } from "./DictateButton.tsx";
 import { MAX_ATTACHMENTS, defaultText, readAttachment, sizeLabel, type Attachment } from "../lib/attachments.ts";
 import { EMPTY_HISTORY, historyDown, historyUp, messageHistory, type HistoryCursor } from "../lib/input-history.ts";
 
 const MODES = [
-  { id: "auto", label: "Normal", hint: "do the work directly" },
-  { id: "spec", label: "Spec", hint: "research and plan before changes" },
-  { id: "mission", label: "Mission", hint: "long jobs with parallel workers" },
+  { id: "auto", label: "Normal", hint: "Work directly and ask only when needed" },
+  { id: "spec", label: "Spec", hint: "Research and plan before changing files" },
+  { id: "mission", label: "Mission", hint: "Long jobs with parallel workers" },
 ];
 const MODE_LABEL: Record<string, string> = { auto: "Normal", spec: "Spec", mission: "Mission" };
 
 export interface ComposerSettings { modelId?: string; reasoningEffort?: string; interactionMode?: string; autonomyLevel?: string }
 
-const AUTONOMY = ["low", "medium", "high"]; // clicking cycles these and skips Off (spec §14.3)
+const AUTONOMY = ["low", "medium", "high"]; // the shortcut and the chip skip Off (spec 14.3)
+const AUTONOMY_LABEL: Record<string, string> = { off: "Off", low: "Low", medium: "Medium", high: "High" };
 const AUTONOMY_TIPS: Record<string, string> = {
-  off: "Asks before every edit and command",
+  off: "Ask before every edit and command",
   low: "Edits and read-only commands run without asking",
   medium: "Reversible commands run without asking",
   high: "All commands run without asking",
 };
 const REASONING = ["off", "low", "medium", "high"];
+const REASONING_TIPS: Record<string, string> = {
+  off: "No extra thinking; fastest",
+  low: "A little thinking before answering",
+  medium: "More thinking for harder work",
+  high: "Deepest thinking; slowest",
+};
+const capitalize = (v: string) => (v ? v[0].toUpperCase() + v.slice(1) : v);
 
 export function Composer(props: {
   settings: ComposerSettings;
@@ -66,7 +75,7 @@ export function Composer(props: {
 }) {
   const [text, setText] = useState("");
   const [help, setHelp] = useState(false);
-  const [modeOpen, setModeOpen] = useState(false);
+  const [menu, setMenu] = useState<"mode" | "autonomy" | "reasoning" | null>(null);
   const [dialog, setDialog] = useState<"connectors" | "skills" | null>(null);
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [attachError, setAttachError] = useState("");
@@ -170,7 +179,7 @@ export function Composer(props: {
   /** Up/Down recall earlier messages when the box is empty or the cursor is at the very start. Popups keep their arrows. */
   const arrowHistory = (e: KeyboardEvent): boolean => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return false;
-    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || dialog || help || modeOpen) return false;
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || dialog || help || menu) return false;
     const entries = messageHistory(props.session?.getSnapshot().items ?? []);
     if (e.key === "ArrowUp") {
       const current = editor ? editor.getText({ blockSeparator: "\n" }) : text;
@@ -249,33 +258,46 @@ export function Composer(props: {
       <EditorContent editor={editor} className="composer-input" />
       <input ref={picker} type="file" multiple hidden data-testid="attach-input" aria-label="Choose files to attach" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/*,.md,.ts,.tsx,.js,.json,.py,.go,.rs,.txt,.csv,.yml,.yaml,.toml"
         onChange={(e) => { if (e.target.files?.length) void attach(e.target.files); e.target.value = ""; }} />
-      <div className="chips">
-        <ModelPicker models={props.models} value={s.modelId} autoAvailable={props.autoAvailable} pinned={props.pinnedModels} onPick={(id) => props.onChange({ modelId: id })} />
-        <button className="chip" title={AUTONOMY_TIPS[s.autonomyLevel ?? "off"]} onClick={() => props.onChange({ autonomyLevel: cycle(AUTONOMY, s.autonomyLevel === "off" ? "high" : s.autonomyLevel) })}>
-          Autonomy: {s.autonomyLevel ?? "off"}
-        </button>
-        <div className="chip-wrap">
-          <button className="chip" aria-haspopup="menu" aria-expanded={modeOpen} title="Mode: Normal, Spec (Ctrl+Alt+M) or Mission" onClick={() => setModeOpen(!modeOpen)}>{MODE_LABEL[s.interactionMode ?? "auto"] ?? "Normal"}</button>
-          {modeOpen && (
-            <div className="menu" role="menu" aria-label="Mode">
-              {MODES.map((m) => (
-                <button key={m.id} role="menuitemradio" aria-checked={(s.interactionMode ?? "auto") === m.id} className="menu-item" onClick={() => { setModeOpen(false); if (m.id === "mission") props.onMission?.(); else props.onChange({ interactionMode: m.id }); }}>
-                  {m.label}<span className="muted small"> {m.hint}</span>
-                </button>
-              ))}
-            </div>
-          )}
+      <div className="chips composer-bar">
+        <div className="tool-group model-group">
+          <ModelPicker models={props.models} value={s.modelId} autoAvailable={props.autoAvailable} pinned={props.pinnedModels} onPick={(id) => props.onChange({ modelId: id })} />
+          <MenuChip icon="reasoning" label="Reasoning" value={capitalize(s.reasoningEffort ?? "high")} title={`Reasoning: ${REASONING_TIPS[s.reasoningEffort ?? "high"]}. Ctrl+Alt+R changes it.`}
+            open={menu === "reasoning"} onOpen={(open) => setMenu(open ? "reasoning" : null)}>
+            {REASONING.map((r) => (
+              <MenuChoice key={r} checked={(s.reasoningEffort ?? "high") === r} label={capitalize(r)} hint={REASONING_TIPS[r]}
+                onPick={() => { props.onChange({ reasoningEffort: r }); setMenu(null); }} />
+            ))}
+          </MenuChip>
         </div>
-        <button className="chip" title="Reasoning (Ctrl+Alt+R)" onClick={() => props.onChange({ reasoningEffort: cycle(REASONING, s.reasoningEffort) })}>Reasoning: {s.reasoningEffort ?? "high"}</button>
-        {props.session && <button className="chip" onClick={() => setDialog("connectors")} title="MCP servers">Connectors</button>}
-        <button className="chip" onClick={() => setDialog("skills")} title="Skills">Skills</button>
-        <DictateButton shortcut={!off("dictation")} disabled={props.disabled} onText={(t) => { editor?.chain().focus().insertContent(t).run(); setText(editor?.getText({ blockSeparator: "\n" }) ?? t); }} />
-        <button className="chip" aria-label="Attach files" title="Attach images, PDFs or text files (you can also paste or drop them)" onClick={() => picker.current?.click()}>Attach</button>
+        <div className="tool-group">
+          <MenuChip icon="mode" label="Mode" value={MODE_LABEL[s.interactionMode ?? "auto"] ?? "Normal"}
+            title={`Mode: ${MODE_LABEL[s.interactionMode ?? "auto"] ?? "Normal"}. Normal works directly, Spec plans first, Mission runs long parallel jobs. Ctrl+Alt+M toggles Spec.`}
+            open={menu === "mode"} onOpen={(open) => setMenu(open ? "mode" : null)} wide>
+            {MODES.map((m) => (
+              <MenuChoice key={m.id} checked={(s.interactionMode ?? "auto") === m.id} label={m.label} hint={m.hint}
+                onPick={() => { setMenu(null); if (m.id === "mission") props.onMission?.(); else props.onChange({ interactionMode: m.id }); }} />
+            ))}
+          </MenuChip>
+          <MenuChip icon="autonomy" label="Autonomy" value={AUTONOMY_LABEL[s.autonomyLevel ?? "off"] ?? "Off"}
+            title={`Autonomy: ${AUTONOMY_TIPS[s.autonomyLevel ?? "off"]}. Ctrl+L changes it.`} open={menu === "autonomy"} onOpen={(open) => setMenu(open ? "autonomy" : null)} align="right" wide>
+            {["off", ...AUTONOMY].map((a) => (
+              <MenuChoice key={a} checked={(s.autonomyLevel ?? "off") === a} label={AUTONOMY_LABEL[a]} hint={AUTONOMY_TIPS[a]}
+                onPick={() => { props.onChange({ autonomyLevel: a }); setMenu(null); }} />
+            ))}
+            <MenuLink onClick={() => { setMenu(null); window.location.hash = "/settings/session-defaults"; }}>Change the default in Session Defaults</MenuLink>
+          </MenuChip>
+        </div>
+        <div className="tool-group">
+          {props.session && <button type="button" className="chip" aria-label="Connectors" onClick={() => setDialog("connectors")} title="Connectors: MCP servers and tools this session can use"><NavIcon d={ICONS24.connectors} grid={24} size={16} /></button>}
+          <button type="button" className="chip" aria-label="Skills" onClick={() => setDialog("skills")} title="Skills: reusable instructions the agent can load"><NavIcon d={ICONS24.skills} grid={24} size={16} /></button>
+          <DictateButton shortcut={!off("dictation")} disabled={props.disabled} onText={(t) => { editor?.chain().focus().insertContent(t).run(); setText(editor?.getText({ blockSeparator: "\n" }) ?? t); }} />
+          <button type="button" className="chip" aria-label="Attach files" title="Attach images, PDFs or text files (you can also paste or drop them)" onClick={() => picker.current?.click()}><NavIcon d={ICONS24.attach} grid={24} size={16} /></button>
+        </div>
         {props.extra}
         <span className="spacer" />
         {props.busy
-          ? <button className="send stop" onClick={props.onStop} aria-label="Stop"><NavIcon d={ICONS24.stop} grid={24} size={16} /></button>
-          : <button className="send" disabled={(!text.trim() && !atts.length) || props.disabled} onClick={() => send()} aria-label="Send"><NavIcon d={ICONS24.send} grid={24} size={16} /></button>}
+          ? <button className="send stop" onClick={props.onStop} aria-label="Stop" title="Stop (Esc)"><NavIcon d={ICONS24.stop} grid={24} size={16} /></button>
+          : <button className="send" disabled={(!text.trim() && !atts.length) || props.disabled} onClick={() => send()} aria-label="Send" title="Send (Enter)"><NavIcon d={ICONS24.send} grid={24} size={16} /></button>}
       </div>
       {dialog === "connectors" && props.session && <ConnectorsDialog ctl={props.session} onClose={() => setDialog(null)} />}
       {dialog === "skills" && <SkillsDialog ctl={props.session} cwd={props.cwd ?? ""} onClose={() => setDialog(null)} />}
