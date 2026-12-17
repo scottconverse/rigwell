@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { buildCreate, duration, showQuitWarning, statusLabel, tabMatches, when, type AutomationRow } from "../../desktop/renderer/lib/automations.ts";
 import { emptyForm, toEntry, toForm, validate } from "../../desktop/renderer/lib/custom-models.ts";
 import { AUTO, normalizeModel, pickerSections } from "../../desktop/renderer/lib/models.ts";
-import { applyNote, counts, fromGet, inTab, pauseBanner, percentDone, tabOf, workerRows, type MissionFeature } from "../../desktop/renderer/lib/missions.ts";
+import { applyNote, canPauseMission, counts, fromGet, inTab, pauseBanner, percentDone, tabOf, workerRows, type MissionFeature } from "../../desktop/renderer/lib/missions.ts";
 import { actionCall, bulkRename, groupByProject, managementRows, normalizeSession, sidebarRows, splitPinned } from "../../desktop/renderer/lib/sessions.ts";
 import { moveTab, pushClosed, stepTab } from "../../desktop/renderer/lib/tabs.ts";
 import { addUsage, fmt, percentUsed, total, zero } from "../../desktop/renderer/lib/usage.ts";
@@ -60,6 +60,17 @@ describe("Mission Control view model (spec 15.8)", () => {
     expect(pauseBanner("crash_recovery")).toContain("restarted");
     expect(pauseBanner("something_new")).toBe("Paused: something new.");
     expect(pauseBanner(undefined)).toBeUndefined();
+  });
+
+  test("pause is offered only when mission_pause can stop something", () => {
+    expect(canPauseMission("planning")).toBe(true);
+    expect(canPauseMission("initializing")).toBe(true);
+    expect(canPauseMission("running")).toBe(true);
+    expect(canPauseMission("orchestrator_turn")).toBe(false);
+    expect(canPauseMission("paused")).toBe(false);
+    expect(canPauseMission("awaiting_input")).toBe(false);
+    expect(canPauseMission("completed")).toBe(false);
+    expect(canPauseMission(undefined)).toBe(false);
   });
 });
 

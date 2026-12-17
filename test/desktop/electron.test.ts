@@ -333,6 +333,8 @@ maybe("desktop app end to end", () => {
     await page.getByTestId("mission-list").getByText("Build the status page").waitFor({ timeout: LOAD_WAIT });
     await page.getByTestId("mission-list").getByText("Build the status page").click();
     await page.getByTestId("mission-state").getByText("Paused").waitFor({ timeout: LOAD_WAIT });
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    expect(await pause.isDisabled()).toBe(true);
     // The runner (a fake: the files) moves the mission to running; the page follows without a reload.
     writeFileSync(join(dir, "features.json"), features(true));
     writeFileSync(join(dir, "state.json"), state("running"));
@@ -340,6 +342,11 @@ maybe("desktop app end to end", () => {
     await page.getByRole("table", { name: "Features" }).getByText("Show the status").waitFor({ timeout: LOAD_WAIT });
     await page.getByRole("button", { name: "Stop worker for ui-2" }).waitFor({ timeout: LOAD_WAIT });
     expect(await page.getByTestId("mission-stats").innerText()).toContain("1/2");
+    expect(await pause.isEnabled()).toBe(true);
+    // With no worker run to interrupt, Pause must not look usable.
+    writeFileSync(join(dir, "state.json"), state("orchestrator_turn"));
+    await page.getByTestId("mission-state").getByText("Orchestrator working").waitFor({ timeout: LOAD_WAIT });
+    expect(await pause.isDisabled()).toBe(true);
     writeFileSync(join(dir, "state.json"), state("paused"));
     await page.getByRole("button", { name: "Back to Mission Control" }).click();
   }, 300_000);

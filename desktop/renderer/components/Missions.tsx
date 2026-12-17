@@ -3,7 +3,7 @@
 // notifications and a short poll (a mission driven from another window reports through that window's connection).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { app, useApp } from "../lib/app-model.ts";
-import { MISSION_TABS, applyNote, counts, elapsed, fromGet, inTab, pauseBanner, percentDone, stateLabel, tokenTotal, workerRows, type MissionDetail, type MissionListRow, type MissionTab } from "../lib/missions.ts";
+import { MISSION_TABS, applyNote, canPauseMission, counts, elapsed, fromGet, inTab, pauseBanner, percentDone, stateLabel, tokenTotal, workerRows, type MissionDetail, type MissionListRow, type MissionTab } from "../lib/missions.ts";
 import { DaemonConn } from "../lib/rpc.ts";
 import { projectName } from "../lib/sessions.ts";
 import { fmt } from "../lib/usage.ts";
@@ -128,6 +128,7 @@ export function MissionDetailPage({ sessionId, go }: { sessionId: string; go(r: 
   if (!row) return <div className="center-note">{a.sessions.length ? "This mission's session was not found." : "Loading"}</div>;
   const c = counts(d?.features ?? []);
   const active = d && ["running", "initializing", "orchestrator_turn"].includes(d.state);
+  const canPause = d?.exists === true && canPauseMission(d.state);
   const measured = d?.progress?.activeTime;
   const activeMs = measured ? measured.elapsedMs + (active ? Math.max(0, now - measured.measuredAtMs) : 0) : undefined;
   const banner = d?.state === "paused" ? pauseBanner(d.pauseReason) ?? "This mission is paused." : undefined;
@@ -140,7 +141,7 @@ export function MissionDetailPage({ sessionId, go }: { sessionId: string; go(r: 
         {d && <span className={`badge state-${d.state}`} data-testid="mission-state">{stateLabel(d.state)}</span>}
         <span className="spacer" />
         <button onClick={() => go(`/sessions/${sessionId}`)}>Open orchestrator session</button>
-        <button disabled={!active && d?.state !== "planning"} onClick={() => void act(() => m.request("mission_pause"), "Paused")}>Pause</button>
+        <button disabled={!canPause} title={!canPause ? "Nothing is running" : undefined} onClick={() => void act(() => m.request("mission_pause"), "Paused")}>Pause</button>
       </header>
       {m.error && <div className="banner error" role="alert">{m.error}</div>}
       {banner && <div className="banner warn" role="status">{banner}</div>}

@@ -20,6 +20,11 @@ export function tabOf(state: string): MissionTab {
 }
 export const inTab = (state: string, tab: MissionTab) => tab === "All" || tabOf(state) === tab;
 
+// mission_pause stops a planning turn or a live worker run. In orchestrator_turn there is no run handle to
+// interrupt, so the control must not offer a pause that would only report "nothing is running".
+const PAUSABLE = new Set(["planning", "initializing", "running"]);
+export const canPauseMission = (state: string | undefined) => !!state && PAUSABLE.has(state);
+
 const LABELS: Record<string, string> = {
   planning: "Planning", awaiting_input: "Waiting for you", initializing: "Starting", running: "Running", orchestrator_turn: "Orchestrator working", completed: "Completed", paused: "Paused",
 };
