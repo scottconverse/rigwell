@@ -93,6 +93,9 @@ export function decide(tool: string, input: Record<string, unknown>, ctx: Permis
     case "UpdateTask":
     case "DeleteTask":
     case "ListTasks":
+    case "RunCommand":
+    case "SyncAgent":
+    case "MergeAgent":
     case "SetPrAutofix":
     case "SetWorkstreamPrAutofix":
       return { decision: "allow" };

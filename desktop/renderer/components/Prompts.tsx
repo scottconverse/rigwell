@@ -20,7 +20,7 @@ function describe(params: any): { title: string; lines: string[] } {
     case "edit": return { title: `Edit ${d.fileName ?? ""}`, lines: [String(d.filePath ?? ""), ...diff(d.oldContent, d.newContent)] };
     case "create": return { title: `Create ${d.fileName ?? ""}`, lines: [String(d.filePath ?? ""), ...diff(undefined, d.content)] };
     case "exit_spec_mode": return { title: "Specification for approval", lines: String(d.plan ?? d.specContent ?? d.content ?? "").split("\n") };
-    case "propose_workstream": return { title: "Workstream for approval", lines: [`Title: ${d.title}`, `Goal: ${d.goal}`, ...(d.budget ? [`Budget: ${JSON.stringify(d.budget)}`] : []), "", String(d.plan), ...(d.agents?.length ? ["", `Members: ${JSON.stringify(d.agents)}`] : [])] };
+    case "propose_workstream": return { title: "Workstream for approval", lines: [`Title: ${d.title}`, `Goal: ${d.goal}`, ...(d.budget ? [`Budget: ${JSON.stringify(d.budget)}`] : []), ...(d.integration ? [`Integration: ${d.integration.branch ?? "(new branch)"}${d.integration.validators?.length ? `; validators: ${d.integration.validators.join(" | ")}` : ""}${d.integration.autoMerge ? "; auto-merge approved" : ""}`] : []), "", String(d.plan), ...(d.agents?.length ? ["", `Members: ${JSON.stringify(d.agents)}`] : [])] };
     default: return { title: `Approve ${u.toolUse?.name ?? "action"}`, lines: [JSON.stringify(u.toolUse?.input ?? d, null, 2)] };
   }
 }

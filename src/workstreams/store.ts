@@ -15,12 +15,19 @@ export interface WorkstreamSettings {
   defaultMemberModel?: string;
   defaultMemberReasoningEffort?: ReasoningEffort;
 }
+export interface WorkstreamIntegration {
+  branch: string;
+  path?: string;
+  validators: string[];
+  autoMerge: boolean;
+}
 export interface Workstream {
   id: string; title: string; goal: string; plan: string; leadSessionId: string; cwd: string;
   state: WorkstreamState; createdAt: number; updatedAt: number;
   budget?: { maxTokens?: number; maxCostUsd?: number; maxWallMinutes?: number };
   settings: WorkstreamSettings;
   writeScopes?: MemberWriteScope[];
+  integration?: WorkstreamIntegration;
 }
 export interface AgentEntry {
   machine?: string;
@@ -36,6 +43,10 @@ export interface AgentEntry {
   currentStep?: string;
   lastSummary?: string; tokens: number; costUsd: number; tools?: string[];
   writeFiles?: string[];
+  /** Exact commands approved in the proposal, run through the Workstream shell boundary. */
+  commands?: string[];
+  /** Full shell behind the member's normal permission gate. */
+  shell?: boolean;
   parentAgentId?: string; depth: number;
 }
 export interface WorkstreamEvent { id: string; ts: number; type: string; [key: string]: unknown }

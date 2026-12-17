@@ -1,13 +1,14 @@
 import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { Tool } from "../core/types.ts";
+import { classifyCommand } from "../permissions/command.ts";
 import { parsePatch } from "../tools/apply-patch.ts";
 import { resolvePath } from "../tools/util.ts";
 
-export interface MemberWriteScope { name: string; writeFiles: string[] }
+export interface MemberWriteScope { name: string; writeFiles: string[]; commands?: string[]; shell?: boolean }
 
 export function approvedWriteScopes(agents: unknown): MemberWriteScope[] | undefined {
-  if (!Array.isArray(agents) || !agents.some((agent) => agent && typeof agent === "object" && "writeFiles" in agent)) return undefined;
+  if (!Array.isArray(agents) || !agents.some((agent) => agent && typeof agent === "object" && ("writeFiles" in agent || "commands" in agent || "shell" in agent))) return undefined;
   const scopes: MemberWriteScope[] = [];
   const names = new Set<string>();
   for (const agent of agents) {
@@ -23,15 +24,28 @@ export function approvedWriteScopes(agents: unknown): MemberWriteScope[] | undef
       }
       return parts.join("/");
     });
+    let commands: string[] | undefined;
+    if (agent.commands !== undefined) {
+      if (!Array.isArray(agent.commands) || agent.commands.length > 30) throw new Error(`${name} commands must be an array of at most 30 exact command strings`);
+      commands = agent.commands.map((command: unknown) => {
+        if (typeof command !== "string" || !command.trim() || command !== command.trim() || /[\r\n\x00]/.test(command) || command.length > 2000) throw new Error(`${name} commands must be exact non-empty command strings`);
+        const kind = classifyCommand(command, { allow: [], deny: [], block: [] });
+        if (kind.kind === "block") throw new Error(`Command for ${name} is blocked: ${kind.match.reason}`);
+        if (kind.kind === "ask") throw new Error(`Command for ${name} needs interactive approval and cannot be pre-approved: ${command}`);
+        return command;
+      });
+      commands = [...new Set(commands)];
+    }
+    if (agent.shell !== undefined && typeof agent.shell !== "boolean") throw new Error(`${name} shell must be a boolean`);
     names.add(name.toLowerCase());
-    scopes.push({ name, writeFiles: [...new Set<string>(writeFiles)] });
+    scopes.push({ name, writeFiles: [...new Set<string>(writeFiles)], ...(commands?.length ? { commands } : {}), ...(agent.shell === true ? { shell: true } : {}) });
   }
   return scopes;
 }
 
 // Only these direct tools can run automatically for a scoped member. Scripts, extensions and native tools
 // are separate execution paths and cannot inherit a file allowlist merely by displaying it to the model.
-export const scopedMemberTools = ["Read", "LS", "Grep", "Glob", "Create", "Edit", "ApplyPatch", "AskUser", "TodoWrite", "ListAgents", "SendMessage", "CreateListener"];
+export const scopedMemberTools = ["Read", "LS", "Grep", "Glob", "Create", "Edit", "ApplyPatch", "RunCommand", "AskUser", "TodoWrite", "ListAgents", "SendMessage", "CreateListener"];
 
 function hasUnlinkedRoot(cwd: string): boolean {
   const root = resolve(cwd);
