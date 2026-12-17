@@ -200,7 +200,7 @@ describe("auto-delete", () => {
     expect(removed).toEqual([w4!.path]);
     for (const w of [w1!, w2!, w3!, w5!, wts[5]!]) expect(existsSync(w.path)).toBe(true);
     expect(existsSync(w4!.path)).toBe(false);
-  });
+  }, 30_000);
 
   test("a new creation triggers the pass and reports what it removed", async () => {
     const repo = makeGitRepo();

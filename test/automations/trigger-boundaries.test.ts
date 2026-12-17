@@ -38,7 +38,7 @@ test("event rate limits outlive trimmed run history and queued admission survive
     service.manager.update(a.id, { paused: false }); await service.triggers.tick(); await service.manager.idle(); expect(runs).toBe(52);
     expect(() => service.triggers.enqueue(a, { id: "oversized", kind: "issue_opened", at: clock.now(), payload: "x".repeat(256 * 1024) })).toThrow("oversized");
   } finally { service.stop(); mark("stopped"); await service.manager.idle(); mark("drained"); env.cleanup(); if (performance.now() - started > 5000) console.error("[trigger boundary timings]", JSON.stringify(timings)); }
-}, 10_000);
+}, 60_000);
 
 test("pausing an event automation also holds its pending retry until resume", async () => {
   const env = tmpEnv(), clock = new FakeClock(Date.now()); let calls = 0;

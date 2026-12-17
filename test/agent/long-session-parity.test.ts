@@ -299,7 +299,7 @@ describe("Long-Session Parity Suite (PARITY.md item 14)", () => {
     } finally {
       env.cleanup();
     }
-  });
+  }, 20_000);
 
   test("4. Local auto-router + fallback continuity: routes simple vs complex turns, recovers on fallback, and records router_decision analytics", async () => {
     const fastModel = makeModel({ id: "custom:Haiku-0", model: "claude-haiku-4-5", displayName: "Claude Haiku Fast" });

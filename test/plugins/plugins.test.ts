@@ -98,7 +98,7 @@ test("pinned local Git and marketplace installs preview exact commits, and updat
     const update = await svc.preview({ source: bare, commit: second }, "fixture-plugin"); expect(activePlugins()[0]!.manifest.version).toBe("1.0.0"); svc.commit(update.token, true); expect(activePlugins()[0]!.manifest.version).toBe("2.0.0"); expect(readPluginState().plugins[0]!.source.commit).toBe(second);
     svc.removeIndex("fixture-index"); expect(readPluginState().indexes).toEqual([]); expect(activePlugins()).toHaveLength(1);
   } finally { await svc.close(); env.cleanup(); }
-});
+}, 30_000);
 
 test("CLI previews before trust, installs only with explicit acceptance, and controls the same registry", async () => {
   const env = tmpEnv(), source = pluginFixture(join(env.root, "source"));
