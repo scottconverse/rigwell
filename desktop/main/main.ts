@@ -1,6 +1,6 @@
 // Electron main process (spec §14): windows, menu, deep links, the daemon supervisor, the connection broker, the
 // browser pane's CDP proxy, notifications and sounds. All agent work stays in the daemon.
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerSaveBlocker, session, shell, Tray, webContents, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerSaveBlocker, screen, session, shell, Tray, webContents, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -136,6 +136,9 @@ async function playSound(a: SoundAction) {
 let tray: Tray | undefined;
 let lastTray: TrayModel | undefined;
 const testHooks = process.env.RIGWELL_TEST_HOOKS === "1";
+// Automation runs the real app. Placing each window just outside every display keeps a test run from covering the
+// desktop while leaving the window shown, so page visibility, painting and input behave as they do for a user.
+const offscreen = process.env.RIGWELL_TEST_OFFSCREEN === "1";
 const openedExternal: string[] = [];
 const trayIcons = new Map<string, Electron.NativeImage>();
 function trayIcon(kind: string) {
@@ -186,6 +189,14 @@ if (testHooks) {
 
 // ------------------------------------------------------------------ windows
 
+/** A point outside the union of every display (DIP), for an automation window that must not cover the desktop. */
+function offscreenSpot(width: number, height: number) {
+  const displays = screen.getAllDisplays();
+  const minX = displays.length ? Math.min(...displays.map((d) => d.bounds.x)) : 0;
+  const minY = displays.length ? Math.min(...displays.map((d) => d.bounds.y)) : 0;
+  return { x: minX - width - 100, y: minY - height - 100 };
+}
+
 function createWindow(route = "/"): BrowserWindow {
   const safeRoute = normalizeWindowRoute(route);
   const dark = nativeTheme.shouldUseDarkColors;
@@ -193,8 +204,10 @@ function createWindow(route = "/"): BrowserWindow {
   nativeTheme.themeSource = initial.themeSource; // before the window exists, so native chrome matches
   const b = settings.windowBounds;
   const bounds = cascadeWindowBounds(b, windows.size);
+  const spot = offscreen ? offscreenSpot(bounds.width, bounds.height) : undefined;
   const win = new BrowserWindow({
-    width: bounds.width, height: bounds.height, ...(bounds.x !== undefined ? { x: bounds.x, y: bounds.y } : {}),
+    width: bounds.width, height: bounds.height, ...(spot ?? (bounds.x !== undefined ? { x: bounds.x, y: bounds.y } : {})),
+    ...(spot ? { skipTaskbar: true } : {}),
     minWidth: 720, minHeight: 480,
     show: false,
     backgroundColor: initial.backgroundColor,
@@ -217,7 +230,7 @@ function createWindow(route = "/"): BrowserWindow {
   const showInitially = () => {
     if (initiallyShown || win.isDestroyed()) return;
     initiallyShown = true;
-    if (b?.maximized) win.maximize();
+    if (!offscreen && b?.maximized) win.maximize();
     win.show(); updateTray();
   };
   win.once("ready-to-show", showInitially);
