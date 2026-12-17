@@ -1,8 +1,8 @@
 name: website
 on:
   push:
-    branches: [phase-1-core-loop]
-    paths: ['website/**', 'docs/**', 'package.json', 'bun.lock', '.github/workflows/website.yml']
+    branches: [main]
+    paths: ['website/**', 'docs/**', 'package.json', 'bun.lock', 'desktop/assets/icon.png', 'desktop/package.json', 'desktop/package-lock.json', '.github/workflows/website.yml']
   pull_request:
     paths: ['website/**', 'docs/**', '.github/workflows/website.yml']
   workflow_dispatch:
