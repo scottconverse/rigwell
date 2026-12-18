@@ -3,7 +3,24 @@ name: ci
 on:
   push:
     branches: [main, "phase-*"]
+    # Docs-only changes start no run. Files the product or tests load (spec/, src/skills/, docs/acp-registry.json, licenses/) are not in this list.
+    paths-ignore:
+      - README.md
+      - LICENSE
+      - NOTICE
+      - "docs/*.md"
+      - "docs/**/*.md"
+      - "website/**/*.md"
+      - perf/README.md
   pull_request:
+    paths-ignore:
+      - README.md
+      - LICENSE
+      - NOTICE
+      - "docs/*.md"
+      - "docs/**/*.md"
+      - "website/**/*.md"
+      - perf/README.md
   workflow_dispatch:
     inputs:
       baseline_run:

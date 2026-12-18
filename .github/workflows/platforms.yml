@@ -4,7 +4,24 @@ name: platforms
 # the sandbox-exec sandbox, the macOS keychain backend, the PowerShell worktree runner, and the packaged apps.
 on:
   push:
+    # Docs-only changes start no run. Files the product or tests load (spec/, src/skills/, docs/acp-registry.json, licenses/) are not in this list.
+    paths-ignore:
+      - README.md
+      - LICENSE
+      - NOTICE
+      - "docs/*.md"
+      - "docs/**/*.md"
+      - "website/**/*.md"
+      - perf/README.md
   pull_request:
+    paths-ignore:
+      - README.md
+      - LICENSE
+      - NOTICE
+      - "docs/*.md"
+      - "docs/**/*.md"
+      - "website/**/*.md"
+      - perf/README.md
   workflow_dispatch:
     inputs:
       signed_baseline_run:
