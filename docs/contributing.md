@@ -29,7 +29,7 @@ Send changes as a pull request to `main`. Record material design choices in `doc
 
 ## Documentation and website
 
-The [user manual](user-manual.md) covers installation, everyday use and architecture. Source for the public site is in `website/`; see [website maintenance](../website/README.md) for build, preview and deployment. Documentation should describe observed behavior and qualify unverified integrations.
+The [user manual](user-manual.md) covers installation, everyday use and architecture. Source for the public site is in `website/`; see [website maintenance](../website/README.md) for build, preview and deployment. Documentation should describe observed behavior and qualify unverified integrations. A change that touches only `README.md`, `LICENSE`, `NOTICE`, `perf/README.md` or Markdown files under `docs/` and `website/` does not start the `ci` and `platforms` workflows; the `website` workflow still runs.
 
 ## License
 
