@@ -23,25 +23,28 @@ the responsible member. Review branches before copying or merging work.
 
 For enforced assignments on local direct-model members, ask the lead to put
 every member's name and exact worktree-relative `writeFiles` in the proposal.
-An empty list gives that member a read-only assignment. Review **Members** in
-the approval panel. A plan edit changes the prose only. Reject and request a new
-proposal to change the displayed assignments.
+An empty list blocks its file-write tools; it does not make the member
+read-only when it also has approved commands or full shell. Review **Members**
+in the approval panel. A plan edit changes the prose only. Reject and request a
+new proposal to change the displayed assignments.
 
 Scoped members can use direct file tools in their own worktree and read peer
 files. A member's proposal entry can also list exact `commands` that its
 `RunCommand` tool may execute and set `shell: true` for full shell. Approved
 commands run without a second prompt but still cannot be blocked commands or
 commands that need interactive approval. Full shell stays behind the normal
-permission gate. Both are confined to the member's worktree, and the roster
-shows the approved commands and recent denials. Without either, the lead
-handles commands, integration and any additional writes. The lead can use its
-signed-in client. Scoped members require a direct model adapter and a local
-worktree. When the default model is a signed-in client, Rigwell swaps in a
-direct model. It uses `workstreams.defaultMemberModel` from your settings when
-that is a direct model, and otherwise the first direct model in your model
-list. When no direct model is set up, it refuses with a clear message.
-Existing proposals without structured assignments use the original
-member permissions.
+permission gate. Both start in the member's worktree and refuse a `cwd` outside
+it, and the roster shows the approved commands and recent denials. Only the
+optional sandbox confines what a command does after it starts; otherwise a
+command that changes directory can reach the rest of the machine. Without
+either approval, the lead handles commands, integration and any additional
+writes. The lead can use its signed-in client. Scoped members require a direct
+model adapter and a local worktree. When the default model is a signed-in
+client, Rigwell swaps in a direct model. It uses
+`workstreams.defaultMemberModel` from your settings when that is a direct
+model, and otherwise the first direct model in your model list. When no direct
+model is set up, it refuses with a clear message. Existing proposals without
+structured assignments use the original member permissions.
 
 ## Integration branch
 
@@ -52,14 +55,20 @@ members branch from it instead of the lead's branch. The branch is never your
 own checked-out branch. Leave `branch` out to generate one from the Workstream
 id.
 
-`SyncAgent` is lead-only. It merges the integration branch into one member's
-worktree, refuses a dirty member tree unless `checkpoint: true` is passed,
-commits the listed files first when checkpointing is approved, and aborts and
-reports conflicts. `MergeAgent` is lead-only, requires `autoMerge`, an idle
-member, a clean and synced member tree, a clean integration worktree, passing
-validators and `approve: true`. It merges the member into the integration
-branch only, with no force and no push. Rejected or conflicting merges leave
-both worktrees untouched apart from aborting the failed merge.
+`SyncAgent` is lead-only and requires an idle member. It merges the integration
+branch into one member's worktree, refuses a dirty member tree unless
+`checkpoint: true` is passed, commits the listed files first when checkpointing
+is approved, and aborts and reports conflicts. `MergeAgent` is lead-only,
+requires `autoMerge`, an idle member, a clean and synced member tree, a clean
+integration worktree, passing validators and `approve: true`. It merges the
+member into the integration branch only, with no force and no push. Rejected or
+conflicting merges leave both worktrees untouched apart from aborting the failed
+merge.
+
+Validators run in the member's worktree, not in the integration worktree, and
+Rigwell does not rerun them after the merge. Archiving a Workstream keeps its
+integration worktree and branch; remove them with ordinary Git commands when
+the work is finished.
 
 ## Desktop controls
 

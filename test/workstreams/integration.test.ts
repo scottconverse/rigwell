@@ -120,6 +120,11 @@ test("the lead can sync and merge a member into the integration branch after val
     const leadTools = attached.wrapTools([]);
     const sync = leadTools.find((t) => t.name === "SyncAgent")!, merge = leadTools.find((t) => t.name === "MergeAgent")!;
     expect(sync && merge).toBeTruthy();
+    store.updateAgent(spawned.agentId, { status: "working" });
+    const busy = await sync!.run({ agentId: spawned.agentId }, ctxFor(cwd));
+    expect(JSON.parse(busy.content)).toMatchObject({ ok: false, reason: "member_busy", status: "working" });
+    expect((await git(row.worktreePath!, ["status", "--porcelain"])).stdout.trim()).toBe("");
+    store.updateAgent(spawned.agentId, { status: "idle" });
     writeFileSync(join(row.worktreePath!, "a.txt"), "dirty\n");
     const refused = await sync!.run({ agentId: spawned.agentId }, ctxFor(cwd));
     expect(JSON.parse(refused.content)).toMatchObject({ ok: false, reason: "dirty", files: ["a.txt"] });

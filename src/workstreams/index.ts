@@ -554,6 +554,7 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
     const w0 = controlStore(sessionId, "SyncAgent");
     const member = memberFor(w0, text(input, "agentId"));
     const store = storeFor(w0.id), w = store.read(), manager = workstreamManager(w);
+    if (member.status !== "idle") return { ok: false, reason: "member_busy", status: member.status, note: "Wait for the member to finish its turn before syncing." };
     const wt = member.worktreePath!, branch = member.branch!;
     const abortedMerge = await abortStaleMerge(wt);
     const status = await manager.status(wt);
