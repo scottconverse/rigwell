@@ -1,25 +1,22 @@
 # Rigwell build brief
 
 Rigwell is a local coding workbench built from `spec/harness-spec.md` and
-`spec/prompts.md`. Current release: **0.8.5** across Windows, macOS, and Linux.
+`spec/prompts.md`. Current release: **0.8.9** across Windows, macOS, and Linux.
 The implementation includes the desktop/TUI/SDK, direct and
 native-client execution, persistent Workstreams, Missions and the local
 features recorded in `PARITY.md`. Qualification limits are separate from
-implementation and publication. Read `HANDOFF.md` for current receipts and
-`docs/decisions.md` for design history.
+implementation and publication. Read `HANDOFF.md` for current state and
+`docs/decisions.md` for design history. `HANDOFF-history.md` is historical.
 
 ## Working checkout and authority
 
-Use branch `phase-1-core-loop`. Inspect the existing checkout and preserve
-unrelated edits. Commit/push only that branch; never push to main or merge
-without a new explicit owner exception. Do not reset an existing worktree to
-establish a starting point. Published tags and release assets are immutable.
-The owner granted a one-time closeout merge exception on 2026-11-16. Preserve
-the current released tree and both unrelated branch histories; see HANDOFF.md
-and decision 525. Further implementation and interactive testing are paused.
-The owner's current instructions and bounded completion contract take
-precedence over historical process guidance. This brief does not authorize
-new features, real model calls, desktop takeover or delegation.
+Use branch `main`. Inspect the existing checkout and preserve unrelated edits.
+Commit and push `main` as part of the work. Open a pull request only when the
+owner asks for one. Do not reset an existing worktree to establish a starting
+point. Published tags and release assets are immutable; never force push or
+replace a published asset. Cut a release only after the checks in HANDOFF.md
+and the release documentation pass. Do not start real-model, desktop takeover,
+or delegation acceptance without owner authorization.
 
 ## Code map
 
