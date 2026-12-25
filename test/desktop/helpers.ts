@@ -76,8 +76,21 @@ export async function closeElectron(app: any): Promise<void> {
       console.log(`[electron native shutdown sample]\n${String(sample.stdout).slice(0, 16000)}\n${sample.stderr}`);
     }
   }, 10_000);
-  try { await app.close(); }
-  finally { clearTimeout(diagnostic); proc.stderr?.off("data", collect); }
+  // Playwright can wait forever when the app finished its own shutdown but the native process stalls.
+  let kill: ReturnType<typeof setTimeout> | undefined;
+  const bounded = new Promise<void>((resolve) => {
+    kill = setTimeout(() => {
+      console.log(`[electron shutdown kill pid=${proc.pid}]`);
+      try {
+        if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore" });
+        else proc.kill("SIGKILL");
+      } catch {}
+      resolve();
+    }, 30_000);
+  });
+  try { await Promise.race([app.close(), bounded]); }
+  finally { if (kill) clearTimeout(kill); clearTimeout(diagnostic); proc.stderr?.off("data", collect); }
+  if (proc.exitCode === null) await Promise.race([new Promise<void>((r) => proc.once("exit", () => r())), sleep(5000)]);
 }
 
 /** Playwright comes from desktop/node_modules (devDependency, installed by `npm install` in desktop/) or, in the sandbox, /opt/node-tools. */
