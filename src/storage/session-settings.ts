@@ -18,6 +18,8 @@ export interface SessionSettings {
   providerLockTimestamp?: string;
   apiProviderLock?: string;
   tags?: { name: string; metadata?: Record<string, unknown> }[];
+  /** Approved spec this session carries out: its title and saved path, for the Converge tool. */
+  specContext?: { title: string; path?: string };
   [k: string]: unknown;
 }
 

@@ -254,7 +254,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
     };
   }
 
-  function build(id: string, cwd: string, settings: SessionSettings, p: Record<string, unknown>, env: ReturnType<typeof environment>, override: ToolExecutionMode | undefined, restored?: { previousSessionId?: string; callingSessionId?: string; allowSubagentsInScripts?: boolean; messages: Message[]; tokenUsage?: any; deferred?: { loaded: string[]; announced: string[] }; archived?: Message[]; anchor?: string; todos?: any; title?: { value: string; manual: boolean } }) {
+  function build(id: string, cwd: string, settings: SessionSettings, p: Record<string, unknown>, env: ReturnType<typeof environment>, override: ToolExecutionMode | undefined, restored?: { previousSessionId?: string; callingSessionId?: string; allowSubagentsInScripts?: boolean; messages?: Message[]; tokenUsage?: any; deferred?: { loaded: string[]; announced: string[] }; archived?: Message[]; anchor?: string; todos?: any; title?: { value: string; manual: boolean }; specContext?: { title: string; path?: string } }) {
     // An org autonomy ceiling below high also rules out skip-permissions (it is the highest level of all).
     const ownerCap = remoteMember?.maxAutonomy ?? opts.maxAutonomy;
     const maxAutonomy = ownerCap ? clampAutonomy(ownerCap, env.s.maxAutonomyLevel) : env.s.maxAutonomyLevel;
@@ -331,6 +331,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
       mcp: { servers: fromInitConfigs(p.mcpServers as McpServerInitConfig[] | undefined) },
       allowSubagentsInScripts: featureEnabled("script_subagents", restored?.allowSubagentsInScripts ?? (p.allowSubagentsInScripts === true || env.s.allowSubagentsInScripts === true)),
       specSaveDir: typeof env.s.specSaveDir === "string" ? env.s.specSaveDir : undefined,
+      specContext: restored?.specContext,
       subagents: {
         limits: limitsFor(env.s), depth: 0, rootSessionId: id,
         agents: loadAgents({ cwd, isValidModel: (m) => !!findModel(env.models, m), projectTrusted: env.trusted }).agents,
@@ -351,6 +352,14 @@ export function createConnection(write: (line: string) => void, opts: Connection
       ...(typeof model === "string" && findModel(env.models, model) ? { specModeModelId: model } : {}),
       ...(effort ? { specModeReasoningEffort: effort } : {}),
     };
+  }
+
+  /** A handed-off or restored spec context, checked so a malformed settings file cannot offer Converge on its own. */
+  function specContextOf(v: unknown): { title: string; path?: string } | undefined {
+    if (!v || typeof v !== "object") return undefined;
+    const o = v as Record<string, unknown>;
+    if (typeof o.title !== "string" || !o.title.trim()) return undefined;
+    return { title: o.title.trim(), ...(typeof o.path === "string" && o.path.trim() ? { path: o.path } : {}) };
   }
 
   /** `page` (load_session): messageLimit keeps the newest N visible messages unless loadAllMessages; adds hasOlderMessages. */
@@ -594,6 +603,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
           handoff = isHandoffId(p.specHandoffId) ? loadHandoff(p.specHandoffId) : null;
           if (!handoff) throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown specHandoffId: ${JSON.stringify(p.specHandoffId)}`);
         }
+        const specContext = handoff ? specContextOf({ title: handoff.title, path: handoff.specPath }) : undefined;
         if (findSession(id, cwd)) throw new RpcError(ErrorCodes.CONFLICT, `Session ${id} already exists; use load_session`);
         // Check the structured params before anything is created.
         toolIdsFrom(p); systemPromptFrom(p); outputFormatFrom(p.structuredOutputFormat, "structuredOutputFormat"); tagsFrom(p.tags);
@@ -619,7 +629,8 @@ export function createConnection(write: (line: string) => void, opts: Connection
         const sessionCwd = worktree?.cwd ?? cwd;
         try {
           files = createSession({ id, cwd: sessionCwd, title: typeof p.title === "string" ? p.title : undefined, ...(typeof p.callingSessionId === "string" && p.callingSessionId ? { extra: { callingSessionId: p.callingSessionId } } : {}) });
-          session = build(id, sessionCwd, settings, p, env, pick<ToolExecutionMode>(p.toolExecutionMode, EXEC_MODES, "toolExecutionMode"));
+          session = build(id, sessionCwd, settings, p, env, pick<ToolExecutionMode>(p.toolExecutionMode, EXEC_MODES, "toolExecutionMode"),
+            specContext ? { specContext } : undefined);
           if (worktree) updateSessionSettings(files, { worktree: worktreeSettings(worktree) });
           if (typeof p.environment === "string" && p.environment) updateSessionSettings(files, { environment: p.environment }); // the name only, never values
           await session.persistSettings();
@@ -682,6 +693,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
         const cwd = loaded.start.cwd;
         const { view, archived } = applyCompaction(loaded.messages, loaded.compaction);
         const saved = readSessionSettings(found) ?? {};
+        const specContext = specContextOf(saved.specContext);
         await resolveTrust(cwd);
         const env = environment(cwd);
         const merged = { ...savedParams(saved), ...p };
@@ -701,7 +713,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
         session = build(id, cwd, settings, merged, env, savedOverride, {
           previousSessionId: typeof loaded.start.parent === "string" ? loaded.start.parent : id,
           callingSessionId: typeof loaded.start.callingSessionId === "string" ? loaded.start.callingSessionId : undefined,
-          todos: loaded.todos, title: { value: loaded.start.title, manual: loaded.start.isSessionTitleManuallySet === true },
+          todos: loaded.todos, title: { value: loaded.start.title, manual: loaded.start.isSessionTitleManuallySet === true }, specContext,
           allowSubagentsInScripts: saved.allowSubagentsInScripts === true || p.allowSubagentsInScripts === true || undefined,
           messages: view, archived, anchor: loaded.compaction?.anchorMessage.id, tokenUsage: saved.tokenUsage,
           deferred: {

@@ -1226,7 +1226,7 @@ For v1, ship the three lists plus the safeguard ids as data. A rule has `{id, de
 - **Model:** spec mode can use its own model and effort (`specModeModel`, `specModeReasoningEffort`). [CLI]
   - When switching auto → spec with no spec model set, the current effort is carried over. [CLI]
   - Flags: `--use-spec`, `--spec-model`, `--spec-reasoning-effort`. [CLI]
-- **Tools:** the tool list gains `ExitSpecMode` only while spec mode is on. [CLI]
+- **Tools:** the tool list gains `ExitSpecMode` only while spec mode is on, and `Converge` only when the session has a spec context (started from a handoff, or approved in this session). [CLI]
 
 **ExitSpecMode** [CLI]:
 - Display name: "Propose Specification".
@@ -1247,7 +1247,16 @@ For v1, ship the three lists plus the safeguard ids as data. A rule has `{id, de
 - After approval, the model is told that spec mode has ended and all tools are back. [CLI]
 - The approved spec is saved to a folder. The setting is `specSaveDir`; choices offered are the project's `.factory/docs` or `~/.factory/docs`. [CLI]
 - ExitSpecMode is not offered in headless mode. [CLI]
-- For v1, support only: proceed (manual), proceed at Low/Medium/High, edit, and keep iterating. Leave out new-session handoff. [DESIGN]
+- New-session handoff keeps the spec as the new session's brief and ends the turn with `spec_handoff`. [CLI]
+- A handoff session keeps `Converge` after `load_session`, because `specContext` is persisted in the session settings. [CLI]
+
+**Converge** [CLI]:
+- Display name: "Report Convergence".
+- Offered only when the session has a spec context: it started from a spec handoff, or the plan was approved in this session.
+- Input: `{ status: "converged" | "gaps", report: string /* markdown */ }`.
+- The result tells the model it can report the work as done (`converged`) or that it must close each gap, verify it, and call again (`gaps`).
+- The report is saved beside the spec as `<spec>-convergence.md`, or `YYYY-MM-DD-<title>-convergence.md` when the spec has no path.
+- An invalid status or an empty report is refused and writes nothing.
 
 #### 5.5.8 Sandbox
 

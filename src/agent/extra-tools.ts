@@ -1,4 +1,4 @@
-// Tools the session adds to the core set: Skill (spec 5.8), Task (spec 5.9, prompts.md 5.14) and ExitSpecMode (spec 5.5.7).
+// Tools the session adds to the core set: Skill (spec 5.8), Task (spec 5.9, prompts.md 5.14), ExitSpecMode and Converge (spec 5.5.7).
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -78,6 +78,46 @@ export function saveSpec(dir: string, file: string, title: string | undefined, p
   const target = path.join(dir, file);
   const body = plan.startsWith("#") || !title ? plan : `# ${title}\n\n${plan}`;
   writeFileSync(target, body.endsWith("\n") ? body : body + "\n");
+  return target;
+}
+
+export const CONVERGE_DESC =
+  "Records how the finished work compares with the approved spec. Call it before you report the work done in a session that started from an approved spec.\n" +
+  "- status: \"converged\" when every part of the spec is implemented and verified; \"gaps\" when something is missing, different, or unverified.\n" +
+  "- report: markdown that goes requirement by requirement: what changed, where, and how you verified it. List each gap and what remains.\n" +
+  "The report is saved beside the spec. With gaps, close them, verify them, then call Converge again with status \"converged\".";
+
+export function convergeTool(): Tool {
+  return {
+    name: "Converge",
+    description: CONVERGE_DESC,
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["converged", "gaps"] },
+        report: { type: "string" },
+      },
+      required: ["status", "report"],
+      additionalProperties: false,
+    },
+    category: "other",
+    // The session handles this tool itself (saving beside the spec); run is never reached.
+    run: async () => ({ content: "Converge is handled by the session.", isError: true }),
+  };
+}
+
+/** The approved spec's file name with a `-convergence` suffix, so the pair sorts together. */
+export function convergenceFileName(title: string | undefined, specPath?: string, now = new Date()): string {
+  const base = specPath ? path.basename(specPath) : "";
+  if (base.toLowerCase().endsWith(".md")) return `${base.slice(0, -3)}-convergence.md`;
+  return specFileName(`${title ?? "spec"} convergence`, now);
+}
+
+export function saveConvergence(dir: string, file: string, title: string | undefined, status: "converged" | "gaps", report: string): string {
+  mkdirSync(dir, { recursive: true });
+  const target = path.join(dir, file);
+  const body = `# Convergence: ${title ?? "Specification"}\n\nStatus: **${status === "converged" ? "Converged" : "Gaps remain"}**\n\n${report.trim()}\n`;
+  writeFileSync(target, body);
   return target;
 }
 

@@ -4,7 +4,7 @@ import { fleetIsStopping, publishLiveStates, registerLiveSession } from "../mach
 import { rigwellHome } from "../storage/paths.ts";
 import { configuredSessionLease, type SessionLease } from "../sync/lease.ts";
 import { readSyncConfig } from "../sync/config.ts";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type {
   AutonomyLevel, CommandLists, ContentBlock, InteractionMode, Message, ModelAdapter, ModelConfig,
   PermissionDecision, ReasoningEffort, TokenUsage, Tool, ToolResultBlock, ToolUseBlock, FileReadRecord,
@@ -44,7 +44,7 @@ import { McpManager, isMcpAllowed, mcpTool, rememberMcp, type McpServerConfig } 
 import { closeSessionBrowsers } from "../browser/tools.ts";
 import { isStarted, runTask, TaskError, type ChildOptions, type ChildOutcome, type ParentContext, type TaskInput, type TaskLimits } from "../subagents/task.ts";
 import { agentCatalog, type CustomAgent } from "../subagents/agents.ts";
-import { exitSpecModeTool, recommendMissionTool, upgradeModelTool, saveSpec, skillTool, specFileName, specSaveFolder, taskTool } from "./extra-tools.ts";
+import { convergeTool, convergenceFileName, exitSpecModeTool, recommendMissionTool, saveConvergence, saveSpec, skillTool, specFileName, specSaveFolder, upgradeModelTool, taskTool } from "./extra-tools.ts";
 import { TaskJob } from "../jobs/task.ts";
 import { resolveProfile, type ModelProfile, type ProfileSettings } from "./profiles.ts";
 import { schemaProblem, validate } from "./json-schema.ts";
@@ -228,6 +228,8 @@ export interface SessionDeps {
   subagents?: SubagentDeps;
   /** Settings `specSaveDir`. */
   specSaveDir?: string;
+  /** The approved spec this session carries out (from a handoff, or approved here): Converge records the verdict beside it. */
+  specContext?: { title: string; path?: string };
   /** Custom subagent: its system prompt, appended after the base blocks. */
   extraSystem?: string[];
   /** Custom subagent: only these tools (by name) are offered. */
@@ -608,12 +610,14 @@ export class Session {
   /**
    * Tools sent to the model: Script and script_job always; the core tools, load_tools and call_tool too in
    * direct_only. Task (when offered) is direct unless Scripts may start subagents in script_only mode; ExitSpecMode
-   * only while spec mode is on and a client can answer. Loading a deferred tool never changes this list (spec §6.2).
+   * only while spec mode is on and a client can answer; Converge only with a spec context (a handoff session or a
+   * plan approved in this session). Loading a deferred tool never changes this list (spec §6.2).
    */
   tools(): Tool[] {
     const script = [this.scripts.scriptTool(), this.scripts.jobTool()];
     const task = this.taskOffered() ? [this.makeTaskTool()] : [];
     const exit = [
+      ...(this.deps.specContext ? [convergeTool()] : []),
       ...(this.specMode && this.interactive ? [exitSpecModeTool()] : []),
       ...(this.recommendMissionOffered() ? [recommendMissionTool()] : []),
       ...(this.nextUpgradeModel() && this.interactive && !this.deps.isChild ? [upgradeModelTool()] : []),
@@ -780,6 +784,7 @@ export class Session {
       ...(this.providerLock ? { providerLock: this.providerLock, apiProviderLock: this.providerLock } : {}),
       loadedDeferredToolNames: this.deferred.state().loaded, announcedDeferredToolNames: this.deferred.state().announced,
       ...(this.deps.toolIds ? { toolIds: this.deps.toolIds } : {}),
+      ...(this.deps.specContext ? { specContext: this.deps.specContext } : {}),
       ...(this.deps.systemPrompt ? { systemPrompt: this.deps.systemPrompt } : {}),
       ...(this.tagsSet ? { tags: this.tags } : {}),
       ...(this.deps.structuredOutputFormat ? { structuredOutputFormat: this.deps.structuredOutputFormat } : {}),
@@ -1961,6 +1966,12 @@ export class Session {
         skipAsk = pre.decision === "allow";
       }
 
+      if (call.name === "Converge") {
+        phase("executing");
+        const out = this.converge(input);
+        finish(out.content, !!out.isError, true);
+        continue;
+      }
       if (call.name === "ExitSpecMode") {
         phase("executing");
         const out = await this.exitSpecMode(call, input, signal);
@@ -2290,7 +2301,7 @@ export class Session {
     if (calls.length < 2 || !this.host.requestPermission || this.deps.autoRejectPermissionRequests || this.hooks?.hasHooks()) return undefined;
     const asks: { call: ToolUseBlock; d: Extract<PermissionDecision, { decision: "ask" }> }[] = [];
     for (const call of calls) {
-      if (!tools.has(call.name) || call.name === "ExitSpecMode" || call.name === "RecommendMission" || call.name === "UpgradeModel") continue;
+      if (!tools.has(call.name) || call.name === "Converge" || call.name === "ExitSpecMode" || call.name === "RecommendMission" || call.name === "UpgradeModel") continue;
       const d = this.gate(call.name, call.input);
       if (d.decision === "ask" && !d.options) asks.push({ call, d });
     }
@@ -2476,6 +2487,30 @@ export class Session {
 
   // ---------- spec mode (spec 5.5.7) ----------
 
+  /** Converge: saves the verdict beside the approved spec; gaps tell the model to close them before finishing. */
+  private converge(input: Record<string, unknown>): ToolOutput {
+    const ctx = this.deps.specContext;
+    if (!ctx) return { content: "Converge is only available in a session that started from an approved spec.", isError: true };
+    const status = input.status;
+    if (status !== "converged" && status !== "gaps") return { content: 'status is required: "converged" or "gaps".', isError: true };
+    const report = typeof input.report === "string" ? input.report.trim() : "";
+    if (!report) return { content: "report is required: map each part of the spec to what changed and how you verified it.", isError: true };
+    // Beside the spec when its path is known, so the pair stays together even if the save folder setting changed.
+    const dir = ctx.path ? dirname(ctx.path) : specSaveFolder(this.cwd, this.deps.specSaveDir);
+    let saved: string;
+    try {
+      saved = saveConvergence(dir, convergenceFileName(ctx.title, ctx.path), ctx.title, status, report);
+    } catch (e) {
+      return { content: `Could not save the convergence report: ${(e as Error)?.message ?? e}`, isError: true };
+    }
+    return {
+      content: status === "converged"
+        ? `Convergence report saved at ${saved}. The approved spec is accounted for; you can report the work as done.`
+        : `Convergence report saved at ${saved}. Do not report the work as done: close each gap, verify it, then call Converge again with status "converged".`,
+      data: { status, savedTo: saved },
+    };
+  }
+
   /** ExitSpecMode: always asks (exit_spec_mode); on approval saves the spec, ends spec mode at the chosen autonomy. */
   private async exitSpecMode(call: ToolUseBlock, input: Record<string, unknown>, signal: AbortSignal): Promise<ToolOutput> {
     const bad = (content: string): ToolOutput => ({ content, isError: true });
@@ -2535,13 +2570,16 @@ export class Session {
         data: { approved: true, handoff: { specHandoffId, autonomyLevel: handoff } },
       };
     }
+    // The approved spec is this session's contract: Converge stays available after spec mode ends.
+    this.deps.specContext = { title: title ?? "Specification", ...(saved ? { path: saved } : {}) };
     // Spec mode ends: the tool says so in its result, so no separate mode-change reminder is queued.
     this.updateSettings({ interactionMode: "auto", autonomyLevel: level ?? "off" }, { quietModeChange: true });
     const text =
       `The user approved the plan. Spec mode has ended and all tools are available again. ` +
       (edited ? `The user edited the plan; this is the approved version:\n${plan}\n` : "") +
       (comment ? `The user added: ${comment}\n` : "") +
-      (saved ? `The plan is saved at ${saved}. ` : "") + "Carry it out now.";
+      (saved ? `The plan is saved at ${saved}. ` : "") +
+      `Carry it out now. Before you report the work done, call Converge with a report that maps each part of the plan to what you changed and how you verified it. Use status "converged" only when everything is verified; otherwise use "gaps", close them, and call Converge again.`;
     return { content: text, data: { approved: true, ...(saved ? { savedTo: saved } : {}) } };
   }
 

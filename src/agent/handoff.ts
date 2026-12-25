@@ -51,7 +51,9 @@ export function handoffBrief(h: SpecHandoff): string {
     `You are starting a new session to carry out a plan the user already approved. The planning conversation is not part of this session; the plan below is your brief.\n` +
     `Title: ${h.title}\n` + (h.specPath ? `Saved at: ${h.specPath}\n` : "") +
     `\n<approved-plan>\n${h.plan}\n</approved-plan>\n\n` +
-    `Check the files before you rely on a detail in the plan, then carry it out.`
+    `Check the files before you rely on a detail in the plan, then carry it out. ` +
+    `Before you report the work done, call Converge with a report that maps each part of the plan to what you changed and how you verified it. ` +
+    `Use status "converged" only when everything is verified; otherwise use "gaps", close them, and call Converge again.`
   );
 }
 

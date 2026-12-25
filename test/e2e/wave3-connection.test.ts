@@ -39,9 +39,27 @@ test("initialize_session with specHandoffId starts a turn with the spec as the b
   const body = JSON.stringify(model.requests[0]);
   expect(body).toContain("rename foo to bar");
   expect(body).toContain("approved");
+  expect(body).toContain("Converge");
+  expect(body).toContain("call Converge");
   await expect(inproc().call("initialize_session", { cwd: repo, specHandoffId: crypto.randomUUID() })).rejects.toThrow(/Unknown specHandoffId/);
   await expect(inproc().call("initialize_session", { cwd: repo, specHandoffId: "../etc" })).rejects.toThrow(/Unknown specHandoffId/);
   await a.call("close_session", {});
+}, 30000);
+
+test("a spec handoff session keeps Converge after a resume", async () => {
+  const { repo } = await boot([{ text: "starting" }]);
+  const id = crypto.randomUUID();
+  saveHandoff({ id, plan: "# Plan\n1. rename foo to bar", title: "Rename", specPath: "/x/spec.md", autonomyLevel: "medium", cwd: repo, fromSessionId: "old", createdAt: new Date().toISOString() });
+  const a = inproc();
+  await a.call("initialize_session", { cwd: repo, modelId: "custom:Fake-Anthropic-0", specHandoffId: id });
+  for (let i = 0; i < 4000 && !a.notes().some((n) => n.type === "agent_turn_completed"); i++) await Bun.sleep(5);
+  const sessionId = a.conn.session!.id;
+  expect(a.conn.session!.tools().map((t) => t.name)).toContain("Converge");
+  await a.call("close_session", {});
+  const b = inproc();
+  await b.call("load_session", { cwd: repo, sessionId });
+  expect(b.conn.session!.tools().map((t) => t.name)).toContain("Converge");
+  await b.call("close_session", {});
 }, 30000);
 
 test("org policy: model policy hides blocked and custom models; autonomy ceiling clamps start and updates", async () => {
