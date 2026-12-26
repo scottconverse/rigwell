@@ -103,6 +103,24 @@ Summarize any regressions at the top of the final message.
 
 The automation scheduler (spec section 16) runs it every Monday and catches up once after a sleep.
 
+## OpenCode reference adapter
+
+`eval/adapters/opencode/` is a stream-jsonrpc adapter for comparing Rigwell with
+the OpenCode engine. It has its own package and lockfile, uses the pinned
+`@opencode/sdk`, and is not a root dependency; CI never contacts a model through
+it. Build the private comparison config with `command: ["bun", "<absolute
+path>/eval/adapters/opencode/src/main.ts"]`, `methodPrefix: "opencode."`, and a
+settings file whose `opencode` block declares the provider, base URL,
+`modelMap`, context limit, output limit and optional data directory. The adapter
+declares both limits instead of reading them from the server, so a comparison
+cannot silently use different context windows. See the adapter README for the
+settings shape and protocol mapping.
+
+The adapter emits per-step usage for the main session and an inclusive
+cumulative total that includes subagents, like Rigwell. Neither engine reports
+per-subagent request counts, so a report must call that out when subagents run.
+Permission requests are rejected and forms are cancelled on both sides.
+
 ## Real adapter smoke acceptance
 
 Current qualification: bounded installed coding checks passed for both signed-in subscription clients, configured Google/cloud routes and compatible local endpoints. The real three-member Workstream exercise is summarized in [0.4.2 release notes](release-0.4.2.md). This does not establish every direct adapter or model family. Bedrock remains an optional documented/fake-tested adapter; the owner has no account and excluded it from live testing. The following is the procedure for an operator who has the relevant accounts, not a demand to create those accounts.
