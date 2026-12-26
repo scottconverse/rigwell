@@ -1,18 +1,17 @@
 # Handoff: Rigwell current state
 
-Updated 2026-12-18. Start here. The previous long handoff is preserved as
+Updated 2026-12-26. Start here. The previous long handoff is preserved as
 [HANDOFF-history.md](HANDOFF-history.md) and is historical, not current.
 
 ## Current release
 
-- **0.8.9**, tag `v0.8.9` at commit `89fe007`, published 2026-12-18.
-- Release page: https://github.com/scottconverse/rigwell/releases/tag/v0.8.9
+- **0.9.0**, tag `v0.9.0` at the release commit, published 2026-12-26.
+- Release page: https://github.com/scottconverse/rigwell/releases/tag/v0.9.0
 - Public and latest, with nine assets for Windows, macOS, and Linux.
   Windows x64 is Azure Authenticode signed. macOS arm64 is signed, notarized,
   and stapled. Linux ships an AppImage with a detached signature and a `.deb`.
-- `main` carries two later CI and documentation commits (`2556423`,
-  `18a6cab`). They do not change runtime source. The release tag remains the
-  source of the published build.
+- `main` and the release tag point at the same commit. Earlier CI and
+  documentation commits remain in history.
 - The release is verified: version consistency, release feed checks, downloaded
   asset hashes, silent Windows upgrade, macOS notarization, and the live site.
 
@@ -60,9 +59,13 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
 
 ## State
 
-- 0.8.9 full root suite: **1,884 passed, 26 skipped, 0 failed** across 1,910
-  tests in 287 files. Typecheck passed. The permission and Workstream subset
-  passed 110 tests.
+- 0.9.0 full root suite: CI runs it for the release commit (1,919 tests in
+  288 files, 26 skipped). Typecheck passed locally.
+- Approved specs now end with a convergence report. A spec handoff or an
+  in-place approval adds the `Converge` tool; the report is saved beside the
+  spec, persists in session settings, and returns the agent to work when gaps
+  remain. The desktop test helper also bounds Electron shutdown, and three
+  real-Git tests now have 30-second deadlines.
 - Workstreams now support approved integration branches, exact member command
   allowlists, scoped full-shell starts, and validators that run in the member
   worktree. `SyncAgent` refuses a busy member, matching `MergeAgent`.

@@ -2,7 +2,7 @@
 
 Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or headless CLI/ACP interface to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes, and create or auto-fix pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
 
-[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.8.9 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-setup-0.8.9-x64.exe) · [macOS 0.8.9 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/Rigwell-0.8.9-arm64.pkg) · [Linux 0.8.9 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-0.8.9-x86_64.AppImage) · [Linux 0.8.9 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-0.8.9-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
+[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.9.0 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-setup-0.9.0-x64.exe) · [macOS 0.9.0 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/Rigwell-0.9.0-arm64.pkg) · [Linux 0.9.0 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-x86_64.AppImage) · [Linux 0.9.0 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
 
 ## What it does
 
@@ -14,11 +14,11 @@ Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or 
 
 ## Quick start
 
-Download **Rigwell 0.8.9** for your platform:
+Download **Rigwell 0.9.0** for your platform:
 
-- **Windows (x64):** [rigwell-setup-0.8.9-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-setup-0.8.9-x64.exe), signed, Smart-App-Control-clean NSIS installer.
-- **macOS (arm64):** [Rigwell-0.8.9-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/Rigwell-0.8.9-arm64.pkg), signed, Apple-notarized, stapled installer package.
-- **Linux (x64):** [rigwell-0.8.9-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-0.8.9-x86_64.AppImage) or [rigwell-0.8.9-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-0.8.9-amd64.deb).
+- **Windows (x64):** [rigwell-setup-0.9.0-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-setup-0.9.0-x64.exe), signed, Smart-App-Control-clean NSIS installer.
+- **macOS (arm64):** [Rigwell-0.9.0-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/Rigwell-0.9.0-arm64.pkg), signed, Apple-notarized, stapled installer package.
+- **Linux (x64):** [rigwell-0.9.0-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-x86_64.AppImage) or [rigwell-0.9.0-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-amd64.deb).
 
 Then follow the [installation guide](docs/install.md) and [first-task walkthrough](docs/user-manual.md#new-user-guide). Configure a model connection before starting a task. Do not paste credentials into a conversation.
 
@@ -49,13 +49,15 @@ On Windows, if Electron is missing after installation, run `node node_modules/el
 
 The [full user manual](docs/user-manual.md) includes new-user onboarding, a nontechnical-user guide, everyday workflows, technical configuration, troubleshooting, recovery and architecture with Mermaid diagrams.
 
-[0.8.9 Release Notes](docs/release-0.8.9.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
+[0.9.0 Release Notes](docs/release-0.9.0.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
 
 To build the public site, run `bun run site:build` and `bun run site:preview`, then open `http://127.0.0.1:4173/rigwell/`. See [website maintenance](website/README.md).
 
 ## Project status
 
-The current release is **0.8.9** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
+The current release is **0.9.0** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
+
+Version **0.9.0** closes the loop on approved specs: after a spec handoff or an approved plan, the agent records a convergence report beside the spec before it reports the work as done, and keeps working when gaps remain. It also bounds desktop test shutdown; see the [0.9.0 release notes](docs/release-0.9.0.md).
 
 Version **0.8.9** adds **Workstream integration branches** and approved member shell. A proposal can create a persistent integration branch with validators; scoped members branch from it; `SyncAgent` syncs an idle member, and `MergeAgent` runs the validators before an approved merge. It also adds exact per-member commands, optional full shell, and an idle check on sync; see the [0.8.9 release notes](docs/release-0.8.9.md).
 

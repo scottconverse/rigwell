@@ -2,7 +2,7 @@
 
 An Electron app in `desktop/` that is one more client of the daemon. Everything that does agent work stays in the daemon.
 
-The current release is [0.8.9](release-0.8.9.md) across Windows, macOS, and Linux. For installation and ordinary use, start with the [user manual](user-manual.md) or [installation guide](install.md).
+The current release is [0.9.0](release-0.9.0.md) across Windows, macOS, and Linux. For installation and ordinary use, start with the [user manual](user-manual.md) or [installation guide](install.md).
 
 ## Run it
 
@@ -112,7 +112,7 @@ React 19, xterm.js, tiptap (composer), shiki (code), KaTeX (math) and mermaid (d
 | Tray icon | Settings > General > Tray icon | Show/Hide, active sessions, attention, Quit |
 | Chrome cookie import | Browser tab > Import cookies | explicit, per site, never logged |
 | Automation templates, overview, guided setup | Automations page | uses `docs/automations.md` methods |
-| Spec handoff | Spec prompt | "Hand off to a new session" options with context savings |
+| Spec handoff and convergence | Spec prompt | "Hand off to a new session" options with context savings; an approved plan records a convergence report beside the spec |
 | `[managed by org]` labels | settings headings | org file from `RIGWELL_ORG_MANAGED_SETTINGS_LOCAL_PATH` |
 
 ### Voice dictation

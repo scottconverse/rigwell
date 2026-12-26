@@ -1,6 +1,6 @@
 # Rigwell user manual
 
-For **Rigwell 0.8.9** across **Windows x64**, **macOS arm64**, and **Linux x64**. See the [0.8.9 release notes](release-0.8.9.md) for everything new and how it was verified. Rigwell is a local workspace for AI-assisted coding: a desktop app, terminal interface, headless CLI/ACP bridge, and agent service, with persistent Workstreams, Missions, repository tools, PR review and auto-fix, local auto-model routing, and multi-tab browser preview. You choose the model connection. Your machine runs the coordination service; a cloud model still receives the context sent to it.
+For **Rigwell 0.9.0** across **Windows x64**, **macOS arm64**, and **Linux x64**. See the [0.9.0 release notes](release-0.9.0.md) for everything new and how it was verified. Rigwell is a local workspace for AI-assisted coding: a desktop app, terminal interface, headless CLI/ACP bridge, and agent service, with persistent Workstreams, Missions, repository tools, PR review and auto-fix, local auto-model routing, and multi-tab browser preview. You choose the model connection. Your machine runs the coordination service; a cloud model still receives the context sent to it.
 
 This manual covers first use, everyday work, nontechnical review, technical operation and architecture. Feature-specific reference guides are linked where more configuration detail is useful.
 
@@ -36,13 +36,13 @@ Do not paste credentials into a chat or a repository file. Use Settings and the 
 
 ### Install and open
 
-Download **Rigwell 0.8.9** for your platform and keep the release's checksum information with the installer:
+Download **Rigwell 0.9.0** for your platform and keep the release's checksum information with the installer:
 
 | Platform | Download & installation | Trust & signing |
 | --- | --- | --- |
-| Windows x64, 0.8.9 | [rigwell-setup-0.8.9-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-setup-0.8.9-x64.exe): run the NSIS setup executable, choose the install folder, and open Rigwell from its shortcut. | Every program file and installer plugin is Authenticode-signed by Scott Converse with a trusted timestamp for Smart-App-Control-clean installation without SmartScreen warnings. |
-| macOS arm64, 0.8.9 | [Rigwell-0.8.9-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/Rigwell-0.8.9-arm64.pkg): double-click the `.pkg` installer to install `Rigwell.app` into `/Applications`. | Signed with Developer ID certificates, Apple-notarized, and stapled so Gatekeeper verifies it cleanly with no bypass steps or scary warnings. |
-| Linux x64, 0.8.9 | [rigwell-0.8.9-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-0.8.9-x86_64.AppImage) or [rigwell-0.8.9-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.8.9/rigwell-0.8.9-amd64.deb): install the `.deb` with `sudo apt install`, or make the AppImage executable and run it. | Signed AppImage updates are verified against the embedded release public key before replacement, with built-in rollback. |
+| Windows x64, 0.9.0 | [rigwell-setup-0.9.0-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-setup-0.9.0-x64.exe): run the NSIS setup executable, choose the install folder, and open Rigwell from its shortcut. | Every program file and installer plugin is Authenticode-signed by Scott Converse with a trusted timestamp for Smart-App-Control-clean installation without SmartScreen warnings. |
+| macOS arm64, 0.9.0 | [Rigwell-0.9.0-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/Rigwell-0.9.0-arm64.pkg): double-click the `.pkg` installer to install `Rigwell.app` into `/Applications`. | Signed with Developer ID certificates, Apple-notarized, and stapled so Gatekeeper verifies it cleanly with no bypass steps or scary warnings. |
+| Linux x64, 0.9.0 | [rigwell-0.9.0-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-x86_64.AppImage) or [rigwell-0.9.0-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-amd64.deb): install the `.deb` with `sudo apt install`, or make the AppImage executable and run it. | Signed AppImage updates are verified against the embedded release public key before replacement, with built-in rollback. |
 
 On Windows, use Properties > Digital Signatures to confirm the Scott Converse publisher. On macOS, you can optionally verify the package with `pkgutil --check-signature` and `xcrun stapler validate`. See the [installation guide](install.md) for platform details and rollback instructions.
 
@@ -117,6 +117,8 @@ Read the response and check its file references. Then ask for a bounded change:
 > Fix the validation error in this form. Keep the public behavior unchanged, add an appropriate regression check, and show me the diff and test result.
 
 Use planning/spec mode when you want a plan first. Keep autonomy conservative until you understand the repository and model connection. Review permission requests before accepting them: check the target folder, command and likely effect. Answer questions in the prompt panel so the agent can continue.
+
+Approving a plan, or starting a session from a spec handoff, keeps that plan active after approval. Before the agent reports the work as done, it calls the Converge tool, which writes a convergence report beside the spec mapping each part of the plan to what changed and how it was verified. If any part is missing, the agent keeps working instead of reporting success.
 
 When the turn finishes, inspect the changed files, run results and remaining limitations. A confident answer is not proof that a build or test ran. Open Review to inspect the actual changes before committing or publishing.
 
@@ -549,7 +551,7 @@ Use **Report a bug** to create a local diagnostic archive. It is not uploaded au
 
 ## Limits of this release
 
-Rigwell **0.8.9** ships signed, packaged installers across all three platforms: a signed Smart-App-Control-clean Windows NSIS `.exe`, a signed, Apple-notarized, stapled macOS arm64 `.pkg`, and Linux x64 `.AppImage` and `.deb` packages. See the [0.8.9 release notes](release-0.8.9.md) for current verification and upgrade details, and the [0.5.2 release notes](release-0.5.2.md) for earlier Model setup notes. Real connector registrations, Bitbucket/Azure DevOps credentials, remote SSH hosts, phone networks, email delivery, and Bedrock access depend on your own environment and credentials.
+Rigwell **0.9.0** ships signed, packaged installers across all three platforms: a signed Smart-App-Control-clean Windows NSIS `.exe`, a signed, Apple-notarized, stapled macOS arm64 `.pkg`, and Linux x64 `.AppImage` and `.deb` packages. See the [0.9.0 release notes](release-0.9.0.md) for current verification and upgrade details, and the [0.5.2 release notes](release-0.5.2.md) for earlier Model setup notes. Real connector registrations, Bitbucket/Azure DevOps credentials, remote SSH hosts, phone networks, email delivery, and Bedrock access depend on your own environment and credentials.
 
 The current evaluation subsystem is smaller than Stax. Compatibility with real Stax exports has not been verified. A hosted Stax option and later open-source reuse assessment belong to the [next-version list](next-version.md), not this release.
 
@@ -564,13 +566,14 @@ The current evaluation subsystem is smaller than Stax. Compatibility with real S
 | Worktree | A separate checkout tied to its own Git branch |
 | Workstream | Persistent lead/member coordination around an approved goal |
 | Mission | Planned, staged work with execution and validation |
+| Convergence report | A written mapping from an approved spec to the change and the check that verified each part, saved beside the spec |
 | Connector | A configured external tool/resource service, commonly through MCP |
 | Autonomy | The level of action allowed without individual prompts; enforcement depends on the execution backend |
 | Grader | A deterministic check or explicitly selected model judge used to evaluate a result |
 
 ## Reference library
 
-For the current release: [0.8.9 release notes](release-0.8.9.md).
+For the current release: [0.9.0 release notes](release-0.9.0.md).
 
 For installation and daily use: [Install](install.md), [Authentication](auth.md), [Desktop](desktop.md), [Review](review.md), [Clients](clients.md).
 
