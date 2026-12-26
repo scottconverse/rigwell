@@ -17,6 +17,8 @@ export type SessionOptions = {
   io: AdapterIo;
   sessionID: string;
   logPath?: string;
+  model?: string;
+  cwd?: string;
 };
 
 export type TurnResult = {
@@ -37,6 +39,8 @@ export class EvalSession {
   private readonly io: AdapterIo;
   private readonly sessionID: string;
   private readonly logPath: string | undefined;
+  private readonly model: string | undefined;
+  private readonly cwd: string | undefined;
   private readonly usage = new UsageTracker();
   private readonly abort = new AbortController();
   private eventsDone: Promise<void> | undefined;
@@ -53,9 +57,12 @@ export class EvalSession {
     this.io = options.io;
     this.sessionID = options.sessionID;
     this.logPath = options.logPath;
+    this.model = options.model;
+    this.cwd = options.cwd;
   }
 
   start(): void {
+    this.log({ kind: "adapter_start", sessionID: this.sessionID, model: this.model, cwd: this.cwd, pid: process.pid });
     this.eventsDone = this.consume();
   }
 

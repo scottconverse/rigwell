@@ -133,11 +133,12 @@ describe("adapter process", () => {
     const dir = tempDir();
     const dataDir = join(dir, "data");
     const configOut = join(dir, "config-out.json");
+    const eventLog = join(dir, "events.jsonl");
     const settingsPath = settings(dir, dataDir);
     const cwd = dir;
     const proc = spawnAdapter(
       ["exec", "--input-format", "stream-jsonrpc", "--output-format", "stream-jsonrpc", "--auto", "high", "-m", "request-model", "--cwd", cwd, "--settings", settingsPath],
-      { RIGWELL_FAKE_MODE: "complete", RIGWELL_FAKE_CONFIG_OUT: configOut },
+      { RIGWELL_FAKE_MODE: "complete", RIGWELL_FAKE_CONFIG_OUT: configOut, RIGWELL_OPENCODE_EVENT_LOG: eventLog },
     );
     const reader = lineReader(proc.stdout);
     try {
@@ -167,6 +168,9 @@ describe("adapter process", () => {
       expect(config.providers["test-provider"].settings.baseURL).toBe("http://127.0.0.1:9/v1");
       expect(config.providers["test-provider"].models["test-model"].limit).toEqual({ context: 8192, output: 512 });
       expect(config.providers["test-provider"].models["test-model"].body).toEqual({ max_tokens: 512, reasoning_effort: "medium" });
+      const events = readFileSync(eventLog, "utf8").trim().split(/\r?\n/).map((line) => JSON.parse(line) as Record<string, unknown>);
+      expect(events[0]).toMatchObject({ kind: "adapter_start", sessionID: "ses_fake", model: "test-model" });
+      expect(events.some((event) => event.kind === "usage")).toBe(true);
     } finally {
       await closeTree(proc.pid);
     }

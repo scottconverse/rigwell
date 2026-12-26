@@ -48,6 +48,14 @@ function privateDataDir(arguments_: ExecArguments, configured: string | undefine
   return isAbsolute(configured) ? configured : resolve(dirname(arguments_.settingsPath), configured);
 }
 
+function eventLogPath(dataDir: string): string {
+  const configured = process.env.RIGWELL_OPENCODE_EVENT_LOG;
+  if (!configured) return join(dataDir, "adapter-events.jsonl");
+  const path = isAbsolute(configured) ? configured : resolve(configured);
+  mkdirSync(dirname(path), { recursive: true });
+  return path;
+}
+
 async function closeHost(host: Host | undefined, dataDir: string, keep: boolean): Promise<void> {
   if (host) await Promise.race([host.close(), sleep(5000)]).catch(() => undefined);
   if (!keep) {
@@ -131,7 +139,9 @@ async function main(): Promise<number> {
       client: host.client,
       io,
       sessionID,
-      logPath: join(dataDir, "adapter-events.jsonl"),
+      logPath: eventLogPath(dataDir),
+      model: profile.model,
+      cwd: arguments_.cwd,
     });
     session.start();
     sendResponse(io, firstRequest.id, { sessionId: sessionID });
