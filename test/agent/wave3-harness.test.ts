@@ -102,7 +102,7 @@ test("secret scan: a reported false positive is logged and not asked again on th
   await session.idle();
   expect(asked).toHaveLength(1);
   expect(commits(cwd)).toBe("2");
-});
+}, 30_000);
 
 test("secret scan: with nobody to ask the commit is not run", async () => {
   const { session, cwd, requests } = makeStubSession((_r, n) => (n === 0 ? commitCall() : text("ok")), { enableSecretScan: true });

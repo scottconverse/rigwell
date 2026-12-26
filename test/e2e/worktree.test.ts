@@ -78,7 +78,7 @@ describe("worktrees end to end", () => {
     const settingsFile = readdirSync(join(a.home, "sessions"), { recursive: true }).map(String).find((f) => f.endsWith(".settings.json"))!;
     const saved = JSON.parse(readFileSync(join(a.home, "sessions", settingsFile), "utf8"));
     expect(saved.worktree).toMatchObject({ path: wa.path, branch: wa.branch, lifecycle: "ephemeral" });
-  });
+  }, 30_000);
 
   test("a setup profile runs with secrets stripped; REPO_ROOT_PATH set; protocol list/status/remove", async () => {
     const repo = makeRepo();

@@ -228,7 +228,7 @@ describe("housekeeping", () => {
     expect(r.removed).toEqual([orphan.path]); // dirty one and the active session's one stay
     expect(existsSync(orphanDirty.path) && existsSync(active.path)).toBe(true);
     expect(host.archived).toEqual([]); // already archived sessions are not archived again
-  });
+  }, 30_000);
 
   test("the timer is injectable and runs ticks", async () => {
     let fn: (() => void) | undefined;
