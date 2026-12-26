@@ -59,8 +59,9 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
 
 ## State
 
-- 0.9.0 full root suite: CI runs it for the release commit (1,919 tests in
-  288 files, 26 skipped). Typecheck passed locally.
+- 0.9.0 full root suite in CI: **1,818 passed, 121 skipped, 0 failed** across
+  1,939 tests in 288 files. The Linux test job skips Windows-only tests; the
+  separate `desktop` job passed. Typecheck passed locally.
 - Approved specs now end with a convergence report. A spec handoff or an
   in-place approval adds the `Converge` tool; the report is saved beside the
   spec, persists in session settings, and returns the agent to work when gaps

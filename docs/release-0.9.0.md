@@ -37,7 +37,7 @@ Rigwell **0.9.0** closes the loop on approved specifications. A session that sta
 - `bun run typecheck` passed.
 - Desktop `npx tsc -p .` passed.
 - Affected tests passed: `test/agent/spec-converge.test.ts`, `test/agent/phase5-wiring.test.ts`, `test/e2e/wave3-connection.test.ts`, `test/e2e/worktree.test.ts`, `test/worktree/ops.test.ts`, `test/agent/wave3-harness.test.ts`, and `test/release/version-consistency.test.ts`.
-- Full root suite: CI runs it for the release commit (1,919 tests in 288 files, 26 skipped).
+- Full root suite in CI: 1,818 passed, 121 skipped, 0 failed across 1,939 tests in 288 files. The Linux test job skips Windows-only tests; the separate `desktop` job passed.
 - Site build: 64 documentation pages.
 - Release folder passed `desktop/packaging/check-release.ts`.
 - Signed installers: Windows x64 (Azure Authenticode, every program file and installer plugin), macOS arm64 (signed, Apple-notarized, stapled `.pkg`), Linux x64 (`.AppImage` with `.sig`, and `.deb`), and `SHA256SUMS.txt`.
