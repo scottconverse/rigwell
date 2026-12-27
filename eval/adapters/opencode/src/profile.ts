@@ -196,7 +196,9 @@ export function buildConfig(profile: Profile, effort: string | undefined): OpenC
     permissions: profile.permissions,
     agents: {},
     mcp: {},
-    plugins: [],
+    // The SDK loads these built-ins even with an empty plugin list; remove them so the
+    // reference starts with no skills, matching the candidate's clean profile.
+    plugins: ["-opencode.skill", "-opencode.browser"],
     skills: [],
     instructions: [],
     websearch: false,

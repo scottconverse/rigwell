@@ -47,11 +47,13 @@ so keep it outside Git.
 
 `modelMap` keys are Rigwell model ids and values are the model id the OpenCode
 provider must request. `contextLimit` and `maxOutputTokens` are declared instead
-of discovered, so both harnesses send the same limits. The adapter writes an
-isolated OpenCode config and database under a temporary directory, or under
-`opencode.dataDir` when set. Set `RIGWELL_OPENCODE_EVENT_LOG` to a private path
-outside the repository to keep its JSONL event log; without it the log lives in
-the temporary data directory and is removed with it.
+of discovered, so both harnesses send the same limits. The adapter disables
+OpenCode's builtin skill and browser plugins, so the reference starts with no
+skills. It writes an isolated OpenCode config and database under a temporary
+directory, or under `opencode.dataDir` when set. Set
+`RIGWELL_OPENCODE_EVENT_LOG` to a private path outside the repository to keep
+its JSONL event log; without it the log lives in the temporary data directory
+and is removed with it.
 
 The comparison command is:
 

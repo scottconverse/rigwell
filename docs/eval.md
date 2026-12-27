@@ -113,8 +113,9 @@ path>/eval/adapters/opencode/src/main.ts"]`, `methodPrefix: "opencode."`, and a
 settings file whose `opencode` block declares the provider, base URL,
 `modelMap`, context limit, output limit and optional data directory. The adapter
 declares both limits instead of reading them from the server, so a comparison
-cannot silently use different context windows. See the adapter README for the
-settings shape and protocol mapping.
+cannot silently use different context windows. It also disables OpenCode's
+builtin skill and browser plugins so the reference starts with no skills. See
+the adapter README for the settings shape and protocol mapping.
 
 The adapter emits per-step usage for the main session and an inclusive
 cumulative total that includes subagents, like Rigwell. Neither engine reports
