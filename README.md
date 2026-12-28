@@ -1,6 +1,6 @@
 # Rigwell
 
-Rigwell is a local workbench for coding agents. Use a desktop app, terminal, or headless CLI/ACP interface to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes, and create or auto-fix pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
+Rigwell is a local workbench for coding agents. [A Fork Commons project](https://forkcommons.org/projects/rigwell.html). Use a desktop app, terminal, or headless CLI/ACP interface to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes, and create or auto-fix pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
 
 [Website](https://scottconverse.github.io/rigwell/) · [Windows 0.9.0 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-setup-0.9.0-x64.exe) · [macOS 0.9.0 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/Rigwell-0.9.0-arm64.pkg) · [Linux 0.9.0 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-x86_64.AppImage) · [Linux 0.9.0 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
 
