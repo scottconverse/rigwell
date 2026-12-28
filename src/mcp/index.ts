@@ -19,7 +19,7 @@
 //   - Remote OAuth uses metadata discovery, PKCE and URL-bound credentials (spec 20.3).
 export * from "./types.ts";
 export * from "./config.ts";
-export { McpClient, contentToText, MCP_PROTOCOL_VERSION } from "./client.ts";
+export { McpClient, contentImages, contentToText, MCP_PROTOCOL_VERSION } from "./client.ts";
 export { McpManager, mcpLlmName, mcpBindingName, MAX_DROPS } from "./manager.ts";
 export type { McpManagerOptions } from "./manager.ts";
 export { createConnection, McpRpcError } from "./transport.ts";

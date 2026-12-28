@@ -1,4 +1,8 @@
 // Shared JSON-RPC handler for the fake MCP servers (stdio and HTTP).
+/** A real 1x1 transparent PNG: image blocks are sniffed, so a placeholder header would be dropped as not an image. */
+export const FAKE_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
 export const FAKE_TOOLS = [
   { name: "echo", description: "Echo text back", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
   { name: "add", description: "Add two numbers", inputSchema: { type: "object", properties: { a: { type: "number" }, b: { type: "number" } } } },
@@ -24,7 +28,7 @@ export function handleMcpRequest(msg: any, serverName = "fake"): object | null {
       if (name === "add") return ok({ content: [{ type: "text", text: String(Number(a.a) + Number(a.b)) }] });
       if (name === "fail") return ok({ content: [{ type: "text", text: "it broke" }], isError: true });
       if (name === "mixed") return ok({ content: [
-        { type: "text", text: "line1" }, { type: "image", mimeType: "image/png", data: "AAAA" },
+        { type: "text", text: "line1" }, { type: "image", mimeType: "image/png", data: FAKE_PNG_BASE64 },
         { type: "resource", resource: { uri: "file:///x", text: "inline resource" } },
         { type: "resource_link", uri: "file:///y", name: "y" },
       ] });

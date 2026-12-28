@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { tmpEnv, writeJson } from "../storage/helpers.ts";
 import { startFakeMcpHttp } from "../fakes/fake-mcp-http.ts";
+import { FAKE_PNG_BASE64 } from "../fakes/fake-mcp-core.ts";
 import {
   McpManager, fromInitConfigs, loadMcpConfig, mcpBindingName, mcpLlmName, type McpServerConfig, type McpServerStatusInfo,
 } from "../../src/mcp/index.ts";
@@ -38,7 +39,8 @@ test("stdio: connect, paginated tools, call, content to text, isError", async ()
   const f = await mgr.callTool("a__fail", {});
   expect(f).toMatchObject({ isError: true, text: "it broke" });
   const m = await mgr.callTool("a__mixed", {});
-  expect(m.text).toBe("line1\n[image: image/png, 4 base64 chars]\ninline resource\n[resource: file:///y]");
+  expect(m.text).toBe(`line1\n[image: image/png, ${FAKE_PNG_BASE64.length} base64 chars]\ninline resource\n[resource: file:///y]`);
+  expect(m.images).toEqual([{ type: "image", mediaType: "image/png", data: FAKE_PNG_BASE64 }]);
   await expect(mgr.callTool("a__nope", {})).rejects.toThrow("not available");
 });
 

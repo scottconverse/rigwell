@@ -1,4 +1,6 @@
 // MCP shapes (spec §3.1.5, §3.1.6).
+import type { ImageBlock } from "../core/types.ts";
+
 export type McpTransportType = "stdio" | "http" | "sse";
 export type McpSource = "user" | "project" | "folder" | "runtime" | "session";
 
@@ -83,4 +85,6 @@ export interface McpCallResult {
   isError: boolean;
   /** Raw content blocks as returned by the server. */
   content: unknown[];
+  /** Image blocks the model can see (screenshots from a desktop server). */
+  images: ImageBlock[];
 }

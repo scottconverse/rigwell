@@ -1,4 +1,6 @@
 // One MCP client: initialize, tools/list, tools/call over a Connection.
+import type { ImageBlock } from "../core/types.ts";
+import { MAX_IMAGE_BYTES, sniffImage } from "../core/images.ts";
 import { McpAuthRequired } from "./auth.ts";
 import { createConnection, McpRpcError, type Connection } from "./transport.ts";
 import type { McpCallResult, McpServerConfig, McpToolDef } from "./types.ts";
@@ -26,6 +28,26 @@ export function contentToText(content: unknown, structured?: unknown): string {
   }
   if (!parts.length && structured !== undefined) return JSON.stringify(structured);
   return parts.join("\n");
+}
+
+/**
+ * The image blocks of an MCP result, as ImageBlocks the model can see. A block is kept only when its bytes are a
+ * PNG, JPEG, GIF or WebP the provider accepts and no larger than `limitBytes`; anything else stays text only.
+ */
+export function contentImages(content: unknown, limitBytes = MAX_IMAGE_BYTES): ImageBlock[] {
+  const out: ImageBlock[] = [];
+  for (const b of Array.isArray(content) ? content : []) {
+    if (!b || typeof b !== "object") continue;
+    const blk = b as Record<string, any>;
+    if (blk.type !== "image" || typeof blk.data !== "string" || !blk.data) continue;
+    const bytes = Buffer.from(blk.data, "base64");
+    if (!bytes.length || bytes.length > limitBytes) continue;
+    const mediaType = sniffImage(bytes);
+    if (!mediaType) continue;
+    // Re-encoded from the checked bytes, so the declaration and the payload cannot disagree.
+    out.push({ type: "image", mediaType, data: bytes.toString("base64") });
+  }
+  return out;
 }
 
 export class McpClient {
@@ -71,7 +93,8 @@ export class McpClient {
 
   async callTool(name: string, args: Record<string, unknown>, opts: { timeoutMs?: number; signal?: AbortSignal } = {}): Promise<McpCallResult> {
     const r = await this.conn.request("tools/call", { name, arguments: args }, opts.timeoutMs ?? 300000, opts.signal);
-    return { text: contentToText(r?.content, r?.structuredContent), isError: r?.isError === true, content: r?.content ?? [] };
+    const content = Array.isArray(r?.content) ? r.content : [];
+    return { text: contentToText(content, r?.structuredContent), isError: r?.isError === true, content, images: contentImages(content) };
   }
 
   close(): Promise<void> { return this.conn.close(); }
