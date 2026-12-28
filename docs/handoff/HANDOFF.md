@@ -1,6 +1,6 @@
 # Handoff: Rigwell current state
 
-Updated 2026-12-26. Start here. The previous long handoff is preserved as
+Updated 2026-12-28. Start here. The previous long handoff is preserved as
 [HANDOFF-history.md](HANDOFF-history.md) and is historical, not current.
 
 ## Current release
@@ -74,6 +74,10 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
   `scripts/fetch-deskdive.ts` and documented in
   [desktop control](../desktop-control.md). It provides the desktop MCP tools;
   Rigwell keeps its own planning, model choice, and permission gates.
+- MCP tool results now pass image blocks to models that accept images, capped at
+  5 MiB and checked by their first bytes; models that cannot look at images get
+  a one-line note naming how many were omitted. The Chat Completions adapter
+  still sends tool results as text only.
 - Memory, Missions, ACP, MCP connectors, automations, machines, and the desktop
   app remain as documented in the release notes and user manual.
 
@@ -88,17 +92,35 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
 4. Archiving a Workstream keeps its integration worktree and branch. This is
    documented behavior, not a leak, but cleanup remains a possible follow-up.
 5. `test/cleanup.ts` orphan cleanup may be broader than needed.
+6. The OpenCode versus Rigwell comparison is paused with no trials run. The
+   adapter is merged. Restart steps and file hashes are in
+   `C:\rigwell-eval-private\RESTART.md`. Neither engine reports per-subagent
+   request counts; a report must say so.
+7. The DeskDive pin is unchanged at `v0.2.0-rigwell.2`. v0.5.2 is tested and
+   recommended; the pin change waits on the owner.
 
 ## DeskDive status
 
 - Pin: `v0.2.0-rigwell.2` from `scottconverse/DeskDive`, with three platform
-  SHA-256 values in `scripts/fetch-deskdive.ts`.
-- Upstream `lymvista/DeskDive` is at v0.3.0. PRs #37, #38, #40, #42, and #71
-  remain open and unmerged. The maintainer paused `main` for v0.4.0
-  cross-platform verification and said no rebase is needed now.
+  SHA-256 values in `scripts/fetch-deskdive.ts`. This is still the shipped pin.
+- Upstream `lymvista/DeskDive` released v0.5.2 on 2026-12-26. Our PRs #37, #38,
+  #40 and #42 are closed; the maintainer shipped equivalent changes in his own
+  commits, with co-author credit on some. He also landed an active-monitor
+  scoping change, but the v0.5.2 default MCP capture still covers the whole
+  virtual desktop.
+- v0.5.2 tested over MCP on this box: acts execute in 127 to 157 ms with no
+  approval step, observe returns JPEG only, and real user input pauses the
+  session until a human clicks Resume in the local HUD. The pause is the
+  safety behavior (it also releases held keys), not an approval gate; MCP
+  cannot resume it, and no setting disables it.
+- v0.5.2 is unsigned. It carries the capture teardown fix and the DWM-cloaked
+  false-positive fix. It ships Apache-2.0 with MIT notices for Freefall and
+  OpenSky code.
+- Recommendation: pin v0.5.2, sign its Windows binary ourselves, and handle
+  monitor selection and the paused message in Rigwell. No fork is needed. The
+  pin change is pending the owner's decision.
 - Do not push or comment on `lymvista/DeskDive`. Work on
   `scottconverse/DeskDive` is allowed. Do not merge upstream PRs.
-- Evaluate moving the pin only after the five PRs land. Do not swap engines.
 
 ## OpenSky decision
 
@@ -111,6 +133,14 @@ permission boundary and duplicate its model routing.
 Keep DeskDive. Borrow ideas only: a deterministic local fast path for safe
 commands, live voice with spoken approvals on top of the existing dictation,
 and numbered on-screen controls with local review.
+
+## Freefall decision
+
+Freefall is not a drop-in engine either. Its MCP server is a task API over its
+own agent brain, the Windows preview hangs until issue #1510, and the current
+build is macOS 14+ on Apple silicon only. Keep DeskDive and borrow Freefall's
+safety UX: an effect taxonomy, a planner and decider split, and a password
+blackout. A macOS-only spike is possible later; revisit Windows after #1510.
 
 ## Release and signing
 
