@@ -1,14 +1,15 @@
-// WebSearch: web search tool with configurable providers (Tavily, Brave, Serper) and zero-key DuckDuckGo fallback.
+// WebSearch: web search tool with configurable providers (Tavily, Brave, Serper, SearXNG) and zero-key DuckDuckGo fallback.
 import type { Tool } from "../core/types.ts";
 import { loadSettings } from "../storage/settings.ts";
 import { fail, intArg, strArg } from "./util.ts";
 
-export type WebSearchProvider = "tavily" | "brave" | "serper" | "duckduckgo";
+export type WebSearchProvider = "tavily" | "brave" | "serper" | "duckduckgo" | "searxng";
 
 export interface WebSearchConfig {
   provider?: WebSearchProvider;
   apiKey?: string;
   timeoutMs?: number;
+  baseUrl?: string;
 }
 
 export interface WebSearchResult {
@@ -90,7 +91,7 @@ export function filterResultsByDomain(
 function resolveProviderConfig(
   cwd: string,
   override?: WebSearchConfig,
-): { provider: WebSearchProvider; apiKey?: string; timeoutMs: number } {
+): { provider: WebSearchProvider; apiKey?: string; baseUrl?: string; timeoutMs: number } {
   let settingsCfg: WebSearchConfig | undefined;
   try {
     const raw = loadSettings({ cwd }).settings.webSearch;
@@ -101,10 +102,12 @@ function resolveProviderConfig(
     // Ignore settings load failures; fall back to env/override.
   }
 
+  const rawBaseUrl = override?.baseUrl ?? settingsCfg?.baseUrl;
   const merged: WebSearchConfig = {
     provider: override?.provider ?? settingsCfg?.provider,
     apiKey: override?.apiKey ?? settingsCfg?.apiKey,
     timeoutMs: override?.timeoutMs ?? settingsCfg?.timeoutMs,
+    baseUrl: typeof rawBaseUrl === "string" && rawBaseUrl.trim() ? rawBaseUrl.trim() : undefined,
   };
   const timeoutMs =
     typeof merged.timeoutMs === "number" && Number.isFinite(merged.timeoutMs) && merged.timeoutMs > 0
@@ -120,12 +123,21 @@ function resolveProviderConfig(
           : merged.provider === "serper"
             ? process.env.SERPER_API_KEY
             : undefined;
-    return { provider: merged.provider, apiKey: merged.apiKey || envKey || undefined, timeoutMs };
+    const envBaseUrl = merged.provider === "searxng" ? process.env.SEARXNG_BASE_URL?.trim() || undefined : undefined;
+    return {
+      provider: merged.provider,
+      apiKey: merged.apiKey || envKey || undefined,
+      baseUrl: merged.provider === "searxng" ? merged.baseUrl || envBaseUrl : undefined,
+      timeoutMs,
+    };
   }
 
   if (process.env.TAVILY_API_KEY) return { provider: "tavily", apiKey: process.env.TAVILY_API_KEY, timeoutMs };
   if (process.env.BRAVE_API_KEY) return { provider: "brave", apiKey: process.env.BRAVE_API_KEY, timeoutMs };
   if (process.env.SERPER_API_KEY) return { provider: "serper", apiKey: process.env.SERPER_API_KEY, timeoutMs };
+  if (process.env.SEARXNG_BASE_URL?.trim()) {
+    return { provider: "searxng", baseUrl: process.env.SEARXNG_BASE_URL.trim(), timeoutMs };
+  }
   return { provider: "duckduckgo", timeoutMs };
 }
 
@@ -223,6 +235,54 @@ async function searchSerper(
       url: r.link!.trim(),
       snippet: (r.snippet ?? "").trim(),
     }));
+}
+
+interface SearxngResponse {
+  results?: Array<{ title?: string; url?: string; content?: string }>;
+  unresponsive_engines?: unknown;
+}
+
+async function searchSearxng(
+  fetchImpl: typeof fetch,
+  baseUrl: string,
+  query: string,
+  apiKey: string | undefined,
+  signal: AbortSignal,
+): Promise<WebSearchResult[]> {
+  const endpoint = new URL(`${baseUrl.trim().replace(/\/+$/, "")}/search`);
+  endpoint.searchParams.set("q", query);
+  endpoint.searchParams.set("format", "json");
+
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "user-agent": "Mozilla/5.0 (compatible; rigwell-search/0.1)",
+  };
+  if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+
+  const res = await fetchImpl(endpoint.toString(), { method: "GET", headers, signal });
+  if (!res.ok) throw new Error(`SearXNG returned HTTP ${res.status}`);
+  const text = await res.text();
+  let json: SearxngResponse;
+  try {
+    json = JSON.parse(text) as SearxngResponse;
+  } catch {
+    throw new Error("SearXNG returned a non-JSON response (check baseUrl and JSON format support)");
+  }
+  const results = (Array.isArray(json.results) ? json.results : [])
+    .filter((r) => typeof r.url === "string" && r.url.trim().length > 0)
+    .map((r) => ({
+      title: (r.title ?? r.url ?? "").trim(),
+      url: r.url!.trim(),
+      snippet: (r.content ?? "").trim(),
+    }));
+  if (results.length === 0 && Array.isArray(json.unresponsive_engines)) {
+    const down = json.unresponsive_engines
+      .filter((entry): entry is [string, string] => Array.isArray(entry) && entry.length >= 2)
+      .map(([engine, reason]) => `${engine}: ${reason}`)
+      .join(", ");
+    if (down) throw new Error(`SearXNG engines unavailable (${down})`);
+  }
+  return results;
 }
 
 function unwrapDdgUrl(rawHref: string): string {
@@ -361,7 +421,7 @@ export const WEB_SEARCH_DESC =
   "- query: search query text.\n" +
   `- maxResults: number of results to return (default ${WEB_SEARCH_DEFAULT_RESULTS}, max ${WEB_SEARCH_MAX_RESULTS}).\n` +
   "- allowedDomains / blockedDomains: optional domain filters.\n" +
-  "- Uses configured provider (tavily, brave, serper) when an API key is set, otherwise DuckDuckGo.\n" +
+  "- Uses configured provider (tavily, brave, serper, searxng) when set, otherwise DuckDuckGo.\n" +
   "- Read-only network search; asks for approval at autonomy off.";
 
 export function createWebSearchTool(opts?: { fetchImpl?: typeof fetch; config?: WebSearchConfig }): Tool {
@@ -406,8 +466,11 @@ export function createWebSearchTool(opts?: { fetchImpl?: typeof fetch; config?: 
       const blockedDomains = stringArrayArg(input, "blockedDomains");
       if (blockedDomains === null) return fail("blockedDomains must be an array of strings.");
 
-      const { provider, apiKey, timeoutMs } = resolveProviderConfig(ctx.cwd, opts?.config);
-      if (provider !== "duckduckgo" && !apiKey) {
+      const { provider, apiKey, baseUrl, timeoutMs } = resolveProviderConfig(ctx.cwd, opts?.config);
+      if (provider === "searxng" && !baseUrl) {
+        return fail('WebSearch provider "searxng" requires a baseUrl (set webSearch.baseUrl or SEARXNG_BASE_URL).');
+      }
+      if (provider !== "duckduckgo" && provider !== "searxng" && !apiKey) {
         return fail(`WebSearch provider "${provider}" requires an API key.`);
       }
 
@@ -435,6 +498,9 @@ export function createWebSearchTool(opts?: { fetchImpl?: typeof fetch; config?: 
             break;
           case "duckduckgo":
             rawResults = await searchDuckDuckGo(fetchImpl, query, ac.signal);
+            break;
+          case "searxng":
+            rawResults = await searchSearxng(fetchImpl, baseUrl!, query, apiKey, ac.signal);
             break;
         }
 

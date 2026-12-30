@@ -8,12 +8,14 @@ const savedEnv = {
   TAVILY_API_KEY: process.env.TAVILY_API_KEY,
   BRAVE_API_KEY: process.env.BRAVE_API_KEY,
   SERPER_API_KEY: process.env.SERPER_API_KEY,
+  SEARXNG_BASE_URL: process.env.SEARXNG_BASE_URL,
 };
 
 function clearSearchEnv() {
   delete process.env.TAVILY_API_KEY;
   delete process.env.BRAVE_API_KEY;
   delete process.env.SERPER_API_KEY;
+  delete process.env.SEARXNG_BASE_URL;
 }
 
 afterEach(() => {
@@ -123,6 +125,97 @@ describe("WebSearch", () => {
       url: "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API",
       snippet: "Fetch API docs",
     });
+  });
+
+  test("searxng provider sends GET to the configured baseUrl and parses JSON results", async () => {
+    clearSearchEnv();
+    process.env.SEARXNG_BASE_URL = "http://env-searx.example:8888";
+    let seenUrl = "";
+    let seenMethod = "";
+    let seenAuth = "";
+    const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seenUrl = String(input);
+      seenMethod = init?.method ?? "";
+      seenAuth = new Headers(init?.headers).get("authorization") ?? "";
+      return new Response(
+        JSON.stringify({
+          results: [
+            { title: "Rigwell", url: "https://github.com/scottconverse/rigwell", content: "Agent harness" },
+            { title: "No URL", url: " ", content: "filtered out" },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const tool = createWebSearchTool({
+      fetchImpl: mockFetch,
+      config: { provider: "searxng", baseUrl: "http://127.0.0.1:8888/", apiKey: "searx-secret" },
+    });
+    const res = await tool.run({ query: "rigwell agent" }, makeCtx(tmpDir()));
+    expect(res.isError).toBeFalsy();
+    const parsed = new URL(seenUrl);
+    expect(parsed.origin).toBe("http://127.0.0.1:8888");
+    expect(parsed.pathname).toBe("/search");
+    expect(parsed.searchParams.get("q")).toBe("rigwell agent");
+    expect(parsed.searchParams.get("format")).toBe("json");
+    expect(seenMethod).toBe("GET");
+    expect(seenAuth).toBe("Bearer searx-secret");
+    const data = res.data as WebSearchPayload;
+    expect(data.provider).toBe("searxng");
+    expect(data.results).toEqual([
+      { title: "Rigwell", url: "https://github.com/scottconverse/rigwell", snippet: "Agent harness" },
+    ]);
+    expect(res.content).toContain("via searxng");
+  });
+
+  test("searxng is auto-selected from SEARXNG_BASE_URL without an API key", async () => {
+    clearSearchEnv();
+    process.env.SEARXNG_BASE_URL = "http://searx.local:8888";
+    let seenUrl = "";
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      seenUrl = String(input);
+      return new Response(
+        JSON.stringify({ results: [{ title: "Example", url: "https://example.com", content: "An example" }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const tool = createWebSearchTool({ fetchImpl: mockFetch });
+    const res = await tool.run({ query: "example" }, makeCtx(tmpDir()));
+    expect(res.isError).toBeFalsy();
+    expect(new URL(seenUrl).origin).toBe("http://searx.local:8888");
+    const data = res.data as WebSearchPayload;
+    expect(data.provider).toBe("searxng");
+    expect(data.results[0]?.url).toBe("https://example.com");
+  });
+
+  test("searxng reports missing baseUrl, HTTP errors, and non-JSON responses", async () => {
+    clearSearchEnv();
+    const missing = createWebSearchTool({
+      fetchImpl: (async () => new Response("", { status: 500 })) as unknown as typeof fetch,
+      config: { provider: "searxng" },
+    });
+    const missingRes = await missing.run({ query: "test" }, makeCtx(tmpDir()));
+    expect(missingRes.isError).toBe(true);
+    expect(missingRes.content).toContain("baseUrl");
+
+    const failing = createWebSearchTool({
+      fetchImpl: (async () => new Response("engine exploded", { status: 500 })) as unknown as typeof fetch,
+      config: { provider: "searxng", baseUrl: "http://127.0.0.1:8888" },
+    });
+    const failed = await failing.run({ query: "test" }, makeCtx(tmpDir()));
+    expect(failed.isError).toBe(true);
+    expect(failed.content).toContain("HTTP 500");
+
+    const loginPage = createWebSearchTool({
+      fetchImpl: (async () =>
+        new Response("<html>login</html>", { status: 200, headers: { "content-type": "text/html" } })) as unknown as typeof fetch,
+      config: { provider: "searxng", baseUrl: "http://127.0.0.1:8888" },
+    });
+    const nonJson = await loginPage.run({ query: "test" }, makeCtx(tmpDir()));
+    expect(nonJson.isError).toBe(true);
+    expect(nonJson.content).toContain("non-JSON");
   });
 
   test("duckduckgo fallback parses HTML results and unwraps uddg redirect URLs", async () => {

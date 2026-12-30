@@ -78,6 +78,14 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
   5 MiB and checked by their first bytes; models that cannot look at images get
   a one-line note naming how many were omitted. The Chat Completions adapter
   still sends tool results as text only.
+- `WebSearch` accepts an optional `searxng` provider. Set `webSearch.provider`
+  to `"searxng"` and `webSearch.baseUrl` (or `SEARXNG_BASE_URL`) to query a
+  SearXNG instance with JSON output; `webSearch.apiKey` is optional and sent as
+  a Bearer token. DuckDuckGo remains the default, and keyed providers still take
+  auto-selection priority. A local Windows test build using the co-op Seznam
+  and MWMBL config lives outside the repo at
+  `C:\Users\scott\Desktop\Code\searxng-local` (127.0.0.1:8888, start with
+  `start-searxng.ps1`). It is a local test build, not a deployment.
 - Memory, Missions, ACP, MCP connectors, automations, machines, and the desktop
   app remain as documented in the release notes and user manual.
 
