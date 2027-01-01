@@ -4,7 +4,7 @@ import { pickerSections, type ModelRow } from "../lib/models.ts";
 import { ICONS24, NavIcon } from "./NavIcon.tsx";
 import { useDismiss, useMenuSide } from "./ComposerControls.tsx";
 
-export function ModelPicker({ models, value, autoAvailable, pinned, onPick }: { models: ModelRow[]; value?: string; autoAvailable?: boolean; pinned?: string[]; onPick(id: string): void }) {
+export function ModelPicker({ models, value, autoAvailable, pinned, onPick, onOpen }: { models: ModelRow[]; value?: string; autoAvailable?: boolean; pinned?: string[]; onPick(id: string): void; onOpen?(): void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -16,7 +16,7 @@ export function ModelPicker({ models, value, autoAvailable, pinned, onPick }: { 
   const current = value === "auto" ? "Auto" : models.find((m) => m.id === value)?.displayName ?? value ?? "Choose";
   return (
     <div className="chip-wrap" ref={wrap}>
-      <button type="button" className={`chip control model-chip${open ? " open" : ""}`} onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} aria-label={`Model: ${current}`} title={`Model: ${current}`}>
+      <button type="button" className={`chip control model-chip${open ? " open" : ""}`} onClick={() => { const next = !open; if (next) onOpen?.(); setOpen(next); }} aria-haspopup="listbox" aria-expanded={open} aria-label={`Model: ${current}`} title={`Model: ${current}`}>
         <NavIcon d={ICONS24.model} grid={24} size={14} />
         <span className="chip-value">{current}</span>
         <span className="chevron"><NavIcon d={ICONS24.chevronDown} grid={24} size={12} /></span>
@@ -30,7 +30,8 @@ export function ModelPicker({ models, value, autoAvailable, pinned, onPick }: { 
               {s.title && <div className="menu-group">{s.title}</div>}
               {s.models.map((m) => (
                 <button key={m.id} role="option" aria-selected={m.id === value} disabled={m.unavailable} className={`menu-item ${m.unavailable ? "greyed" : ""}`}
-                  onClick={() => { onPick(m.id); setOpen(false); }}>{m.displayName ?? m.id}</button>
+                  title={m.unavailable ? m.disabledReason ?? "Unavailable: no longer in the configured model list" : undefined}
+                  onClick={() => { onPick(m.id); setOpen(false); }}>{m.displayName ?? m.id}{m.unavailable ? <span className="muted small"> (unavailable)</span> : null}</button>
               ))}
             </div>
           ))}

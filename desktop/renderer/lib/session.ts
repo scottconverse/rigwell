@@ -1,6 +1,6 @@
 // One session view: a daemon connection, the transcript, pending prompts and side-chat entries.
 import { DaemonConn, RpcFailure, bridge } from "./rpc.ts";
-import { normalizeModel } from "./models.ts";
+import { AUTO, normalizeModel, type ModelRow } from "./models.ts";
 import { actionCall } from "./sessions.ts";
 import { fromMessages, reduce, stampNew, type Item } from "./transcript.ts";
 import { nextHandoff, type HandoffState } from "./handoff.ts";
@@ -51,7 +51,7 @@ export interface SessionState {
   /** llama-server prompt reading, 0-100; shown in the working status line. */
   promptProgress?: number;
   settings: { modelId?: string; reasoningEffort?: string; interactionMode?: string; autonomyLevel?: string; tags?: { name: string }[] };
-  models: { id: string; displayName?: string; provider?: string }[];
+  models: ModelRow[];
   tokens: { input: number; output: number };
   prompts: Prompt[];
   sideChat: SideEntry[];
@@ -64,6 +64,12 @@ export interface SessionState {
 const empty = (cwd: string): SessionState => ({
   phase: "connecting", cwd, title: "New Session", items: [], queued: [], working: "idle", settings: {}, models: [], tokens: { input: 0, output: 0 }, prompts: [], sideChat: [], sideWrites: false, pinned: false, archived: false,
 });
+
+/** Keeps a selected model visible as disabled when it disappeared from the refreshed list, so the picker can explain it. */
+function withUnavailableCurrent(rows: ModelRow[], current?: string): ModelRow[] {
+  if (!rows.length || !current || current === AUTO || rows.some((m) => m.id === current)) return rows;
+  return [...rows, { id: current, displayName: current, unavailable: true, disabledReason: "No longer configured" }];
+}
 
 export type CreateOptions = {
   machine?: string;
@@ -87,6 +93,7 @@ export class SessionController extends Store<SessionState> {
   /** The text this view showed for a message, with its attachment names. */
   private shownText = new Map<string, string>();
   private serverQueued: ServerQueuedMessage[] = [];
+  private modelsRefresh?: Promise<void>;
 
   constructor(cwd: string) { super(empty(cwd)); }
 
@@ -125,7 +132,7 @@ export class SessionController extends Store<SessionState> {
         this.set({ phase: this.state.phase === "error" ? "error" : "disconnected", working: "idle", queued: [] });
       };
       const r = await init(conn);
-      const models = (r.availableModels ?? []).map(normalizeModel);
+      const models = withUnavailableCurrent((r.availableModels ?? []).map(normalizeModel), r.settings?.modelId);
       const items = fromMessages(r.session?.messages ?? [], r.messageTimes);
       this.serverQueued = r.queuedMessages ?? [];
       this.set({
@@ -183,7 +190,13 @@ export class SessionController extends Store<SessionState> {
         break;
       case "llm_retry": if (this.state.promptProgress !== undefined) this.set({ promptProgress: undefined }); break;
       case "agent_working_state_changed": this.set({ working: n.newState, ...(n.newState === "idle" ? { promptProgress: undefined } : {}) }); return;
-      case "settings_updated": this.set({ settings: n.settings ?? {} }); return;
+      case "settings_updated": {
+        const settings = n.settings ?? {};
+        this.set({ settings });
+        const id = settings.modelId;
+        if (id && id !== AUTO && !this.state.models.some((m) => m.id === id)) void this.refreshModels();
+        return;
+      }
       case "session_title_updated": if (typeof n.title === "string" && n.title) this.set({ title: n.title }); return;
       case "session_token_usage_changed": this.set({ tokens: { input: n.tokenUsage?.inputTokens ?? 0, output: n.tokenUsage?.outputTokens ?? 0 } }); return;
       case "permission_resolved": this.set({ prompts: this.state.prompts.filter((x) => x.requestId !== n.requestId) }); return;
@@ -285,6 +298,20 @@ export class SessionController extends Store<SessionState> {
   }
   interrupt() { void this.conn?.request("interrupt_session").catch(() => {}); }
   async updateSettings(patch: Record<string, unknown>) { await this.conn?.request("update_session_settings", patch); }
+
+  /** Re-reads available models, including disabled custom models with their reason, and marks a removed selection unavailable. */
+  refreshModels(): Promise<void> {
+    if (this.modelsRefresh) return this.modelsRefresh;
+    this.modelsRefresh = (async () => {
+      if (!this.conn || this.state.phase !== "ready") return;
+      try {
+        const r = await this.request<{ models?: any[] }>("list_models", { includeDisabled: true });
+        const rows: ModelRow[] = withUnavailableCurrent((r.models ?? []).map(normalizeModel), this.state.settings.modelId);
+        this.set({ models: rows });
+      } catch { /* keep the last known model list */ }
+    })().finally(() => { this.modelsRefresh = undefined; });
+    return this.modelsRefresh;
+  }
 
   /** Edit: takes a waiting message off the list; its text goes back to the message box. */
   async removeQueued(messageId: string): Promise<{ text: string; hasAttachments: boolean }> {

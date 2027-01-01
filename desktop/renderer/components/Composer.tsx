@@ -52,6 +52,8 @@ export function Composer(props: {
   onChange(patch: ComposerSettings): void;
   onSend(text: string, attachments?: Attachment[], placement?: QueuePlacement): void;
   onStop(): void;
+  /** Called when the model picker opens; lets the view refresh removed/changed models first. */
+  onModelPickerOpen?(): void;
   /** Messages that wait for the agent, shown above the input. */
   queued?: QueuedMessage[];
   extra?: React.ReactNode;
@@ -260,7 +262,7 @@ export function Composer(props: {
         onChange={(e) => { if (e.target.files?.length) void attach(e.target.files); e.target.value = ""; }} />
       <div className="chips composer-bar">
         <div className="tool-group model-group">
-          <ModelPicker models={props.models} value={s.modelId} autoAvailable={props.autoAvailable} pinned={props.pinnedModels} onPick={(id) => props.onChange({ modelId: id })} />
+          <ModelPicker models={props.models} value={s.modelId} autoAvailable={props.autoAvailable} pinned={props.pinnedModels} onPick={(id) => props.onChange({ modelId: id })} onOpen={props.onModelPickerOpen} />
           <MenuChip icon="reasoning" label="Reasoning" value={capitalize(s.reasoningEffort ?? "high")} title={`Reasoning: ${REASONING_TIPS[s.reasoningEffort ?? "high"]}. Ctrl+Alt+R changes it.`}
             open={menu === "reasoning"} onOpen={(open) => setMenu(open ? "reasoning" : null)}>
             {REASONING.map((r) => (

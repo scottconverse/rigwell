@@ -117,6 +117,16 @@ const { pw, reason } = chromiumStatus("composer footer headless acceptance");
       const overlapY = Math.min(a.b, b.b) - Math.max(a.t, b.t);
       expect(overlapX > 1 && overlapY > 1).toBe(false);
     }
+
+    // Opening the picker asks for a fresh model list, and a disabled entry explains why it cannot be picked.
+    await page.goto(`http://127.0.0.1:${web.port}/?state=unavailable`);
+    await page.getByRole("button", { name: "Model: Auto", exact: true }).click();
+    const broken = page.getByRole("option", { name: /Fake Broken/ });
+    await broken.waitFor();
+    expect(await broken.isDisabled()).toBe(true);
+    expect(await broken.getAttribute("title")).toBe("command is missing");
+    expect(await broken.textContent()).toContain("(unavailable)");
+    expect(await page.locator("#opened").textContent()).toBe("1");
   } finally {
     await browser?.close();
     web?.stop(true);

@@ -187,8 +187,8 @@ export interface SessionDeps {
   persistence: SessionPersistence;
   shell: string;
   retryBaseDelayMs?: number;
-  /** Explicit user/managed pool, never discovered from available provider credentials. */
-  fallbackModels?: string[];
+  /** Explicit user/managed pool, never discovered from available provider credentials. A getter is read live so settings edits apply without restarting the session. */
+  fallbackModels?: string[] | (() => string[]);
   /** Models (ids or API names) that run script_only; every other model runs direct_only (spec §4.1). */
   scriptToolModels?: string[];
   /** Per-session override from initialize_session. */
@@ -1107,7 +1107,7 @@ export class Session {
     let release: (() => void) | undefined;
     let admitted = false;
     try {
-      const spend = assertSpend(this.activeModelId() === AUTO_MODEL_ID || this.deps.fallbackModels?.length ? undefined : this.activeModelId());
+      const spend = assertSpend(this.activeModelId() === AUTO_MODEL_ID || this.fallbackIds().length ? undefined : this.activeModelId());
       release = await this.deps.beforeTurn?.(admission.signal);
       if (!admission.signal.aborted) await this.claimSyncOwnership();
       if (!admission.signal.aborted) { admitted = true; await this.warnSpend(spend, this.activeModelId()); await this.runAdmittedTurn(text, turnId, visibility, entry); }
@@ -1412,10 +1412,16 @@ export class Session {
   private currentModel(): ModelConfig | undefined {
     if (this.requestModel) return this.requestModel;
     const id = this.activeModelId();
+    const fallbacks = this.resolvedFallbackModels();
     if (id === AUTO_MODEL_ID && this.deps.router) {
-      return this.deps.resolveModel(this.routed?.modelId ?? this.deps.router.candidates[0]?.model ?? "");
+      for (const mid of [this.routed?.modelId, ...this.deps.router.candidates.map((c) => c.model)]) {
+        if (!mid) continue;
+        const model = this.deps.resolveModel(mid);
+        if (model) return model;
+      }
+      return fallbacks[0];
     }
-    return this.deps.resolveModel(id);
+    return this.deps.resolveModel(id) ?? fallbacks[0];
   }
 
   /** The user-facing stop notice and the transcript text for the next turn (spec prompts.md section 7). */
@@ -1444,11 +1450,35 @@ export class Session {
   }
   private spendAdapter(model: ModelConfig): ModelAdapter { assertSpend(model.id); return this.deps.createAdapter(model); }
 
+  private fallbackIds(): string[] {
+    const configured = this.deps.fallbackModels;
+    if (!configured) return [];
+    return typeof configured === "function" ? configured() : configured;
+  }
+
+  /** Configured fallback profiles that still resolve in the current model list, in pool order. */
+  private resolvedFallbackModels(): ModelConfig[] {
+    const out: ModelConfig[] = [];
+    for (const id of this.fallbackIds()) {
+      const model = this.deps.resolveModel(id);
+      if (model && !out.some((m) => m.id === model.id)) out.push(model);
+    }
+    return out;
+  }
+
+  private async noteUnavailableModel(id: string, replacement: ModelConfig) {
+    const key = `${id}->${replacement.id}`;
+    if (this.unavailableModelNoted.has(key)) return;
+    this.unavailableModelNoted.add(key);
+    await this.userNote(`Model ${id} is no longer available; using ${replacement.id} instead. Update the model in settings or the model picker.`);
+  }
+  private readonly unavailableModelNoted = new Set<string>();
+
   private async chooseModels(signal: AbortSignal): Promise<{ primary: ModelConfig; fallbacks: ModelConfig[] }> {
     const id = this.activeModelId();
     if (id === AUTO_MODEL_ID && this.deps.router) {
       const self = this;
-      const choice = await route(this.deps.router, this.messages, {
+      let choice = await route(this.deps.router, this.messages, {
         resolveModel: this.deps.resolveModel,
         stream: async function* (m, r) {
           for await (const event of self.deps.streamWithRetry(self.spendAdapter(m), r, { strategy: "no_retry" })) {
@@ -1457,22 +1487,42 @@ export class Session {
           }
         },
       }, signal);
-      const primary = this.deps.resolveModel(choice.modelId);
+      // Removed models can linger in router config or fallback lists; route to the first candidate or pool entry that still resolves.
+      const candidateIds = [choice.modelId, ...choice.fallbacks, ...this.deps.router.candidates.map((c) => c.model)];
+      const seen = new Set<string>();
+      const resolved: ModelConfig[] = [];
+      for (const mid of [...candidateIds, ...this.fallbackIds()]) {
+        const model = this.deps.resolveModel(mid);
+        if (model && !seen.has(model.id)) { seen.add(model.id); resolved.push(model); }
+      }
+      const primary = resolved[0];
       if (!primary) throw new ModelError("rejected", `Auto routing picked an unknown model: ${choice.modelId}`);
+      if (primary.id !== choice.modelId) {
+        this.deps.log?.(`[router] ${choice.modelId} is unavailable; using ${primary.id}`);
+        choice = { ...choice, modelId: primary.id, reason: "fallback" };
+      }
       const changed = this.routed?.modelId !== choice.modelId;
       this.routed = choice;
-      this.deps.log?.(`[router] ${choice.modelId} (${choice.reason}); scores ${JSON.stringify(choice.scores)}; fallbacks ${choice.fallbacks.join(", ") || "none"}`);
+      const fallbacks = resolved.slice(1);
+      this.deps.log?.(`[router] ${choice.modelId} (${choice.reason}); scores ${JSON.stringify(choice.scores)}; fallbacks ${fallbacks.map((m) => m.id).join(", ") || "none"}`);
       if (changed) { this.notify({ type: "settings_updated", settings: this.settingsSnapshot() }); void this.persistSettings(); }
-      return { primary, fallbacks: choice.fallbacks.map((f) => this.deps.resolveModel(f)).filter((m): m is ModelConfig => !!m) };
+      return { primary, fallbacks };
     }
     const model = this.deps.resolveModel(id);
-    if (!model) throw new ModelError("rejected", `Unknown model: ${id}`);
-    return { primary: model, fallbacks: [] };
+    if (model) return { primary: model, fallbacks: [] };
+    const fallbacks = this.resolvedFallbackModels();
+    if (fallbacks[0]) {
+      const primary = fallbacks[0];
+      this.deps.log?.(`[fallback] Session model ${id} is unavailable; using configured fallback ${primary.id}`);
+      await this.noteUnavailableModel(id, primary);
+      return { primary, fallbacks: fallbacks.slice(1) };
+    }
+    throw new ModelError("rejected", `Unknown model: ${id}`);
   }
 
   private fallbackOrder(models: ModelConfig[]): ModelConfig[] {
     const order = [...models];
-    for (const id of this.deps.fallbackModels ?? []) {
+    for (const id of this.fallbackIds()) {
       const model = this.deps.resolveModel(id);
       if (model && !order.some((m) => m.id === model.id)) order.push(model);
       else if (!model) this.deps.log?.(`[fallback] Skipping unavailable or policy-blocked profile ${id}`);

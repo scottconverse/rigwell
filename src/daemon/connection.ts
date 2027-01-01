@@ -120,6 +120,8 @@ const limitsFor = (s: Record<string, unknown>) => (processLimits ??= new TaskLim
 
 export function createConnection(write: (line: string) => void, opts: ConnectionOptions) {
   let runtimeSettingsPath = opts.runtimeSettingsPath;
+  /** Folder whose settings own this session's model list (the project root, even when the session runs in a worktree). */
+  let rootSettingsCwd: string | undefined;
   const fleet = async () => new (await import("../machines/fleet.ts")).MachineFleet({ ...opts.fleetOptions, connect: opts.connectMachine ?? opts.fleetOptions?.connect });
   let session: Session | undefined;
   let files: SessionFiles | undefined;
@@ -242,6 +244,22 @@ export function createConnection(write: (line: string) => void, opts: Connection
 
   const modelOk = (env: ReturnType<typeof environment>, id: string) => !!findModel(env.models, id) || (id === AUTO_MODEL_ID && !!routerOf(env));
 
+  function configuredFallbackIds(): string[] {
+    try { return parseFallbackModels(loadSettings({ cwd: rigwellHome(), trusted: false }).settings.fallbackModels); }
+    catch (e) { opts.log?.(`[models] Invalid fallbackModels: ${String((e as Error).message ?? e)}`); return []; }
+  }
+
+  /** Re-read the model list for an open session; undefined means settings could not be read, so keep the captured list. */
+  function refreshModels(rootCwd: string, trusted: boolean): ModelConfig[] | undefined {
+    try { return selectModels(loadSettings({ cwd: rootCwd, runtimeSettingsPath, trusted }).settings); }
+    catch (e) { opts.log?.(`[models] Could not reload settings: ${String((e as Error).message ?? e)}`); return undefined; }
+  }
+
+  function pickAvailableModel(env: ReturnType<typeof environment>): string | undefined {
+    for (const id of configuredFallbackIds()) if (modelOk(env, id)) return id;
+    return env.models[0]?.id;
+  }
+
   function persistenceFor(f: SessionFiles) {
     return {
       appendMessage: async (msg: Message, parent: string | null) => { await appendMessage(f, msg, parent); if (opts.notifyUserMessages && msg.role === "user" && msg.visibility !== "llm_only") notify({ type: "create_message", message: msg }); },
@@ -254,7 +272,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
     };
   }
 
-  function build(id: string, cwd: string, settings: SessionSettings, p: Record<string, unknown>, env: ReturnType<typeof environment>, override: ToolExecutionMode | undefined, restored?: { previousSessionId?: string; callingSessionId?: string; allowSubagentsInScripts?: boolean; messages?: Message[]; tokenUsage?: any; deferred?: { loaded: string[]; announced: string[] }; archived?: Message[]; anchor?: string; todos?: any; title?: { value: string; manual: boolean }; specContext?: { title: string; path?: string } }) {
+  function build(id: string, cwd: string, settings: SessionSettings, p: Record<string, unknown>, env: ReturnType<typeof environment>, override: ToolExecutionMode | undefined, modelRootCwd: string, restored?: { previousSessionId?: string; callingSessionId?: string; allowSubagentsInScripts?: boolean; messages?: Message[]; tokenUsage?: any; deferred?: { loaded: string[]; announced: string[] }; archived?: Message[]; anchor?: string; todos?: any; title?: { value: string; manual: boolean }; specContext?: { title: string; path?: string } }) {
     // An org autonomy ceiling below high also rules out skip-permissions (it is the highest level of all).
     const ownerCap = remoteMember?.maxAutonomy ?? opts.maxAutonomy;
     const maxAutonomy = ownerCap ? clampAutonomy(ownerCap, env.s.maxAutonomyLevel) : env.s.maxAutonomyLevel;
@@ -289,7 +307,10 @@ export function createConnection(write: (line: string) => void, opts: Connection
     return new Session({
       id, cwd, settings, memory,
       ...(sessionEnv ? { extraEnv: sessionEnv.env, redact: (t: string) => redactSecrets(t, sessionEnv.secrets) } : {}),
-      resolveModel: (mid) => findModel(env.models, mid),
+      resolveModel: (mid) => {
+        const fresh = refreshModels(modelRootCwd, env.trusted);
+        return findModel(fresh ?? [], mid) ?? (fresh === undefined ? findModel(env.models, mid) : undefined);
+      },
       createAdapter: (model) => { opts.beforeModel?.(model); remoteMember?.beforeModel(model); return createAdapter(model); }, streamWithRetry: streamWithRetry as any,
       beforeTurn: remoteMember?.beforeTurn ?? opts.beforeTurn, onUsage: remoteMember?.onUsage ?? opts.onUsage, maxToolIds: remoteMember?.maxToolIds ?? opts.maxToolIds,
       toolsFor: (o) => {
@@ -305,7 +326,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
       skipPermissions: skip,
       autoRejectPermissionRequests: p.autoRejectPermissionRequests === true,
       shell: SHELL, retryBaseDelayMs: opts.retryBaseDelayMs,
-      fallbackModels: parseFallbackModels(loadSettings({ cwd: rigwellHome(), trusted: false }).settings.fallbackModels),
+      fallbackModels: () => configuredFallbackIds(),
       messages: restored?.messages, tokenUsage: restored?.tokenUsage, deferred: restored?.deferred, log: opts.log,
       todos: restored?.todos, title: restored?.title ?? (typeof p.title === "string" && p.title ? { value: p.title, manual: true } : undefined),
       tags: tagsFrom(p.tags), toolIds: toolIdsFrom(p), systemPrompt: systemPromptFrom(p), structuredOutputFormat: outputFormatFrom(p.structuredOutputFormat, "structuredOutputFormat"),
@@ -610,10 +631,22 @@ export function createConnection(write: (line: string) => void, opts: Connection
         sessionEnvironment(p);
         await resolveTrust(cwd);
         const env = environment(cwd);
+        rootSettingsCwd = cwd;
         const d = env.s.sessionDefaultSettings ?? {};
-        const modelId = opts.forced?.modelId ?? (p.modelId as string | undefined) ?? d.model ?? env.models[0]?.id;
+        const explicitModelId = opts.forced?.modelId ?? (p.modelId as string | undefined);
+        const configuredDefault = typeof d.model === "string" ? d.model : undefined;
+        let modelId = explicitModelId ?? configuredDefault;
         if (!modelId || !modelOk(env, modelId)) {
-          throw new RpcError(ErrorCodes.INVALID_PARAMS, modelId ? `Unknown model: ${modelId}` : "No models configured: add customModels to settings.json");
+          // An explicit request for a missing model must fail loudly; a stale saved default falls back to a working profile.
+          if (explicitModelId !== undefined) {
+            throw new RpcError(ErrorCodes.INVALID_PARAMS, explicitModelId ? `Unknown model: ${explicitModelId}` : "No models configured: add customModels to settings.json");
+          }
+          const replacement = pickAvailableModel(env);
+          if (configuredDefault) opts.log?.(`[models] Default model ${configuredDefault} is unavailable; using ${replacement ?? "none"}`);
+          modelId = replacement;
+        }
+        if (!modelId || !modelOk(env, modelId)) {
+          throw new RpcError(ErrorCodes.INVALID_PARAMS, "No models configured: add customModels to settings.json");
         }
         const selectedModel = findModel(env.models, modelId);
         const settings: SessionSettings = {
@@ -629,7 +662,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
         const sessionCwd = worktree?.cwd ?? cwd;
         try {
           files = createSession({ id, cwd: sessionCwd, title: typeof p.title === "string" ? p.title : undefined, ...(typeof p.callingSessionId === "string" && p.callingSessionId ? { extra: { callingSessionId: p.callingSessionId } } : {}) });
-          session = build(id, sessionCwd, settings, p, env, pick<ToolExecutionMode>(p.toolExecutionMode, EXEC_MODES, "toolExecutionMode"),
+          session = build(id, sessionCwd, settings, p, env, pick<ToolExecutionMode>(p.toolExecutionMode, EXEC_MODES, "toolExecutionMode"), cwd,
             specContext ? { specContext } : undefined);
           if (worktree) updateSessionSettings(files, { worktree: worktreeSettings(worktree) });
           if (typeof p.environment === "string" && p.environment) updateSessionSettings(files, { environment: p.environment }); // the name only, never values
@@ -696,12 +729,23 @@ export function createConnection(write: (line: string) => void, opts: Connection
         const specContext = specContextOf(saved.specContext);
         await resolveTrust(cwd);
         const env = environment(cwd);
+        rootSettingsCwd = cwd;
         const merged = { ...savedParams(saved), ...p };
         toolIdsFrom(merged); systemPromptFrom(merged); outputFormatFrom(merged.structuredOutputFormat, "structuredOutputFormat");
-        const loadedModelId = opts.forced?.modelId ?? (saved.model as string) ?? env.models[0]?.id;
+        const requestedModelId = opts.forced?.modelId ?? (typeof saved.model === "string" ? saved.model : undefined);
+        let loadedModelId = requestedModelId;
+        let healedModel = false;
+        if (!loadedModelId || !modelOk(env, loadedModelId)) {
+          const replacement = pickAvailableModel(env);
+          if (requestedModelId) opts.log?.(`[models] Session model ${requestedModelId} is unavailable; using ${replacement ?? "none"}`);
+          if (replacement && replacement !== loadedModelId) {
+            healedModel = requestedModelId !== undefined;
+            loadedModelId = replacement;
+          }
+        }
         const loadedModel = loadedModelId ? findModel(env.models, loadedModelId) : undefined;
         const settings: SessionSettings = {
-          modelId: loadedModelId,
+          modelId: loadedModelId ?? "",
           reasoningEffort: (saved.reasoningEffort as ReasoningEffort) ?? loadedModel?.reasoningEffort ?? "high",
           interactionMode: (saved.interactionMode as InteractionMode) ?? "auto",
           autonomyLevel: opts.forced?.autonomyLevel ?? (saved.autonomyLevel as AutonomyLevel) ?? "off",
@@ -710,7 +754,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
           ...(typeof saved.specModeReasoningEffort === "string" ? { specModeReasoningEffort: saved.specModeReasoningEffort as ReasoningEffort } : {}),
         };
         const savedOverride = EXEC_MODES.includes(saved.toolExecutionModeOverride as string) ? (saved.toolExecutionModeOverride as ToolExecutionMode) : undefined;
-        session = build(id, cwd, settings, merged, env, savedOverride, {
+        session = build(id, cwd, settings, merged, env, savedOverride, cwd, {
           previousSessionId: typeof loaded.start.parent === "string" ? loaded.start.parent : id,
           callingSessionId: typeof loaded.start.callingSessionId === "string" ? loaded.start.callingSessionId : undefined,
           todos: loaded.todos, title: { value: loaded.start.title, manual: loaded.start.isSessionTitleManuallySet === true }, specContext,
@@ -727,6 +771,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
         if (typeof saved.providerLock === "string") session.providerLock = saved.providerLock;
         try { worktree = await startSessionWorktree(false, cwd, id, env.s, opts.log) ?? undefined; }
         catch (e) { await session.end("other"); session = undefined; throw e; }
+        if (healedModel) await session.persistSettings();
         session.start("resume");
         return {
           ...sessionResult(page), cwd, isAgentLoopInProgress: false, workingState: "idle",
@@ -967,7 +1012,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
         };
       }
       case "list_models": {
-        const cwd = session?.cwd ?? process.cwd();
+        const cwd = rootSettingsCwd ?? session?.cwd ?? process.cwd();
         const menv = environment(cwd);
         const models: object[] = [...listModelInfo(menv.models)];
         if (p.includeDisabled === true) {

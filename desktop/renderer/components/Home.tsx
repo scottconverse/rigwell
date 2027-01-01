@@ -7,7 +7,7 @@ import { toParams, type Attachment } from "../lib/attachments.ts";
 import { Accounts } from "./SettingsAccess.tsx";
 import { TrustDialog } from "./Dialogs.tsx";
 import { live, pendingMission, pendingMissionSend } from "./SessionScreen.tsx";
-import { normalizeModel, type ModelRow } from "../lib/models.ts";
+import { normalizeModel, pickAvailableModelId, type ModelRow } from "../lib/models.ts";
 import { ICONS24, NavIcon } from "./NavIcon.tsx";
 import type { Machine } from "../../../src/machines/store.ts";
 
@@ -39,6 +39,7 @@ export function Home({ go, initialFolder, initialDraft, initialMission, initialM
   const [machine, setMachine] = useState(initialMachine ?? ""), [machines, setMachines] = useState<Machine[]>([]), [remoteModels, setRemoteModels] = useState<ModelRow[]>([]);
   const [modelsBusy, setModelsBusy] = useState(false);
   const models = machine ? remoteModels : a.models;
+  const defaults = a.userSettings.sessionDefaultSettings as Record<string, string> | undefined;
   const adder = useAddFolder((p) => { setFolder(p); setFolderOpen(false); });
 
   useEffect(() => { if (a.daemon.state === "running") void app.request("machine_list").then((r) => setMachines(r.machines ?? [])).catch((e) => setError(e.message)); }, [a.daemon.state]);
@@ -46,13 +47,29 @@ export function Home({ go, initialFolder, initialDraft, initialMission, initialM
     if (!machine) { setModelsBusy(false); return; }
     let current = true; setModelsBusy(true); setRemoteModels([]);
     void app.request("machine_models", { name: machine }).then((r) => {
-      if (!current) return; const rows = (r.models ?? []).map(normalizeModel); setRemoteModels(rows); setSettings((s) => ({ ...s, modelId: rows[0]?.id }));
+      if (!current) return;
+      const rows: ModelRow[] = (r.models ?? []).map(normalizeModel);
+      setRemoteModels(rows);
+      setSettings((s) => ({ ...s, modelId: pickAvailableModelId(rows, undefined, defaults?.model) }));
     }).catch((e) => { if (current) setError(e.message); }).finally(() => { if (current) setModelsBusy(false); });
     return () => { current = false; };
-  }, [machine]);
+  }, [machine, defaults?.model]);
 
-  const defaults = a.userSettings.sessionDefaultSettings as Record<string, string> | undefined;
-  useEffect(() => { if (!machine && !settings.modelId && a.models[0]) setSettings((s) => ({ ...s, modelId: defaults?.model && a.models.some((m) => m.id === defaults.model) ? defaults.model : a.models[0].id })); }, [a.models, settings.modelId, defaults?.model, machine]);
+  // A saved default or previous pick can point at a removed model; keep the selection on something that exists.
+  useEffect(() => {
+    if (machine) return;
+    const next = pickAvailableModelId(a.models, settings.modelId, defaults?.model);
+    if (next !== undefined && next !== settings.modelId) setSettings((s) => ({ ...s, modelId: next }));
+  }, [a.models, settings.modelId, defaults?.model, machine]);
+
+  const refreshPickerModels = () => {
+    if (!machine) { void app.refresh(); return; }
+    void app.request("machine_models", { name: machine }).then((r) => {
+      const rows: ModelRow[] = (r.models ?? []).map(normalizeModel);
+      setRemoteModels(rows);
+      setSettings((s) => ({ ...s, modelId: pickAvailableModelId(rows, s.modelId, defaults?.model) }));
+    }).catch((e) => setError(e.message));
+  };
   useEffect(() => {
     if (!defaults) return;
     setSettings((s) => ({ ...s, reasoningEffort: defaults.reasoningEffort ?? s.reasoningEffort, autonomyLevel: defaults.autonomyLevel ?? s.autonomyLevel, interactionMode: defaults.interactionMode === "spec" ? "spec" : s.interactionMode }));
@@ -105,10 +122,10 @@ export function Home({ go, initialFolder, initialDraft, initialMission, initialM
             <button onClick={() => go("/settings/api-keys")}>Store an API key</button>
           </div>
         </section>}
-        <Composer settings={settings} models={models} busy={false} disabled={busy || modelsBusy || !running || !models.length} autoFocus disabledShortcuts={a.settings?.disabledShortcuts} cwd={folder}
+        <Composer settings={settings} models={models} busy={false} disabled={busy || modelsBusy || !running || !models.some((m) => !m.unavailable)} autoFocus disabledShortcuts={a.settings?.disabledShortcuts} cwd={folder}
           prefill={prefill} onPrefillUsed={() => setPrefill(undefined)}
           autoAvailable={!!a.userSettings.autoRouter} onMission={() => setSettings((s) => ({ ...s, interactionMode: "mission" }))}
-          onChange={(p) => setSettings((s) => ({ ...s, ...p }))} onSend={(t, atts) => void start(t, atts)} onStop={() => {}} />
+          onChange={(p) => setSettings((s) => ({ ...s, ...p }))} onModelPickerOpen={refreshPickerModels} onSend={(t, atts) => void start(t, atts)} onStop={() => {}} />
         <div className="chips under">
           <select className="chip" aria-label="Session machine" value={machine} disabled={busy} onChange={(e) => { setMachine(e.target.value); setFolder(e.target.value ? "" : a.recentFolders[0] ?? ""); setSettings((s) => ({ ...s, modelId: undefined })); setError(""); }}>
             <option value="">Local</option>{machines.map((m) => <option key={m.name} value={m.name} disabled={!m.build}>{m.name}{m.build ? "" : " (bootstrap required)"}</option>)}

@@ -49,6 +49,29 @@ The Windows live acceptance used one identical isolated coding task through Rigw
 OpenAI subscription and a local Chat Completions server; all three external graders passed. This does not establish
 long-session quality or every account/model entitlement. Separate live Workstream checks exercise coordination.
 
+## Signed-in agents over ACP
+
+Custom models with `executionBackend: "acp"` run any local Agent Client Protocol agent from an explicit
+`command` array (no shell). The child receives the cleaned environment described above, with inherited provider
+API keys and endpoint overrides removed, so an agent that is already signed in uses its own account. Antigravity
+(`agy acp`) and OpenCode (`opencode-cli acp` or `opencode acp`) work this way.
+
+```json
+{
+  "model": "<agent model id>",
+  "displayName": "OpenCode",
+  "provider": "generic-chat-completion-api",
+  "executionBackend": "acp",
+  "command": ["<absolute path to the agent executable>", "acp"]
+}
+```
+
+Rigwell sends the configured model in `session/new`. If the agent ignores it and reports its model through ACP
+`models.currentModelId` or a `configOptions` entry with id `model`, Rigwell calls `session/set_model` or
+`session/set_config_option` with the configured model and rejects the request if the agent keeps another model.
+ACP profiles cannot include API keys, credential sources, routing headers or request overrides. Installation and
+sign-in belong to the agent; Rigwell does not manage its login.
+
 ## A note on terms of use
 
 Rigwell ships no provider entries, no client ids and does not identify itself as any other application. Whether a

@@ -109,6 +109,69 @@ rl.on("line", async (line) => {
   return script;
 }
 
+/** Write an ACP stub that exposes a model selector, records the selection, and reports child env key presence. */
+function writeSelectingAcpServer(dir: string, mode: "config" | "models" | "retain" | "error"): string {
+  const script = path.join(dir, `select-${mode}.ts`);
+  writeFileSync(
+    script,
+    `
+import { createInterface } from "node:readline";
+const mode = ${JSON.stringify(mode)};
+const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+const send = (obj: unknown) => process.stdout.write(JSON.stringify(obj) + "\\n");
+let selected = "fixture-model-a";
+let mcp = null;
+
+rl.on("line", (line) => {
+  if (!line.trim()) return;
+  const msg = JSON.parse(line);
+  if (msg.method === "initialize") {
+    send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentInfo: { name: "select-stub", version: "1.0.0" } } });
+    return;
+  }
+  if (msg.method === "session/new") {
+    mcp = msg.params?.mcpServers ?? null;
+    if (mode === "models") {
+      send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "stub-sess-1", models: { availableModels: [{ modelId: "fixture-model-a" }, { modelId: "fixture-model-b" }], currentModelId: selected } } });
+    } else {
+      send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "stub-sess-1", configOptions: [{ id: "model", currentValue: selected }] } });
+    }
+    return;
+  }
+  if (msg.method === "session/set_config_option") {
+    if (mode === "error") { send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: "model not available" } }); return; }
+    if (mode === "retain") { send({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [{ id: "model", currentValue: "fixture-model-a" }] } }); return; }
+    if (msg.params?.configId !== "model") { send({ jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "unexpected config" } }); return; }
+    selected = msg.params?.value;
+    send({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [{ id: "model", currentValue: selected }] } });
+    return;
+  }
+  if (msg.method === "session/set_model") {
+    if (mode !== "models") { send({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "method not found" } }); return; }
+    selected = msg.params?.modelId;
+    send({ jsonrpc: "2.0", id: msg.id, result: { models: { currentModelId: selected } } });
+    return;
+  }
+  if (msg.method === "session/prompt") {
+    const keys = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"].filter((k) => process.env[k]).join(",") || "none";
+    send({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "stub-sess-1", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "selected=" + selected + ";keys=" + keys + ";mcp=" + JSON.stringify(mcp) } } } });
+    send({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } });
+  }
+});
+`,
+    "utf8",
+  );
+  return script;
+}
+
+async function collectText(adapter: AcpClientAdapter, req: ModelRequest): Promise<string> {
+  let text = "";
+  for await (const ev of adapter.stream(req)) {
+    if (ev.type === "message_done" && ev.content[0]?.type === "text") text = ev.content[0].text;
+  }
+  return text;
+}
+
 describe("ACP client settings validation and adapter factory", () => {
   test("validateCustomModels accepts executionBackend 'acp' with command array and rejects invalid configs", () => {
     const ok = validateCustomModels({
@@ -278,6 +341,52 @@ describe("AcpClientAdapter permission bridging, tool metrics, and cancellation",
       caught = e as Error;
     }
     expect(caught?.message).toMatch(/cancel/i);
+  });
+});
+
+describe("AcpClientAdapter model selection", () => {
+  const model = (command: string[]): ModelConfig => ({
+    id: "custom:Fixture-ACP-0",
+    model: "fixture-model-b",
+    displayName: "Fixture ACP",
+    provider: "generic-chat-completion-api",
+    baseUrl: "",
+    executionBackend: "acp",
+    command,
+  });
+
+  test("selects the configured model via session/set_config_option when session/new ignores modelId, and strips inherited API keys", async () => {
+    const dir = tempDir("rigwell-acp-select-config-");
+    const stub = writeSelectingAcpServer(dir, "config");
+    const prevAnthropic = process.env.ANTHROPIC_API_KEY, prevOpenAI = process.env.OPENAI_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "fake-only-anthropic";
+    process.env.OPENAI_API_KEY = "fake-only-openai";
+    try {
+      const text = await collectText(new AcpClientAdapter(), makeRequest(model([process.execPath, "run", stub]), "Hello"));
+      expect(text).toBe("selected=fixture-model-b;keys=none;mcp=[]");
+    } finally {
+      if (prevAnthropic === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = prevAnthropic;
+      if (prevOpenAI === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prevOpenAI;
+    }
+  });
+
+  test("selects the configured model via session/set_model when the agent reports models.currentModelId", async () => {
+    const dir = tempDir("rigwell-acp-select-models-");
+    const stub = writeSelectingAcpServer(dir, "models");
+    const text = await collectText(new AcpClientAdapter(), makeRequest(model([process.execPath, "run", stub]), "Hello"));
+    expect(text).toContain("selected=fixture-model-b;");
+  });
+
+  test("fails loudly when the agent keeps a different model than configured", async () => {
+    const dir = tempDir("rigwell-acp-select-retain-");
+    const stub = writeSelectingAcpServer(dir, "retain");
+    await expect(collectText(new AcpClientAdapter(), makeRequest(model([process.execPath, "run", stub]), "Hello"))).rejects.toThrow(/kept model fixture-model-a instead of fixture-model-b/);
+  });
+
+  test("reports a selector error with the configured model name", async () => {
+    const dir = tempDir("rigwell-acp-select-error-");
+    const stub = writeSelectingAcpServer(dir, "error");
+    await expect(collectText(new AcpClientAdapter(), makeRequest(model([process.execPath, "run", stub]), "Hello"))).rejects.toThrow(/could not select model fixture-model-b: .*model not available/);
   });
 });
 

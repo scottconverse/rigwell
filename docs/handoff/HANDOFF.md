@@ -86,6 +86,17 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
   and MWMBL config lives outside the repo at
   `C:\Users\scott\Desktop\Code\searxng-local` (127.0.0.1:8888, start with
   `start-searxng.ps1`). It is a local test build, not a deployment.
+- Sessions keep working when configured models change or disappear. Model
+  ids resolve against current settings on every use; a removed session or
+  default model falls back to the configured fallback pool (or the first
+  working profile) with a note, auto routing skips removed candidates,
+  `load_session` heals a removed saved model, and the desktop picker refreshes
+  on open and marks unavailable models with their reason. ACP profiles now
+  select their configured model through `session/set_model` or
+  `session/set_config_option` when the agent ignores `session/new`, and run
+  with inherited provider API keys removed. Claude Code, Codex, Antigravity
+  and OpenCode were each verified end to end as signed-in backends. See
+  [auth](../auth.md#signed-in-agents-over-acp).
 - Memory, Missions, ACP, MCP connectors, automations, machines, and the desktop
   app remain as documented in the release notes and user manual.
 

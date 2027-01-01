@@ -1,11 +1,24 @@
 // Model picker logic (spec §14.3): search, "auto" first, a pinned short list, then grouped by provider.
-export interface ModelRow { id: string; displayName?: string; provider?: string; unavailable?: boolean }
+export interface ModelRow { id: string; displayName?: string; provider?: string; unavailable?: boolean; disabledReason?: string }
 
 export const AUTO = "auto";
 
+/** The selection a new session should use: keep the current pick if still available, else the preferred default, else the first available model. */
+export function pickAvailableModelId(rows: ModelRow[], current?: string, preferred?: string): string | undefined {
+  const available = rows.filter((m) => !m.unavailable);
+  if (current && available.some((m) => m.id === current)) return current;
+  if (preferred && available.some((m) => m.id === preferred)) return preferred;
+  return available[0]?.id;
+}
+
 /** `list_models` / `availableModels` rows use `modelProvider`; older code used `provider`. */
 export function normalizeModel(m: any): ModelRow {
-  return { id: String(m.id), displayName: m.displayName ?? m.shortDisplayName ?? m.id, provider: m.modelProvider ?? m.provider, unavailable: m.unavailable === true };
+  const unavailable = m.unavailable === true || m.disabled === true;
+  const disabledReason = typeof m.disabledReason === "string" ? m.disabledReason : typeof m.unavailableReason === "string" ? m.unavailableReason : undefined;
+  return {
+    id: String(m.id), displayName: m.displayName ?? m.shortDisplayName ?? m.id, provider: m.modelProvider ?? m.provider, unavailable,
+    ...(disabledReason ? { disabledReason } : {}),
+  };
 }
 
 const PROVIDER_NAMES: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", "generic-chat-completion-api": "Chat Completions", chat: "Chat Completions" };

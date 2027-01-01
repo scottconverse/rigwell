@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCreate, duration, showQuitWarning, statusLabel, tabMatches, when, type AutomationRow } from "../../desktop/renderer/lib/automations.ts";
 import { emptyForm, toEntry, toForm, validate } from "../../desktop/renderer/lib/custom-models.ts";
-import { AUTO, normalizeModel, pickerSections } from "../../desktop/renderer/lib/models.ts";
+import { AUTO, normalizeModel, pickAvailableModelId, pickerSections } from "../../desktop/renderer/lib/models.ts";
+import { SessionController } from "../../desktop/renderer/lib/session.ts";
 import { applyNote, canPauseMission, counts, fromGet, inTab, pauseBanner, percentDone, tabOf, workerRows, type MissionFeature } from "../../desktop/renderer/lib/missions.ts";
 import { actionCall, bulkRename, groupByProject, managementRows, normalizeSession, sidebarRows, splitPinned } from "../../desktop/renderer/lib/sessions.ts";
 import { moveTab, pushClosed, stepTab } from "../../desktop/renderer/lib/tabs.ts";
@@ -157,6 +158,39 @@ describe("model picker (spec 14.3)", () => {
     expect(pickerSections(models, { query: "openai" }).flatMap((x) => x.models.map((m) => m.id))).toEqual(["m1"]);
     expect(pickerSections(models, {}).some((x) => x.models.some((m) => m.id === AUTO))).toBe(false);
     expect(pickerSections([], { query: "x" })).toEqual([]);
+  });
+  test("disabled model rows carry their reason and a removed current selection is marked unavailable", async () => {
+    const disabled = normalizeModel({ id: "broken", displayName: "Broken", provider: "anthropic", disabled: true, disabledReason: "invalid base URL" });
+    expect(disabled.unavailable).toBe(true);
+    expect(disabled.disabledReason).toBe("invalid base URL");
+    expect(normalizeModel({ id: "ok", displayName: "OK" }).disabledReason).toBeUndefined();
+
+    const c = new SessionController("/fixture");
+    const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
+    (c as any).conn = { request: async (method: string, params: Record<string, unknown>) => {
+      calls.push({ method, params });
+      return { models: [{ id: "custom:Backup-1", displayName: "Backup", modelProvider: "anthropic" }, { id: "custom:Broken-2", displayName: "Broken", disabled: true, disabledReason: "missing command" }] };
+    } };
+    (c as any).set({ phase: "ready", settings: { modelId: "custom:Gone-0" }, models: [{ id: "custom:Gone-0", displayName: "Gone" }] });
+    await c.refreshModels();
+    expect(calls).toEqual([{ method: "list_models", params: { includeDisabled: true } }]);
+    expect(c.getSnapshot().models.map((m) => [m.id, m.unavailable, m.disabledReason])).toEqual([
+      ["custom:Backup-1", false, undefined],
+      ["custom:Broken-2", true, "missing command"],
+      ["custom:Gone-0", true, "No longer configured"],
+    ]);
+  });
+  test("new-session selection keeps a valid pick, else prefers the configured default, else the first available model", () => {
+    const rows = [
+      { id: "removed", unavailable: true },
+      { id: "first", unavailable: false },
+      { id: "default", unavailable: false },
+    ];
+    expect(pickAvailableModelId(rows, "first", "default")).toBe("first");
+    expect(pickAvailableModelId(rows, "removed", "default")).toBe("default");
+    expect(pickAvailableModelId(rows, "removed", "also-removed")).toBe("first");
+    expect(pickAvailableModelId([{ id: "gone", unavailable: true }], "gone", "default")).toBeUndefined();
+    expect(pickAvailableModelId([], "gone", "default")).toBeUndefined();
   });
 });
 

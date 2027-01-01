@@ -12,7 +12,7 @@ import {
   type StreamEvent,
   type TokenUsage,
 } from "../core/types.ts";
-import { nativePrompt } from "./native-cli.ts";
+import { nativeEnvironment, nativePrompt } from "./native-cli.ts";
 
 export const ACP_CLIENT_PROTOCOL_VERSION = 1;
 
@@ -39,7 +39,7 @@ export interface AcpPermissionRequest {
 export interface AcpClientOptions {
   /** Override command argv (otherwise uses req.model.command). */
   command?: string[];
-  /** Override child environment (defaults to process.env). */
+  /** Override child environment (defaults to process.env without inherited provider API keys, so signed-in accounts are used). */
   env?: NodeJS.ProcessEnv;
   /** Client version reported in ACP initialize. */
   clientVersion?: string;
@@ -390,7 +390,7 @@ export class AcpClientAdapter implements ModelAdapter {
 
     const client = new AcpStdioClient(command, {
       cwd,
-      env: this.options.env ?? process.env,
+      env: this.options.env ?? nativeEnvironment(process.env),
       onNotification: (method, params) => {
         if (method !== "session/update") return;
         const update = params.update as Record<string, unknown> | undefined;
@@ -484,7 +484,7 @@ export class AcpClientAdapter implements ModelAdapter {
       if (req.signal?.aborted) throw failure("ACP execution cancelled");
 
       // 2. Create session
-      const newSessionParams: Record<string, unknown> = { cwd };
+      const newSessionParams: Record<string, unknown> = { cwd, mcpServers: [] };
       if (req.model.model && req.model.model !== "default") {
         newSessionParams.modelId = req.model.model;
       }
@@ -494,11 +494,54 @@ export class AcpClientAdapter implements ModelAdapter {
         newSessionParams.modeId = "high";
       }
 
-      const sessionRes = await client.request<{ sessionId?: string }>("session/new", newSessionParams, 30_000);
+      interface AcpModelOptionState {
+        currentModelId?: string;
+      }
+      interface AcpConfigOptionState {
+        id?: string;
+        currentValue?: string;
+      }
+      interface AcpSessionResponse {
+        sessionId?: string;
+        models?: AcpModelOptionState;
+        configOptions?: AcpConfigOptionState[];
+      }
+      const sessionRes = await client.request<AcpSessionResponse>("session/new", newSessionParams, 30_000);
       if (!sessionRes?.sessionId || typeof sessionRes.sessionId !== "string") {
         throw failure("ACP agent returned an invalid session/new response (missing sessionId)");
       }
       activeSessionId = sessionRes.sessionId;
+
+      // Some agents ignore session/new modelId and expose a model selector instead (ACP models or configOptions).
+      // Select the configured model explicitly and fail loudly if the agent keeps a different one.
+      const requestedModel = req.model.model && req.model.model !== "default" ? req.model.model : undefined;
+      const modelConfigOf = (res: AcpSessionResponse | undefined) =>
+        Array.isArray(res?.configOptions) ? res.configOptions.find((o) => o && o.id === "model") : undefined;
+      const currentModelOf = (res: AcpSessionResponse | undefined): { current?: string; via: "models" | "config" | "none" } => {
+        const fromModels = typeof res?.models?.currentModelId === "string" ? res.models.currentModelId : undefined;
+        if (fromModels !== undefined) return { current: fromModels, via: "models" };
+        const fromConfig = modelConfigOf(res)?.currentValue;
+        if (typeof fromConfig === "string") return { current: fromConfig, via: "config" };
+        return { via: "none" };
+      };
+      if (requestedModel) {
+        const initial = currentModelOf(sessionRes);
+        if (initial.via !== "none" && initial.current !== requestedModel) {
+          let next: AcpSessionResponse | undefined;
+          try {
+            next = initial.via === "models"
+              ? await client.request<AcpSessionResponse>("session/set_model", { sessionId: activeSessionId, modelId: requestedModel }, 30_000)
+              : await client.request<AcpSessionResponse>("session/set_config_option", { sessionId: activeSessionId, configId: "model", value: requestedModel }, 30_000);
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            throw failure(`ACP agent could not select model ${requestedModel}: ${cleanError(message)}`);
+          }
+          const selected = currentModelOf(next);
+          if (selected.via !== "none" && selected.current !== requestedModel) {
+            throw failure(`ACP agent kept model ${selected.current ?? "(none)"} instead of ${requestedModel}`);
+          }
+        }
+      }
 
       if (req.signal?.aborted) {
         client.notify("session/cancel", { sessionId: activeSessionId });
