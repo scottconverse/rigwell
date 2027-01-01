@@ -26,7 +26,14 @@ export interface ModelInfo {
 }
 
 const EFFORTS: ReasoningEffort[] = ["none", "dynamic", "off", "minimal", "low", "medium", "high", "xhigh", "max"];
+const EFFORT_SUFFIX = /(?:^|[-_:])(minimal|low|medium|high|xhigh|max)$/i;
 const PLACEHOLDER = /(^|[^a-z])(\.\.\.|…)$|your[-_ ]?(api[-_ ]?)?key|^<.*>$|^sk-x+$|^changeme$|^placeholder$/i;
+
+/** ACP agents often name model variants by reasoning level (for example `gemini-4-neon-xhigh`). */
+export function effortFromAcpModelId(model: string): ReasoningEffort | undefined {
+  const match = EFFORT_SUFFIX.exec(model.trim());
+  return match ? (match[1]!.toLowerCase() as ReasoningEffort) : undefined;
+}
 const ENV_REF = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 function expand(value: string, env: Record<string, string | undefined>[], missing: string[]): string {
@@ -179,6 +186,8 @@ export function validateCustomModels(
 
     const baseUrl: string = raw.executionBackend ? "" : typeof raw.baseUrl === "string" ? raw.baseUrl : oauthProvider?.apiBaseUrl ?? defaultBaseUrl(raw.provider as ProviderKind, bedrock);
     const displayName = typeof raw.displayName === "string" && raw.displayName.trim() ? raw.displayName : raw.model;
+    const reasoningEffort: ReasoningEffort | undefined =
+      raw.reasoningEffort ?? (raw.executionBackend === "acp" ? effortFromAcpModelId(raw.model) : undefined);
     models.push({
       ...(raw.executionBackend ? { executionBackend: raw.executionBackend } : {}),
       ...(raw.cliExecutable ? { cliExecutable: raw.cliExecutable } : {}),
@@ -194,7 +203,7 @@ export function validateCustomModels(
       ...(raw.extraArgs ? { extraArgs: raw.extraArgs } : {}),
       ...(raw.maxOutputTokens !== undefined ? { maxOutputTokens: raw.maxOutputTokens } : {}),
       ...(raw.maxContextLimit !== undefined ? { maxContextLimit: raw.maxContextLimit } : {}),
-      ...(raw.reasoningEffort !== undefined ? { reasoningEffort: raw.reasoningEffort } : {}),
+      ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
       // spec 12.2: noImageSupport defaults to true for generic-chat-completion-api, false otherwise
       ...(raw.noImageSupport !== undefined ? { noImageSupport: raw.noImageSupport } : raw.provider === "generic-chat-completion-api" ? { noImageSupport: true } : {}),
       // Profile fields (spec 4.1, 4.6.4): checked where they are used (src/agent/profiles.ts).

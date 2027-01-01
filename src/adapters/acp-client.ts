@@ -9,6 +9,7 @@ import {
   type ContentBlock,
   type ModelAdapter,
   type ModelRequest,
+  type ReasoningEffort,
   type StreamEvent,
   type TokenUsage,
 } from "../core/types.ts";
@@ -43,6 +44,145 @@ export interface AcpClientOptions {
   env?: NodeJS.ProcessEnv;
   /** Client version reported in ACP initialize. */
   clientVersion?: string;
+}
+
+export interface AcpConfigChoice {
+  value: string;
+  name?: string;
+  description?: string;
+}
+
+export interface AcpDiscoveredModel {
+  id: string;
+  name?: string;
+  description?: string;
+}
+
+export interface AcpDiscoveredConfigOption {
+  id: string;
+  name?: string;
+  description?: string;
+  currentValue?: string;
+  options: AcpConfigChoice[];
+}
+
+export interface AcpDiscoveryResult {
+  models: AcpDiscoveredModel[];
+  currentModel?: string;
+  configOptions: AcpDiscoveredConfigOption[];
+}
+
+interface AcpModelOptionState {
+  currentModelId?: string;
+  availableModels?: unknown;
+}
+
+interface AcpConfigOptionState {
+  id?: string;
+  name?: string;
+  description?: string;
+  currentValue?: unknown;
+  options?: unknown;
+}
+
+interface AcpSessionResponse {
+  sessionId?: string;
+  models?: AcpModelOptionState;
+  configOptions?: AcpConfigOptionState[];
+}
+
+const EFFORT_CONFIG_IDS = new Set(["thought_level", "effort", "reasoning_effort", "reasoning", "reasoningeffort"]);
+const EFFORT_RANK: Record<string, number> = { minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 6 };
+
+function normalizeChoices(raw: unknown): AcpConfigChoice[] {
+  const out: AcpConfigChoice[] = [];
+  if (!Array.isArray(raw)) return out;
+  for (const item of raw) {
+    if (typeof item === "string") {
+      if (item.trim()) out.push({ value: item });
+      continue;
+    }
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    if (Array.isArray(obj.options)) {
+      out.push(...normalizeChoices(obj.options));
+      continue;
+    }
+    const value = typeof obj.value === "string" ? obj.value : typeof obj.id === "string" ? obj.id : undefined;
+    if (!value) continue;
+    out.push({
+      value,
+      ...(typeof obj.name === "string" && obj.name ? { name: obj.name } : {}),
+      ...(typeof obj.description === "string" && obj.description ? { description: obj.description } : {}),
+    });
+  }
+  return out;
+}
+
+function configOptionChoices(raw: unknown): AcpConfigChoice[] {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const obj = raw as Record<string, unknown>;
+    if (Array.isArray(obj.values)) return normalizeChoices(obj.values);
+    if (Array.isArray(obj.options)) return normalizeChoices(obj.options);
+    return [];
+  }
+  return normalizeChoices(raw);
+}
+
+function effortConfigOf(res: { configOptions?: AcpConfigOptionState[] } | undefined): AcpConfigOptionState | undefined {
+  if (!Array.isArray(res?.configOptions)) return undefined;
+  return res.configOptions.find((o) => o && typeof o.id === "string" && EFFORT_CONFIG_IDS.has(o.id.toLowerCase()));
+}
+
+function mergeConfigOptions(
+  base: AcpConfigOptionState[] | undefined,
+  update: AcpConfigOptionState[] | undefined,
+): AcpConfigOptionState[] | undefined {
+  if (!Array.isArray(update)) return base;
+  if (!Array.isArray(base)) return update;
+  const byId = new Map<string, AcpConfigOptionState>();
+  for (const option of base) if (option && typeof option.id === "string") byId.set(option.id, option);
+  for (const option of update) if (option && typeof option.id === "string") byId.set(option.id, option);
+  return [...byId.values()];
+}
+
+/**
+ * Pick the agent-advertised reasoning level closest to the requested Rigwell level.
+ * `dynamic` leaves the agent's own default alone; `off`/`none` use the lowest offered level when no explicit off exists.
+ */
+export function mapAcpReasoningEffort(requested: ReasoningEffort | string | undefined, offered: string[]): string | undefined {
+  if (!requested) return undefined;
+  const want = requested.toLowerCase();
+  if (want === "dynamic") return undefined;
+  const values = offered.map((v) => v.trim()).filter(Boolean);
+  if (!values.length) return undefined;
+  const byLower = new Map(values.map((v) => [v.toLowerCase(), v]));
+  if (want === "off" || want === "none") {
+    const direct = byLower.get("off") ?? byLower.get("none");
+    if (direct) return direct;
+    const ranked = values
+      .filter((v) => EFFORT_RANK[v.toLowerCase()] !== undefined)
+      .sort((a, b) => EFFORT_RANK[a.toLowerCase()]! - EFFORT_RANK[b.toLowerCase()]!);
+    return ranked[0];
+  }
+  const exact = byLower.get(want);
+  if (exact) return exact;
+  const rank = EFFORT_RANK[want];
+  if (rank === undefined) return undefined;
+  let best: string | undefined;
+  let bestDist = Number.POSITIVE_INFINITY;
+  let bestRank = -1;
+  for (const v of values) {
+    const r = EFFORT_RANK[v.toLowerCase()];
+    if (r === undefined) continue;
+    const dist = Math.abs(r - rank);
+    if (dist < bestDist || (dist === bestDist && r > bestRank)) {
+      best = v;
+      bestDist = dist;
+      bestRank = r;
+    }
+  }
+  return best;
 }
 
 interface PendingRpc {
@@ -494,18 +634,6 @@ export class AcpClientAdapter implements ModelAdapter {
         newSessionParams.modeId = "high";
       }
 
-      interface AcpModelOptionState {
-        currentModelId?: string;
-      }
-      interface AcpConfigOptionState {
-        id?: string;
-        currentValue?: string;
-      }
-      interface AcpSessionResponse {
-        sessionId?: string;
-        models?: AcpModelOptionState;
-        configOptions?: AcpConfigOptionState[];
-      }
       const sessionRes = await client.request<AcpSessionResponse>("session/new", newSessionParams, 30_000);
       if (!sessionRes?.sessionId || typeof sessionRes.sessionId !== "string") {
         throw failure("ACP agent returned an invalid session/new response (missing sessionId)");
@@ -524,6 +652,7 @@ export class AcpClientAdapter implements ModelAdapter {
         if (typeof fromConfig === "string") return { current: fromConfig, via: "config" };
         return { via: "none" };
       };
+      let configStateUnknown = false;
       if (requestedModel) {
         const initial = currentModelOf(sessionRes);
         if (initial.via !== "none" && initial.current !== requestedModel) {
@@ -539,6 +668,37 @@ export class AcpClientAdapter implements ModelAdapter {
           const selected = currentModelOf(next);
           if (selected.via !== "none" && selected.current !== requestedModel) {
             throw failure(`ACP agent kept model ${selected.current ?? "(none)"} instead of ${requestedModel}`);
+          }
+          if (Array.isArray(next?.configOptions)) {
+            sessionRes.configOptions = mergeConfigOptions(sessionRes.configOptions, next.configOptions);
+          } else {
+            // Some agents change the reasoning level with the model without reporting the new session state.
+            configStateUnknown = true;
+          }
+        }
+      }
+
+      // Apply the session's reasoning level when the agent advertises a reasoning config option.
+      const effortOption = effortConfigOf(sessionRes);
+      if (effortOption?.id) {
+        const offered = configOptionChoices(effortOption.options).map((c) => c.value);
+        const target = mapAcpReasoningEffort(req.reasoningEffort, offered);
+        const knownCurrent = !configStateUnknown && typeof effortOption.currentValue === "string" ? effortOption.currentValue : undefined;
+        if (target && target !== knownCurrent) {
+          let next: AcpSessionResponse | undefined;
+          try {
+            next = await client.request<AcpSessionResponse>(
+              "session/set_config_option",
+              { sessionId: activeSessionId, configId: effortOption.id, value: target },
+              30_000,
+            );
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            throw failure(`ACP agent could not set ${effortOption.id} to ${target}: ${cleanError(message)}`);
+          }
+          const after = effortConfigOf(next);
+          if (after && typeof after.currentValue === "string" && after.currentValue !== target) {
+            throw failure(`ACP agent kept ${effortOption.id} at ${after.currentValue} instead of ${target}`);
           }
         }
       }
@@ -606,5 +766,87 @@ export class AcpClientAdapter implements ModelAdapter {
       req.signal?.removeEventListener("abort", onAbort);
       await client.close();
     }
+  }
+}
+
+/**
+ * Ask a local ACP agent which models and config options it offers, without sending a prompt.
+ * Prefers the ACP `models` state when present, then the `model` config option choices.
+ */
+export async function discoverAcpModels(
+  command: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs?: number; clientVersion?: string } = {},
+): Promise<AcpDiscoveryResult> {
+  if (!Array.isArray(command) || command.length === 0 || !command.every((c) => typeof c === "string" && c.trim().length > 0)) {
+    throw failure("ACP discovery requires a non-empty command array (no shell expansion)");
+  }
+  const cwd = options.cwd ?? process.cwd();
+  const timeoutMs = Math.min(Math.max(options.timeoutMs ?? 30_000, 500), 60_000);
+  const client = new AcpStdioClient(command, { cwd, env: options.env ?? nativeEnvironment(process.env) });
+  try {
+    await client.request(
+      "initialize",
+      {
+        protocolVersion: ACP_CLIENT_PROTOCOL_VERSION,
+        clientInfo: { name: "rigwell", version: options.clientVersion ?? "0.8.0" },
+        clientCapabilities: {},
+      },
+      timeoutMs,
+    );
+    const res = await client.request<Record<string, unknown>>("session/new", { cwd, mcpServers: [] }, timeoutMs);
+    if (!res || typeof res !== "object") throw failure("ACP agent returned an invalid session/new response");
+
+    const models: AcpDiscoveredModel[] = [];
+    const seen = new Set<string>();
+    const addModel = (idRaw: unknown, nameRaw?: unknown, descriptionRaw?: unknown) => {
+      const id = typeof idRaw === "string" ? idRaw.trim() : "";
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      const name = typeof nameRaw === "string" && nameRaw.trim() ? nameRaw.trim() : undefined;
+      const description = typeof descriptionRaw === "string" && descriptionRaw.trim() ? descriptionRaw.trim() : undefined;
+      models.push({ id, ...(name ? { name } : {}), ...(description ? { description } : {}) });
+    };
+
+    const modelsState =
+      res.models && typeof res.models === "object" && !Array.isArray(res.models)
+        ? (res.models as Record<string, unknown>)
+        : undefined;
+    if (Array.isArray(modelsState?.availableModels)) {
+      for (const item of modelsState.availableModels) {
+        if (typeof item === "string") {
+          addModel(item);
+        } else if (item && typeof item === "object") {
+          const m = item as Record<string, unknown>;
+          addModel(m.modelId ?? m.id ?? m.model, m.name ?? m.displayName, m.description);
+        }
+      }
+    }
+
+    const configOptions: AcpDiscoveredConfigOption[] = [];
+    const rawConfig = Array.isArray(res.configOptions) ? res.configOptions : [];
+    for (const item of rawConfig) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const o = item as Record<string, unknown>;
+      const id = typeof o.id === "string" ? o.id : "";
+      if (!id) continue;
+      configOptions.push({
+        id,
+        ...(typeof o.name === "string" && o.name ? { name: o.name } : {}),
+        ...(typeof o.description === "string" && o.description ? { description: o.description } : {}),
+        ...(typeof o.currentValue === "string" ? { currentValue: o.currentValue } : {}),
+        options: configOptionChoices(o.options),
+      });
+    }
+    const modelConfig = configOptions.find((o) => o.id.toLowerCase() === "model");
+    if (models.length === 0 && modelConfig) {
+      for (const choice of modelConfig.options) addModel(choice.value, choice.name, choice.description);
+    }
+    const currentModel =
+      typeof modelsState?.currentModelId === "string" && modelsState.currentModelId
+        ? modelsState.currentModelId
+        : modelConfig?.currentValue;
+    return { models, ...(currentModel ? { currentModel } : {}), configOptions };
+  } finally {
+    await client.close();
   }
 }

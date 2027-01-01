@@ -2,7 +2,7 @@
 // Session Management and Usage. These edit the user settings file through the main process (secrets stay masked).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { app, useApp } from "../lib/app-model.ts";
-import { MASK, PROVIDERS, emptyForm, keyHint, toEntry, toForm, validate, type ModelForm } from "../lib/custom-models.ts";
+import { MASK, PROVIDERS, acpEffortOptions, acpModelLabel, emptyForm, keyHint, splitCommandArgv, toEntry, toForm, validate, type AcpDiscovery, type ModelForm } from "../lib/custom-models.ts";
 import { DaemonConn, bridge } from "../lib/rpc.ts";
 import { bulkRename, managementRows, projectName, type SessionRow } from "../lib/sessions.ts";
 import { addUsage, fmt, percentUsed, total, zero, type TokenUsage } from "../lib/usage.ts";
@@ -16,7 +16,7 @@ import { live } from "./SessionScreen.tsx";
 const Row = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
   <div className="row"><div className="row-label"><div>{label}</div>{hint && <div className="muted small">{hint}</div>}</div><div className="row-ctl">{children}</div></div>
 );
-const EFFORTS = ["off", "low", "medium", "high"];
+const EFFORTS = ["off", "low", "medium", "high", "xhigh"];
 
 /** Saves one top-level user setting and shows a short confirmation. */
 function useSave() {
@@ -125,7 +125,38 @@ export function CustomModels() {
   const { save, status } = useSave();
   const [editing, setEditing] = useState<{ index: number; form: ModelForm } | null>(null);
   const [error, setError] = useState("");
+  const [acpDiscovery, setAcpDiscovery] = useState<{ command: string; result: AcpDiscovery } | null>(null);
+  const [acpDiscovering, setAcpDiscovering] = useState(false);
+  const [acpDiscoverError, setAcpDiscoverError] = useState("");
+  const discoverSeq = useRef(0);
+  const resetAcpDiscovery = () => {
+    discoverSeq.current++;
+    setAcpDiscovery(null);
+    setAcpDiscovering(false);
+    setAcpDiscoverError("");
+  };
+  const discoverAcp = async () => {
+    if (!editing) return;
+    const raw = editing.form.command ?? "";
+    const command = splitCommandArgv(raw);
+    if (!command.length) { setAcpDiscoverError("Enter an ACP command first."); return; }
+    const seq = ++discoverSeq.current;
+    setAcpDiscovering(true);
+    setAcpDiscoverError("");
+    try {
+      const result = await app.request<AcpDiscovery>("model_setup_acp_models", { command });
+      if (discoverSeq.current !== seq) return;
+      setAcpDiscovery({ command: raw.trim(), result });
+    } catch (e) {
+      if (discoverSeq.current !== seq) return;
+      setAcpDiscoverError((e as Error).message || "Could not discover ACP models.");
+    } finally {
+      if (discoverSeq.current === seq) setAcpDiscovering(false);
+    }
+  };
   const f = editing?.form;
+  const discovered = editing && acpDiscovery && acpDiscovery.command === (editing.form.command ?? "").trim() ? acpDiscovery.result : null;
+  const effortOptions = acpEffortOptions(discovered);
   const set = (p: Partial<ModelForm>) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...p } } : e));
   const commit = async () => {
     if (!editing) return;
@@ -134,7 +165,7 @@ export function CustomModels() {
     const next = list.slice();
     next[editing.index < 0 ? next.length : editing.index] = toEntry(editing.form);
     await save({ customModels: next });
-    setEditing(null); setError("");
+    setEditing(null); setError(""); resetAcpDiscovery();
     void app.refresh();
   };
   return (
@@ -147,25 +178,50 @@ export function CustomModels() {
             <span className="srv-name">{m.displayName ?? m.model}</span>
             <span className="muted small">{m.provider} / {m.executionBackend === "acp" ? `Local ACP agent (${Array.isArray(m.command) ? m.command.join(" ") : ""})` : m.executionBackend ? "Signed-in official client" : `${m.baseUrl} / ${m.credentialSource ? `Account: ${m.credentialSource}` : keyHint(m.apiKey ?? "")}`}</span>
             <span className="spacer" />
-            <button aria-label={`Edit ${m.displayName ?? m.model}`} onClick={() => { setEditing({ index: i, form: toForm(m) }); setError(""); }}>Edit</button>
+            <button aria-label={`Edit ${m.displayName ?? m.model}`} onClick={() => { setEditing({ index: i, form: toForm(m) }); setError(""); resetAcpDiscovery(); }}>Edit</button>
             <button className="danger" aria-label={`Remove ${m.displayName ?? m.model}`} onClick={() => void save({ customModels: list.filter((_, j) => j !== i) }).then(() => app.refresh())}>Remove</button>
           </li>
         ))}
         {!list.length && <li className="muted pad">No custom models yet.</li>}
       </ul>
-      <button className="primary" onClick={() => { setEditing({ index: -1, form: emptyForm() }); setError(""); }}>Add model</button>
+      <button className="primary" onClick={() => { setEditing({ index: -1, form: emptyForm() }); setError(""); resetAcpDiscovery(); }}>Add model</button>
       {editing && f && (
-        <Dialog title={editing.index < 0 ? "Add custom model" : "Edit custom model"} onClose={() => setEditing(null)} wide>
+        <Dialog title={editing.index < 0 ? "Add custom model" : "Edit custom model"} onClose={() => { setEditing(null); resetAcpDiscovery(); }} wide>
           <label className="field"><span>Provider and API format</span>
             <select aria-label="Provider" value={f.provider} onChange={(e) => { const p = PROVIDERS.find((x) => x.id === e.target.value)!; set({ provider: p.id, baseUrl: !f.baseUrl || PROVIDERS.some((x) => x.baseUrl === f.baseUrl) ? p.baseUrl : f.baseUrl, ...(p.id === "bedrock-converse" ? { bedrock: f.bedrock ?? { awsRegion: "us-east-1", awsAuthMethod: "profile", awsProfile: "default" }, credentialSource: "", apiKey: "" } : { bedrock: undefined }), noImageSupport: p.id === "generic-chat-completion-api" }); }}>{PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
           <label className="field"><span>Model name</span><input aria-label="Model name" value={f.model} onChange={(e) => set({ model: e.target.value })} /></label>
           <label className="field"><span>Display name</span><input aria-label="Display name" value={f.displayName} onChange={(e) => set({ displayName: e.target.value })} /></label>
-          <label className="field"><span>Execution</span><select aria-label="Model execution" value={f.executionBackend ?? ""} onChange={(e) => set({ executionBackend: e.target.value as "" | "claude-cli" | "codex-cli" | "acp", apiKey: "", credentialSource: "" })}>
+          <label className="field"><span>Execution</span><select aria-label="Model execution" value={f.executionBackend ?? ""} onChange={(e) => { set({ executionBackend: e.target.value as "" | "claude-cli" | "codex-cli" | "acp", apiKey: "", credentialSource: "" }); resetAcpDiscovery(); }}>
             <option value="">Direct API</option>
             {(f.provider === "anthropic" || f.provider === "openai") && <option value={f.provider === "anthropic" ? "claude-cli" : "codex-cli"}>Signed-in official client</option>}
             <option value="acp">Local ACP agent (stdio)</option>
           </select><span className="muted small">{f.executionBackend === "acp" ? "Rigwell spawns the ACP command directly over stdio (no shell expansion) and bridges permission prompts." : "Rigwell manages the session. The signed-in client runs native tools and enforces its own permissions."}</span></label>
-          {f.executionBackend === "acp" && <label className="field"><span>ACP command</span><input aria-label="ACP command" placeholder="rigwell acp (or /path/to/agent --acp)" value={f.command ?? ""} onChange={(e) => set({ command: e.target.value })} /></label>}
+          {f.executionBackend === "acp" && <>
+            <label className="field"><span>ACP command</span><input aria-label="ACP command" placeholder="rigwell acp (or /path/to/agent --acp)" value={f.command ?? ""} onChange={(e) => { set({ command: e.target.value }); resetAcpDiscovery(); }} /></label>
+            <div className="field">
+              <div className="dlg-row">
+                <button type="button" onClick={() => void discoverAcp()} disabled={acpDiscovering || splitCommandArgv(f.command ?? "").length === 0}>{acpDiscovering ? "Discovering..." : "Discover models"}</button>
+                {discovered && <span className="muted small" role="status">{discovered.models.length} model{discovered.models.length === 1 ? "" : "s"} found{discovered.currentModel ? `; current: ${discovered.currentModel}` : ""}</span>}
+              </div>
+              {acpDiscoverError && <div className="error-text" role="alert">{acpDiscoverError}</div>}
+              {discovered && discovered.models.length > 0 && (
+                <label className="field"><span>Discovered models</span>
+                  <select aria-label="Discovered models" value={discovered.models.some((m) => m.id === f.model) ? f.model : ""} onChange={(e) => {
+                    const id = e.target.value;
+                    if (!id) return;
+                    const picked = discovered.models.find((m) => m.id === id);
+                    set({ model: id, ...(f.displayName.trim() ? {} : { displayName: picked?.name ?? id }) });
+                  }}>
+                    <option value="">Choose a discovered model</option>
+                    {discovered.models.map((m) => <option key={m.id} value={m.id}>{acpModelLabel(m)}</option>)}
+                  </select>
+                </label>
+              )}
+              {effortOptions.map((o) => (
+                <p key={o.id} className="muted small">Agent reasoning option {o.id}: {o.options.length ? o.options.map((x) => x.value).join(", ") : "none"}{typeof o.currentValue === "string" ? ` (current: ${o.currentValue})` : ""}</p>
+              ))}
+            </div>
+          </>}
           {!f.executionBackend && <label className="field"><span>Base URL</span><input aria-label="Base URL" value={f.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} /></label>}
           {!f.executionBackend && f.provider !== "bedrock-converse" && <>
             <label className="field"><span>Authentication</span>
@@ -204,7 +260,7 @@ export function CustomModels() {
             <button onClick={() => set({ headers: [...f.headers, { key: "", value: "" }] })}>Add header</button>
           </div>
           {error && <div className="error-text" role="alert">{error}</div>}
-          <div className="dialog-actions"><button onClick={() => setEditing(null)}>Cancel</button><button className="primary" onClick={() => void commit()}>Save</button></div>
+          <div className="dialog-actions"><button onClick={() => { setEditing(null); resetAcpDiscovery(); }}>Cancel</button><button className="primary" onClick={() => void commit()}>Save</button></div>
         </Dialog>
       )}
     </>

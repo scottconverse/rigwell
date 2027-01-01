@@ -32,12 +32,13 @@ const AUTONOMY_TIPS: Record<string, string> = {
   medium: "Reversible commands run without asking",
   high: "All commands run without asking",
 };
-const REASONING = ["off", "low", "medium", "high"];
+const REASONING = ["off", "low", "medium", "high", "xhigh"];
 const REASONING_TIPS: Record<string, string> = {
   off: "No extra thinking; fastest",
   low: "A little thinking before answering",
   medium: "More thinking for harder work",
   high: "Deepest thinking; slowest",
+  xhigh: "Extra-deep thinking for the hardest work",
 };
 const capitalize = (v: string) => (v ? v[0].toUpperCase() + v.slice(1) : v);
 

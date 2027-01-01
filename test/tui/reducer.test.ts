@@ -251,6 +251,8 @@ describe("keys that change settings", () => {
     for (let i = 0; i < 3; i++) d = key(d, "ctrl+l");
     expect(d.s.autonomy).toBe("off");
     d = key(d, "tab");
+    expect(d.effects.at(-1)).toEqual({ type: "settings", patch: { reasoningEffort: "xhigh" } });
+    d = key(d, "tab");
     expect(d.effects.at(-1)).toEqual({ type: "settings", patch: { reasoningEffort: "off" } });
     d = key(d, "ctrl+n");
     expect(d.effects.at(-1)).toEqual({ type: "settings", patch: { modelId: "m2" } });

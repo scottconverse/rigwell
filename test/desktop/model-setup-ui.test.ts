@@ -56,6 +56,37 @@ const { pw, reason } = chromiumStatus("model setup headless acceptance");
     await page.getByRole("button", { name: "Edit fixture-cloud", exact: true }).waitFor();
     expect(JSON.parse(readFileSync(file, "utf8")).customModels[1].bedrock).toEqual({ awsRegion: "us-east-1", awsAuthMethod: "profile", awsProfile: "fixture-profile" });
 
+    // An ACP profile can ask the agent which models and reasoning levels it offers, then save a chosen model.
+    const acpStub = join(env.rigwellHome, "acp-stub.ts");
+    writeFileSync(acpStub, `import { createInterface } from "node:readline";
+const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+const send = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
+rl.on("line", (line) => {
+  if (!line.trim()) return;
+  const msg = JSON.parse(line);
+  if (msg.method === "initialize") { send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentInfo: { name: "ui-stub", version: "1.0.0" } } }); return; }
+  if (msg.method === "session/new") {
+    send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "s1", models: { availableModels: [{ modelId: "fixture-neon-high" }, { modelId: "fixture-neon-xhigh" }], currentModelId: "fixture-neon-high" }, configOptions: [{ id: "thought_level", currentValue: "high", options: ["low", "medium", "high", "xhigh"] }] } });
+  }
+});
+`);
+    await page.getByRole("button", { name: "Add model", exact: true }).click();
+    await page.getByLabel("Provider", { exact: true }).selectOption("generic-chat-completion-api");
+    await page.getByLabel("Model execution", { exact: true }).selectOption("acp");
+    await page.getByLabel("ACP command", { exact: true }).fill(`"${process.execPath}" "${acpStub}"`);
+    await page.getByRole("button", { name: "Discover models", exact: true }).click();
+    await page.getByText("2 models found; current: fixture-neon-high", { exact: false }).waitFor();
+    const discoveredText = await page.locator("body").innerText();
+    expect(discoveredText).toContain("Agent reasoning option thought_level: low, medium, high, xhigh (current: high)");
+    await page.getByLabel("Discovered models", { exact: true }).selectOption("fixture-neon-xhigh");
+    expect(await page.getByLabel("Model name", { exact: true }).inputValue()).toBe("fixture-neon-xhigh");
+    await page.getByLabel("Display name", { exact: true }).fill("Fixture ACP Neon");
+    await page.getByLabel("Model reasoning", { exact: true }).selectOption("low");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Edit Fixture ACP Neon", exact: true }).waitFor();
+    const acpSaved = JSON.parse(readFileSync(file, "utf8")).customModels.find((m: any) => m.displayName === "Fixture ACP Neon");
+    expect(acpSaved).toMatchObject({ executionBackend: "acp", model: "fixture-neon-xhigh", reasoningEffort: "low", command: [process.execPath, acpStub] });
+
     // Keep the device pending until its code is actually displayed, then play the user's approval.
     oauth.pendingPolls = 10_000;
     writeFileSync(file, JSON.stringify({ oauthProviders: { acme: { clientId: "rigwell-owned-fixture", clientSecret: "fixture-private-client", tokenEndpoint: `${oauth.url}/token`, deviceAuthorizationEndpoint: `${oauth.url}/device`, scopes: ["models.read"] } } }));

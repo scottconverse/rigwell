@@ -105,3 +105,14 @@ export function toEntry(f: ModelForm): Record<string, unknown> {
 export const isMasked = (v: string) => v.startsWith(MASK);
 /** What the key field shows: the mask, an env reference, or nothing. */
 export const keyHint = (v: string) => (!v ? "No key set" : v.startsWith("${") ? `Read from ${v}` : "Saved (hidden)");
+
+export interface AcpDiscoveredChoice { value: string; name?: string; description?: string }
+export interface AcpDiscovery {
+  models: { id: string; name?: string; description?: string }[];
+  currentModel?: string;
+  configOptions: { id: string; name?: string; description?: string; currentValue?: string; options: AcpDiscoveredChoice[] }[];
+}
+const EFFORT_OPTION_IDS = ["thought_level", "effort", "reasoning_effort", "reasoning", "reasoningeffort"];
+export const acpEffortOptions = (d: AcpDiscovery | null | undefined) =>
+  d ? d.configOptions.filter((o) => EFFORT_OPTION_IDS.includes(o.id.toLowerCase())) : [];
+export const acpModelLabel = (m: { id: string; name?: string }) => (m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id);

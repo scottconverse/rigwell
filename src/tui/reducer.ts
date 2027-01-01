@@ -14,7 +14,7 @@ export interface InitOptions {
 }
 
 const AUTONOMY_ORDER: TuiState["autonomy"][] = ["off", "low", "medium", "high"];
-const REASONING_ORDER = ["off", "low", "medium", "high"];
+const REASONING_ORDER = ["off", "low", "medium", "high", "xhigh"];
 const zeroUsage = () => ({ inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0, thinkingTokens: 0 });
 
 export function initialState(o: InitOptions): TuiState {

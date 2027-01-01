@@ -69,6 +69,19 @@ API keys and endpoint overrides removed, so an agent that is already signed in u
 Rigwell sends the configured model in `session/new`. If the agent ignores it and reports its model through ACP
 `models.currentModelId` or a `configOptions` entry with id `model`, Rigwell calls `session/set_model` or
 `session/set_config_option` with the configured model and rejects the request if the agent keeps another model.
+
+Reasoning levels are mapped onto an ACP `configOptions` entry with id `thought_level`, `effort`, `reasoning_effort`,
+`reasoning` or `reasoningeffort`. After model selection, Rigwell maps the session reasoning effort onto the levels
+the agent offers: an exact match when offered, otherwise the nearest offered level (a tie picks the higher level),
+with `off` and `none` using the lowest offered level and `dynamic` leaving the agent default. It then calls
+`session/set_config_option` and rejects the request if the agent keeps a different value. Agents that offer no such
+option are left unchanged. An ACP profile whose model id ends in `-minimal`, `-low`, `-medium`, `-high`, `-xhigh`
+or `-max` (for example `gemini-4-neon-xhigh`, `claude-opus-5-5-medium`, `google/model:low`) derives that suffix as
+its default reasoning effort; an explicit profile `reasoningEffort` wins, and the session reasoning effort is applied
+at request time. In the desktop custom model editor, Discover models asks a local ACP agent for its model ids and
+config options and fills the model name from the chosen entry. Antigravity (`agy acp`) exposes `thought_level` and
+OpenCode (`opencode-cli acp`) exposes `effort`, with live discovery returning 23 and 74 models respectively.
+
 ACP profiles cannot include API keys, credential sources, routing headers or request overrides. Installation and
 sign-in belong to the agent; Rigwell does not manage its login.
 

@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { ErrorCodes, RpcError } from "../protocol/rpc.ts";
 import { findNativeExecutable, nativeEnvironment } from "../adapters/native-cli.ts";
+import { discoverAcpModels, type AcpDiscoveryResult } from "../adapters/acp-client.ts";
 import { secretValue } from "../secrets/store.ts";
 import { loadSettings } from "../storage/settings.ts";
 import { rigwellHome } from "../storage/paths.ts";
@@ -46,6 +47,8 @@ export type ModelSetupMethodsDeps = {
   test(connection: { baseUrl: string; modelId: string; apiKey?: string }): Promise<ConnectionTestResult>;
   /** Model ids a signed-in CLI offers. Read-only; no CLI is run for this. */
   cliModels(provider: CliProvider): string[];
+  /** Ask a local ACP agent for its model ids and config options (spawns the agent briefly). */
+  acpModels?(command: string[]): Promise<AcpDiscoveryResult>;
   secret(name: string): string | undefined;
   /** Saved `customModels` entries, to scope a stored key to its own connection. */
   savedCustomModels?(): Record<string, unknown>[];
@@ -201,6 +204,20 @@ function ollamaPullInput(p: Record<string, unknown>): { baseUrl: string; model: 
   return { baseUrl: normalized, model };
 }
 
+/** ACP command argv from the settings editor (no shell expansion; every token non-empty). */
+function acpCommandInput(p: Record<string, unknown>): string[] {
+  const command = p.command;
+  if (
+    !Array.isArray(command) ||
+    command.length === 0 ||
+    command.length > 64 ||
+    !command.every((c) => typeof c === "string" && c.trim().length > 0 && c.length <= 4096)
+  ) {
+    throw new RpcError(ErrorCodes.INVALID_PARAMS, "command must be a non-empty array of non-empty strings");
+  }
+  return command as string[];
+}
+
 export function createModelSetupMethods(deps: ModelSetupMethodsDeps) {
   return async function handleModelSetupMethod(
     method: string,
@@ -235,6 +252,11 @@ export function createModelSetupMethods(deps: ModelSetupMethodsDeps) {
         return { handled: true, result: deps.ollamaPull.cancel(requireId(p.id)) };
       case "model_setup_cli_models":
         return { handled: true, result: { models: deps.cliModels(requireProvider(p.provider)) } };
+      case "model_setup_acp_models": {
+        const command = acpCommandInput(p);
+        if (!deps.acpModels) throw new RpcError(ErrorCodes.INTERNAL_ERROR, "ACP model discovery is not available");
+        return { handled: true, result: await deps.acpModels(command) };
+      }
       case "model_setup_discover": {
         const connection = connectionInput(p, deps);
         return { handled: true, result: { models: await deps.discover(connection) } };
@@ -273,6 +295,7 @@ export const handleModelSetupMethod = createModelSetupMethods({
   discover: (connection) => discoverModels(connection),
   test: (connection) => testConnection(connection),
   cliModels: (provider) => (provider === "claude" ? ["sonnet", "opus", "haiku"] : readCodexModel()),
+  acpModels: (command) => discoverAcpModels(command, { env: nativeEnvironment(process.env) }),
   secret: (name) => secretValue(name),
   // User-level settings are what the Model setup page writes; project and folder
   // levels stay out of this check.

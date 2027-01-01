@@ -208,3 +208,37 @@ describe("ACP registry SHA-256 verified install and removal", () => {
     ).rejects.toThrow(/Invalid agent id/);
   });
 });
+
+describe("ACP model id reasoning-effort suffix", () => {
+  const parse = (model: string, extra: Record<string, unknown> = {}) =>
+    validateCustomModels({
+      customModels: [
+        {
+          model,
+          displayName: "ACP model",
+          provider: "generic-chat-completion-api",
+          executionBackend: "acp",
+          command: ["rigwell", "acp"],
+          ...extra,
+        },
+      ],
+    });
+
+  test("derives reasoningEffort from an ACP model id suffix and lets an explicit profile effort win", () => {
+    expect(parse("gemini-4-neon-xhigh").models[0]?.reasoningEffort).toBe("xhigh");
+    expect(parse("claude-opus-5-5-medium").models[0]?.reasoningEffort).toBe("medium");
+    expect(parse("vendor/model:low").models[0]?.reasoningEffort).toBe("low");
+    expect(parse("fixture_model_high").models[0]?.reasoningEffort).toBe("high");
+    expect(parse("gemini-4-neon-xhigh", { reasoningEffort: "low" }).models[0]?.reasoningEffort).toBe("low");
+    expect(parse("gemini-4-neon-high").models[0]?.reasoningEffort).toBe("high");
+  });
+
+  test("does not derive an effort for non-ACP models or ids without a suffix", () => {
+    expect(parse("gemini-4-neon").models[0]?.reasoningEffort).toBeUndefined();
+    expect(
+      validateCustomModels({
+        customModels: [{ model: "gpt-xhigh", provider: "openai", baseUrl: "http://127.0.0.1:4000/v1", apiKey: "k" }],
+      }).models[0]?.reasoningEffort,
+    ).toBeUndefined();
+  });
+});

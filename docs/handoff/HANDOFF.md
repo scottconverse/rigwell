@@ -95,10 +95,15 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
   fallback editor now selects models from the available list, reorders or
   removes entries, and validates on save instead of using a raw ID textarea.
   ACP profiles now select their configured model through `session/set_model` or
-  `session/set_config_option` when the agent ignores `session/new`, and run
-  with inherited provider API keys removed. Claude Code, Codex, Antigravity
-  and OpenCode were each verified end to end as signed-in backends. See
-  [auth](../auth.md#signed-in-agents-over-acp).
+  `session/set_config_option` when the agent ignores `session/new`, map
+  reasoning effort onto `thought_level` or `effort` config options, derive a
+  profile effort from model id suffixes such as `-xhigh`, and run with
+  inherited provider API keys removed. The custom model editor offers
+  Discover models through `model_setup_acp_models`, and the desktop, TUI and
+  Session Defaults reasoning controls include `xhigh`. Claude Code, Codex,
+  Antigravity and OpenCode were each verified end to end as signed-in
+  backends, with live ACP reasoning and discovery checks on Antigravity and
+  OpenCode. See [auth](../auth.md#signed-in-agents-over-acp).
 - Memory, Missions, ACP, MCP connectors, automations, machines, and the desktop
   app remain as documented in the release notes and user manual.
 

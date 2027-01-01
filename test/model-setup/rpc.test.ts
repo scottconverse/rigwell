@@ -36,7 +36,7 @@ function fakeChild() {
   return child;
 }
 
-function methods(options: { signedIn?: () => boolean } = {}) {
+function methods(options: { signedIn?: () => boolean; acpModels?: (command: string[]) => Promise<any> } = {}) {
   const child = fakeChild();
   const spawns: { command: string; args: string[] }[] = [];
   let clock = 1_000;
@@ -52,6 +52,7 @@ function methods(options: { signedIn?: () => boolean } = {}) {
   const discovered: string[] = [];
   const discoveredOptions: string[] = [];
   const pullCalls: { method: string; args: unknown[] }[] = [];
+  const acpCalls: string[][] = [];
   const pulls = new Map<number, any>();
   let nextPull = 1;
   const ollamaPull = {
@@ -81,12 +82,17 @@ function methods(options: { signedIn?: () => boolean } = {}) {
     discover: async (connection) => { discoveredOptions.push(connection.baseUrl); return ["from-server"]; },
     test: async () => ({ ok: true, message: "ok", capabilities: { chatCompletions: true, responses: null, modelDiscovery: null }, latencyMs: 1 }),
     cliModels: (provider) => (provider === "claude" ? ["sonnet", "opus", "haiku"] : ["gpt-5-codex"]),
+    acpModels: async (command) => {
+      acpCalls.push(command);
+      if (options.acpModels) return options.acpModels(command);
+      return { models: [{ id: "fixture-a" }, { id: "fixture-b", name: "Fixture B" }], currentModel: "fixture-a", configOptions: [{ id: "effort", currentValue: "default", options: [{ value: "low" }, { value: "high" }] }] };
+    },
     secret: (name) => (name === "saved-key" ? "sk-stored" : undefined),
     savedCustomModels: () => [
       { provider: "generic-chat-completion-api", baseUrl: "https://models.example.com/v1", model: "big", apiKey: "keychain:secret:saved-key" },
     ],
   });
-  return { handle, child, spawns, discovered, discoveredOptions, pullCalls, advance: (ms: number) => { clock += ms; } };
+  return { handle, child, spawns, discovered, discoveredOptions, pullCalls, acpCalls, advance: (ms: number) => { clock += ms; } };
 }
 
 describe("model_setup_* daemon methods", () => {
@@ -230,6 +236,25 @@ describe("model_setup_* daemon methods", () => {
     const started = await cli.start("claude");
     expect(started.status).toBe("starting");
     expect(spawned).toEqual(["/native/claude.exe"]);
+  });
+
+  test("model_setup_acp_models validates the command argv and returns discovered models and config options", async () => {
+    const { handle, acpCalls } = methods();
+    for (const bad of [{}, { command: [] }, { command: "rigwell acp" }, { command: ["rigwell", ""] }, { command: ["rigwell", 3] }]) {
+      await expect(handle("model_setup_acp_models", bad)).rejects.toMatchObject({ code: ErrorCodes.INVALID_PARAMS });
+    }
+    expect(acpCalls).toEqual([]);
+    const r = (await handle("model_setup_acp_models", { command: ["rigwell", "acp"] })) as { handled: boolean; result: any };
+    expect(r.handled).toBe(true);
+    expect(acpCalls).toEqual([["rigwell", "acp"]]);
+    expect(r.result.models.map((m: any) => m.id)).toEqual(["fixture-a", "fixture-b"]);
+    expect(r.result.currentModel).toBe("fixture-a");
+    expect(r.result.configOptions[0]).toMatchObject({ id: "effort", currentValue: "default", options: [{ value: "low" }, { value: "high" }] });
+  });
+
+  test("model_setup_acp_models surfaces discovery failures as errors", async () => {
+    const { handle } = methods({ acpModels: async () => { throw new Error("ACP agent exited with code 1: boom"); } });
+    await expect(handle("model_setup_acp_models", { command: ["bad-agent"] })).rejects.toThrow(/exited with code 1: boom/);
   });
 
   test("unknown methods are not handled", async () => {
