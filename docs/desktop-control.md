@@ -43,10 +43,12 @@ the monitor list, the active window and the pointer.
 
 Two arguments are worth passing on every observe on a multi-monitor or high-DPI machine:
 
-- monitor_id, for example `\\.\DISPLAY7`, captured from the observation itself. The pinned build already
-  limits a capture with no arguments to the active monitor at 1280x720; pass this to read another monitor.
-- max_size [1280, 720]. Capture cost is the Windows cost, not the MCP cost: a scoped 1280x720 frame took
-  139 to 303 ms end to end through MCP, while a native 2560x1440 frame took 331 ms.
+- monitor_id, for example `\\.\DISPLAY7`, captured from the observation itself. On multi-monitor setups,
+  upstream v0.5.2 captures the whole virtual desktop by default; pass both `monitor_id` and `max_size`
+  (for example `[1280, 720]`) to read one monitor cleanly. Rigwell appends this reminder to
+  `desktop_observe`'s description automatically.
+- max_size [1280, 720]. With v0.5.2, `monitor_id` plus `max_size` returns a 1280x720 JPEG of one monitor
+  in 68 to 88 ms on this hardware; passing `max_size` alone squashes the whole virtual desktop.
 
 Measured on an AMD Ryzen AI MAX+ 395 with the Radeon 8060S integrated GPU, Windows 11, two 2560x1440
 displays:
@@ -97,12 +99,16 @@ A 35B-class mixture model resident on the integrated GPU took 509 ms per step wi
 1025 ms with thinking off, and 4791 ms with thinking on. The default 60 s deadline is reached by multi-step
 tasks on that hardware, so raise model_timeout_secs before reporting a slow first step.
 
-The measurements above come from the build this repository pins: upstream v0.2.0 with five open pull requests
-applied (37, 38, 40, 42 and 71). Scoped capture and model_timeout_secs are part of that binary, so the default
-capture already limits itself to the active monitor at 1280x720. Passing monitor_id and max_size is still the
-way to ask for a different monitor or a different size. Pull request 71 keeps absolute pointer moves and
-readback in physical pixels when monitors use different scale factors, so a mixed-DPI desktop no longer moves
-the pointer to a scaled fraction of the requested position.
+The measurements above were recorded against the earlier pinned build (`v0.2.0-rigwell.2`, with pull
+requests 37, 38, 40, 42 and 71 applied). Upstream `lymvista/DeskDive` `v0.5.2` is now pinned instead.
+On this Windows box, `v0.5.2` initialized in 418 to 1,015 ms (about 420 ms after that), returned a
+3840x1080 JPEG of the full virtual desktop in 96 to 120 ms when called with no arguments, returned a
+1280x720 JPEG of one monitor in 68 to 88 ms with `monitor_id` and `max_size`, and ran `desktop_act`
+pointer moves in 127 to 157 ms with no approval step. Real local mouse or keyboard input pauses the
+session with `pause_cause: "physical_takeover"` and releases held keys until a human clicks **Resume** in
+the local DeskDive HUD; MCP `session_resume` is read-only. Rigwell's MCP tool bridge
+(`src/mcp/deskdive-hints.ts`) appends single-monitor guidance to `desktop_observe`, HUD-resume guidance to
+`session_resume`, and a short resume note to paused tool results.
 
 ## What each platform gets
 
@@ -127,20 +133,17 @@ are a separate install with their own GPU requirements.
 
 ## Building a release that carries it
 
-The binary is not committed. bun run deskdive:fetch downloads the pinned v0.2.0-rigwell.2 release asset for
-this platform, checks the published SHA-256, and stages it in desktop/build/stage/deskdive, where
-electron-builder copies it to resources/deskdive. Pass --target to stage another platform's binary and --check
-to verify a pin without staging.
+The binary is not committed. `bun run deskdive:fetch` downloads the pinned `v0.5.2` release asset from
+`lymvista/DeskDive` for this platform, checks the published SHA-256, and stages it in
+`desktop/build/stage/deskdive`, where electron-builder copies it to `resources/deskdive`. Pass `--target` to
+stage another platform's binary and `--check` to verify a pin without staging.
 
-v0.2.0-rigwell.2 is built from upstream acabc64 with the five pull requests above applied, and published on
-scottconverse/DeskDive because those pull requests are still open upstream. Three targets are pinned: Windows
-x64, Linux x64 and macOS arm64. Any other platform stops the fetch with a message naming the pinned targets,
-so use an upstream build there. The macOS archive was rebuilt for this release even though pull request 71
-touches only the Windows backend, so its product code matches v0.2.0-rigwell.1. The pin returns to
-lymvista/DeskDive once the pull requests are merged.
+Three targets are pinned: Windows x64, Linux x64 and macOS arm64. Any other platform stops the fetch with a
+message naming the pinned targets, so use an upstream build there.
 
-The Windows asset is Authenticode signed already. Sign again only after staging a binary built by hand;
-sign-civiccast reports a valid existing signature and leaves the file alone:
+The upstream Windows `v0.5.2` binary is unsigned. Windows release packaging (`bun run package:win:signed` in
+`desktop/`) passes `--sign` to `fetch:deskdive` so `deskdive.exe` is Authenticode-signed through
+`desktop/packaging/sign-civiccast.cjs` before electron-builder bundles it:
 
 ~~~powershell
 $env:RIGWELL_SIGN = "civiccast"

@@ -67,8 +67,9 @@ merge.
 
 Validators run in the member's worktree, not in the integration worktree, and
 Rigwell does not rerun them after the merge. Archiving a Workstream keeps its
-integration worktree and branch; remove them with ordinary Git commands when
-the work is finished.
+integration worktree and branch by default. When you opt in to safe worktree
+cleanup during archive, Rigwell removes the integration worktree only if it is
+safe to remove (leaving dirty work intact) and always keeps the Git branch.
 
 ## Desktop controls
 

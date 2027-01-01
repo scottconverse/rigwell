@@ -2,7 +2,7 @@
 
 An Electron app in `desktop/` that is one more client of the daemon. Everything that does agent work stays in the daemon.
 
-The current release is [0.9.0](release-0.9.0.md) across Windows, macOS, and Linux. For installation and ordinary use, start with the [user manual](user-manual.md) or [installation guide](install.md).
+The current release is [0.9.1](release-0.9.1.md) across Windows, macOS, and Linux. For installation and ordinary use, start with the [user manual](user-manual.md) or [installation guide](install.md).
 
 ## Run it
 

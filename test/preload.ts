@@ -18,6 +18,7 @@ const testUserHome = mkdtempSync(join(tmpdir(), "rigwell-test-user-home-"));
 if (process.platform === "win32") for (const folder of ["Roaming", "Local"]) mkdirSync(join(testUserHome, "AppData", folder), { recursive: true });
 process.env.HOME = testUserHome;
 process.env.USERPROFILE = testUserHome;
+process.env.RIGWELL_TEST_HOME_MARKER = testUserHome;
 process.env.RIGWELL_HOME = join(testUserHome, ".rigwell");
 // Ordinary fake-service tests must not write account-global OS keychains.
 // Backend tests inject their runners; hardware acceptance is an explicit hand run.

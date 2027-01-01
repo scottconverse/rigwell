@@ -43,8 +43,8 @@ signature. Do not upload it: the app refuses an unsigned update. (0.8.1 and
 On the release PC, in the folder that holds every file to upload:
 
 ```powershell
-bun desktop/packaging/sign-update.ts sign credman C:/release/rigwell-0.9.0-x86_64.AppImage
-bun desktop/packaging/prepare-feed.ts linux 0.9.0 C:/release/rigwell-0.9.0-x86_64.AppImage
+bun desktop/packaging/sign-update.ts sign credman C:/release/rigwell-0.9.1-x86_64.AppImage
+bun desktop/packaging/prepare-feed.ts linux 0.9.1 C:/release/rigwell-0.9.1-x86_64.AppImage
 ```
 
 Then add the `.sig` file and the new `latest-linux.yml` to `SHA256SUMS.txt`, and
@@ -119,15 +119,15 @@ restarts the app.
 
 ## Current published platform versions
 
-Rigwell 0.9.0 is the current published release on Windows, macOS, and Linux.
-See the [0.9.0 release notes](release-0.9.0.md) for source, verification and
+Rigwell 0.9.1 is the current release candidate on Windows, macOS, and Linux (0.9.0 is the previous published release).
+See the [0.9.1 release notes](release-0.9.1.md) for source, verification and
 download details.
 
-Windows uses `rigwell-setup-0.9.0-x64.exe`. Its `latest.yml` and blockmap are
+Windows uses `rigwell-setup-0.9.1-x64.exe`. Its `latest.yml` and blockmap are
 generated from the final signed installer, not the unsigned packaging output.
-macOS uses `Rigwell-0.9.0-arm64.pkg`, signed with Developer ID certificates,
-notarized by Apple and stapled. Linux uses `rigwell-0.9.0-x86_64.AppImage` with
-its signed `.sig` and `latest-linux.yml`, plus `rigwell-0.9.0-amd64.deb`.
+macOS uses `Rigwell-0.9.1-arm64.pkg`, signed with Developer ID certificates,
+notarized by Apple and stapled. Linux uses `rigwell-0.9.1-x86_64.AppImage` with
+its signed `.sig` and `latest-linux.yml`, plus `rigwell-0.9.1-amd64.deb`.
 Every release includes `SHA256SUMS.txt` covering all published assets.
 
 ## Acceptance evidence and limits

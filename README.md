@@ -2,7 +2,7 @@
 
 Rigwell is a local workbench for coding agents. [A Fork Commons project](https://forkcommons.org/projects/rigwell.html). Use a desktop app, terminal, or headless CLI/ACP interface to work with your models, coordinate persistent Workstreams, run staged Missions, inspect changes, and create or auto-fix pull requests with explicit confirmation. Repositories stay ordinary files and Git branches. Cloud connections send context to the providers you configure.
 
-[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.9.0 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-setup-0.9.0-x64.exe) · [macOS 0.9.0 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/Rigwell-0.9.0-arm64.pkg) · [Linux 0.9.0 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-x86_64.AppImage) · [Linux 0.9.0 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-amd64.deb) · [User manual](docs/user-manual.md) · [Contributing](docs/contributing.md)
+[Website](https://scottconverse.github.io/rigwell/) · [Windows 0.9.1 (.exe)](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/rigwell-setup-0.9.1-x64.exe) · [macOS 0.9.1 (.pkg)](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/Rigwell-0.9.1-arm64.pkg) · [Linux 0.9.1 (AppImage)](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/rigwell-0.9.1-x86_64.AppImage) · [Linux 0.9.1 (.deb)](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/rigwell-0.9.1-amd64.deb) · [User manual](docs/user-manual.md) · [Release 0.9.1 notes](docs/release-0.9.1.md) · [Contributing](docs/contributing.md)
 
 ## What it does
 
@@ -14,11 +14,11 @@ Rigwell is a local workbench for coding agents. [A Fork Commons project](https:/
 
 ## Quick start
 
-Download **Rigwell 0.9.0** for your platform:
+Download **Rigwell 0.9.1** for your platform (see the [0.9.1 release notes](docs/release-0.9.1.md)):
 
-- **Windows (x64):** [rigwell-setup-0.9.0-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-setup-0.9.0-x64.exe), signed, Smart-App-Control-clean NSIS installer.
-- **macOS (arm64):** [Rigwell-0.9.0-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/Rigwell-0.9.0-arm64.pkg), signed, Apple-notarized, stapled installer package.
-- **Linux (x64):** [rigwell-0.9.0-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-x86_64.AppImage) or [rigwell-0.9.0-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.9.0/rigwell-0.9.0-amd64.deb).
+- **Windows (x64):** [rigwell-setup-0.9.1-x64.exe](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/rigwell-setup-0.9.1-x64.exe), signed, Smart-App-Control-clean NSIS installer.
+- **macOS (arm64):** [Rigwell-0.9.1-arm64.pkg](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/Rigwell-0.9.1-arm64.pkg), signed, Apple-notarized, stapled installer package.
+- **Linux (x64):** [rigwell-0.9.1-x86_64.AppImage](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/rigwell-0.9.1-x86_64.AppImage) or [rigwell-0.9.1-amd64.deb](https://github.com/scottconverse/rigwell/releases/download/v0.9.1/rigwell-0.9.1-amd64.deb).
 
 Then follow the [installation guide](docs/install.md) and [first-task walkthrough](docs/user-manual.md#new-user-guide). Configure a model connection before starting a task. Do not paste credentials into a conversation.
 

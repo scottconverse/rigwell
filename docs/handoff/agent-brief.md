@@ -1,7 +1,7 @@
 # Rigwell build brief
 
 Rigwell is a local coding workbench built from `spec/harness-spec.md` and
-`spec/prompts.md`. Current release: **0.9.0** across Windows, macOS, and Linux.
+`spec/prompts.md`. Current release candidate: **0.9.1** (published release: **0.9.0**) across Windows, macOS, and Linux.
 The implementation includes the desktop/TUI/SDK, direct and
 native-client execution, persistent Workstreams, Missions and the local
 features recorded in `PARITY.md`. Qualification limits are separate from

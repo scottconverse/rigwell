@@ -128,7 +128,7 @@ describe("worktrees end to end", () => {
     expect(existsSync(init.worktree.path)).toBe(false);
     expect(gitOut(repo, "branch", "--list", init.worktree.branch)).toContain(init.worktree.branch); // branch kept
     await c2.close();
-  }, process.platform === "win32" ? 30_000 : 5_000); // Windows: two cold bun starts plus PowerShell for the setup script on a slow runner
+  }, 30_000); // two cold bun starts plus the setup script and git commands can exceed 5 s on a loaded runner
 
   test("a repository profile does not run in an untrusted folder", async () => {
     const repo = makeRepo();
@@ -139,7 +139,7 @@ describe("worktrees end to end", () => {
     expect(r.init.worktree.setup.skipped).toMatch(/trusted/);
     expect(existsSync(join(r.init.worktree.path, "ran.txt"))).toBe(false);
     await finish(r.c);
-  });
+  }, 30_000);
 
   test("auto-delete skips a worktree with uncommitted work", async () => {
     const started = Date.now(), stages: { stage: string; ms: number }[] = [];

@@ -1,6 +1,6 @@
 // Phase 4 done-when: fault-injection tests. Each loop guard hits the action spec 4.2 defines.
 // In-process connection (the real protocol methods) against the fake Anthropic server.
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +12,11 @@ import { inproc } from "./inproc.ts";
 import { makeRepo } from "./helpers.ts";
 
 const servers: FakeServer[] = [];
+const conns: ReturnType<typeof inproc>[] = [];
 const prevHome = process.env.RIGWELL_HOME;
+afterEach(async () => {
+  while (conns.length) await conns.pop()!.close().catch(() => {});
+});
 afterAll(() => {
   servers.forEach((s) => s.stop());
   if (prevHome === undefined) delete process.env.RIGWELL_HOME; else process.env.RIGWELL_HOME = prevHome;
@@ -31,6 +35,7 @@ async function setup(script: FakeTurn[], settings: Record<string, unknown> = {},
   }));
   process.env.RIGWELL_HOME = home;
   const c = inproc();
+  conns.push(c);
   const r = await c.call("initialize_session", { machineId: "default", cwd: repo, modelId: MODEL, toolExecutionMode: "direct_only", autonomyLevel: "low", ...init });
   return { server, repo, home, c, sessionId: r.sessionId as string };
 }
@@ -166,8 +171,15 @@ describe("repeated identical tool calls", () => {
   }, 30_000);
 
   test("identical calls that return new results (polling) are allowed", async () => {
-    const poll: FakeTurn = () => ({ toolCalls: [{ name: "Execute", input: { command: "node -e \"console.log(process.hrtime.bigint())\"", riskLevel: "low", riskReason: "Prints the time." } }] });
+    // Update the file between identical Read calls so RepeatTracker sees new results without spawning 9 Git Bash shells.
+    let n = 0;
+    let target = "";
+    const poll: FakeTurn = () => {
+      if (target) writeFileSync(target, `export const n = ${++n};\n`);
+      return { toolCalls: [{ name: "Read", input: { path: "greet.js" } }] };
+    };
     const s = await setup([...Array.from({ length: 9 }, () => poll), { text: "done polling" }]);
+    target = join(s.repo, "greet.js");
     await s.c.turn("poll");
     expect(completed(s.c).reason).toBe("completed");
     expect(s.server.requests.length).toBe(10);
@@ -225,7 +237,7 @@ describe("empty turns", () => {
     expect(s.server.requests.length).toBe(3);
     expect(completed(s.c).reason).toBe("completed");
     expect(JSON.stringify(s.server.requests[2].messages.at(-1))).toContain("continue");
-  });
+  }, 30_000);
 });
 
 describe("output cycle", () => {

@@ -40,10 +40,9 @@ pushes beyond `main`, real-model acceptance runs, and desktop takeover.
   to 578). Latest relevant: 576 (ACP model selection and key stripping), 577
   (Session Defaults fallback editor), 578 (ACP reasoning mapping, model-id
   suffix effort, ACP model discovery, `xhigh`).
-- The next version number is not assigned. Owner-requested future items are
-  tracked in `docs/next-version.md` (NV-001 hosted Stax, NV-002 Stax source
-  assessment, NV-004 workstream write boundaries, already shipped; NV-003 was
-  withdrawn).
+- The **0.9.1** release candidate is being prepared on `main`. Owner-requested
+  future items are tracked in `docs/next-version.md` (NV-001, NV-002 dropped
+  2027-01-01; NV-003 withdrawn; NV-004 already shipped).
 
 ## 3. The most recent work in detail (commit `e1cfc30`)
 
@@ -139,28 +138,17 @@ at low, xhigh, off. Live discovery: Antigravity exposes 23 models with
 
 ## 6. Known open work
 
-1. Two e2e deadlines are tight and occasionally flake under load:
-   `test/e2e/guards.test.ts` (20 s) and the "two sessions" case in
-   `test/e2e/worktree.test.ts` (5 s).
-2. `test/parallel.test.ts:287` failed once in CI and passed on rerun.
+1. `test/parallel.test.ts:287` failed once in CI and passed on rerun.
    Investigate only if it recurs.
-3. A blank-renderer anomaly seen once remains unexplained.
-4. Archiving a Workstream keeps its integration worktree and branch. Documented
-   behavior, not a leak; cleanup is a possible follow-up.
-5. `test/cleanup.ts` orphan cleanup may be broader than needed.
-6. **OpenCode vs Rigwell comparison is STOPPED at the owner's request** (never
-   ran any trials). Saved state, hashes, and restart steps are in
-   `C:\rigwell-eval-private\RESTART.md`. No proxy or driver process is alive.
-   Restart only with owner authorization; the restart blocker note about shared
-   Ollama traffic may be stale and must be rechecked. Neither engine reports
-   per-subagent request counts; any report must say so.
-7. DeskDive pin is unchanged at `v0.2.0-rigwell.2`. Upstream v0.5.2 was tested
-   and recommended (unsigned; we would sign it ourselves); the pin change waits
-   on the owner. Do not push or comment on `lymvista/DeskDive`; work on
-   `scottconverse/DeskDive` only. Full rationale in HANDOFF.md.
-8. Optional polish noted but not required: the `docs/auth.md` wording says ACP
-   model ids "end in" the effort suffix, while the regex also accepts `_`, `:`,
-   and string-start forms.
+2. A blank-renderer anomaly seen once remains unexplained.
+3. Desktop control and voice UX follow-up ideas are deferred until requested.
+4. **Closed/dropped on 2027-01-01:** tight e2e deadlines fixed (decision 582),
+   `test/cleanup.ts` orphan cleanup tightened (decision 581), Workstream
+   archive integration worktree opt-in cleanup added (decision 580),
+   `docs/auth.md` suffix phrasing updated, DeskDive upgraded to upstream
+   `lymvista/DeskDive` `v0.5.2` (decision 579), OpenCode vs. Rigwell eval
+   dropped (`C:\rigwell-eval-private` left untouched on disk), and NV-001 /
+   NV-002 dropped.
 
 ## 7. Working rules (non-negotiable)
 

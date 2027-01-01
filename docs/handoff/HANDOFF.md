@@ -1,19 +1,16 @@
 # Handoff: Rigwell current state
 
-Updated 2026-12-28. Start here. The previous long handoff is preserved as
+Updated 2027-01-01. Start here. The previous long handoff is preserved as
 [HANDOFF-history.md](HANDOFF-history.md) and is historical, not current.
 
 ## Current release
 
-- **0.9.0**, tag `v0.9.0` at the release commit, published 2026-12-26.
-- Release page: https://github.com/scottconverse/rigwell/releases/tag/v0.9.0
+- **0.9.1** release candidate is prepared on `main` (staged locally; tag `v0.9.1` awaits owner approval to push and publish).
+- **0.9.0**, tag `v0.9.0`, published 2026-12-26, remains the latest live published release:
+  https://github.com/scottconverse/rigwell/releases/tag/v0.9.0
 - Public and latest, with nine assets for Windows, macOS, and Linux.
   Windows x64 is Azure Authenticode signed. macOS arm64 is signed, notarized,
   and stapled. Linux ships an AppImage with a detached signature and a `.deb`.
-- `main` and the release tag point at the same commit. Earlier CI and
-  documentation commits remain in history.
-- The release is verified: version consistency, release feed checks, downloaded
-  asset hashes, silent Windows upgrade, macOS notarization, and the live site.
 
 ## What Rigwell is
 
@@ -70,8 +67,10 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
 - Workstreams now support approved integration branches, exact member command
   allowlists, scoped full-shell starts, and validators that run in the member
   worktree. `SyncAgent` refuses a busy member, matching `MergeAgent`.
-- DeskDive is bundled at `v0.2.0-rigwell.2`, pinned by SHA-256 in
-  `scripts/fetch-deskdive.ts` and documented in
+- DeskDive is bundled at upstream `lymvista/DeskDive` `v0.5.2`, pinned by
+  SHA-256 in `scripts/fetch-deskdive.ts`, signed on Windows via
+  `package-win-signed.ts` (`fetch:deskdive -- --sign`), assisted by
+  `src/mcp/deskdive-hints.ts`, and documented in
   [desktop control](../desktop-control.md). It provides the desktop MCP tools;
   Rigwell keeps its own planning, model choice, and permission gates.
 - MCP tool results now pass image blocks to models that accept images, capped at
@@ -109,44 +108,33 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
 
 ## Open work
 
-1. Two end-to-end deadlines are tight and occasionally flake under load:
-   `test/e2e/guards.test.ts` (20 s) and the "two sessions" case in
-   `test/e2e/worktree.test.ts` (5 s).
-2. `test/parallel.test.ts:287` failed once in CI and passed on rerun.
+1. `test/parallel.test.ts:287` failed once in CI and passed on rerun.
    Investigate only if it recurs.
-3. The blank-renderer anomaly seen once remains unexplained.
-4. Archiving a Workstream keeps its integration worktree and branch. This is
-   documented behavior, not a leak, but cleanup remains a possible follow-up.
-5. `test/cleanup.ts` orphan cleanup may be broader than needed.
-6. The OpenCode versus Rigwell comparison is paused with no trials run. The
-   adapter is merged. Restart steps and file hashes are in
-   `C:\rigwell-eval-private\RESTART.md`. Neither engine reports per-subagent
-   request counts; a report must say so.
-7. The DeskDive pin is unchanged at `v0.2.0-rigwell.2`. v0.5.2 is tested and
-   recommended; the pin change waits on the owner.
+2. The blank-renderer anomaly seen once remains unexplained.
+3. Desktop control and voice UX follow-up ideas (from OpenSky/Freefall notes)
+   are deferred until requested by the owner.
+
+Closed or dropped on 2027-01-01:
+- Tight e2e deadlines (`guards.test.ts`, `worktree.test.ts`, `integration.test.ts`): fixed (decision 582).
+- `test/cleanup.ts` orphan cleanup scope: tightened with unit tests (decision 581).
+- Workstream archive integration worktree cleanup: opt-in safe cleanup added (decision 580).
+- `docs/auth.md` ACP model-id suffix phrasing: updated to match `effortFromAcpModelId`.
+- DeskDive pin upgraded to upstream `lymvista/DeskDive` `v0.5.2` (decision 579).
+- OpenCode vs. Rigwell comparison eval: **dropped by the owner** (no trials run; `C:\rigwell-eval-private` left untouched on disk).
+- NV-001 (hosted Stax) and NV-002 (open-source Stax assessment): **dropped by the owner** in `docs/next-version.md`.
 
 ## DeskDive status
 
-- Pin: `v0.2.0-rigwell.2` from `scottconverse/DeskDive`, with three platform
-  SHA-256 values in `scripts/fetch-deskdive.ts`. This is still the shipped pin.
-- Upstream `lymvista/DeskDive` released v0.5.2 on 2026-12-26. Our PRs #37, #38,
-  #40 and #42 are closed; the maintainer shipped equivalent changes in his own
-  commits, with co-author credit on some. He also landed an active-monitor
-  scoping change, but the v0.5.2 default MCP capture still covers the whole
-  virtual desktop.
-- v0.5.2 tested over MCP on this box: acts execute in 127 to 157 ms with no
-  approval step, observe returns JPEG only, and real user input pauses the
-  session until a human clicks Resume in the local HUD. The pause is the
-  safety behavior (it also releases held keys), not an approval gate; MCP
-  cannot resume it, and no setting disables it.
-- v0.5.2 is unsigned. It carries the capture teardown fix and the DWM-cloaked
-  false-positive fix. It ships Apache-2.0 with MIT notices for Freefall and
-  OpenSky code.
-- Recommendation: pin v0.5.2, sign its Windows binary ourselves, and handle
-  monitor selection and the paused message in Rigwell. No fork is needed. The
-  pin change is pending the owner's decision.
-- Do not push or comment on `lymvista/DeskDive`. Work on
-  `scottconverse/DeskDive` is allowed. Do not merge upstream PRs.
+- Pin: **`v0.5.2`** from upstream **`lymvista/DeskDive`**, with three platform
+  SHA-256 values verified in `scripts/fetch-deskdive.ts`.
+- Upstream `v0.5.2` is unsigned on Windows; Rigwell's `package-win-signed.ts`
+  passes `--sign` to `fetch:deskdive` to sign `deskdive.exe` via
+  `sign-civiccast.cjs` before bundling.
+- Rigwell's `src/mcp/deskdive-hints.ts` (wired in `src/mcp/tool.ts`) appends
+  `monitor_id` + `max_size` guidance to `desktop_observe`, HUD-only resume
+  guidance to `session_resume`, and a short resume note whenever DeskDive
+  reports `physical_takeover` or a paused `session_resume`.
+- Do not push or comment on `lymvista/DeskDive`. Do not merge upstream PRs.
 
 ## OpenSky decision
 

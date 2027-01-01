@@ -50,7 +50,7 @@ test("shell scope keeps exact commands and worktree cwd inside the approval", as
 
   const execute = guardMemberShell(createExecuteTool({ skipPermissions: true }), { ...scope, shell: false }, repo, denied);
   expect(await execute.run({ command: "git status --short" }, ctxFor(repo))).toMatchObject({ isError: true });
-});
+}, 20_000); // Windows Git Bash startup for RunCommand takes ~3 s per call.
 
 test("an integration branch starts at the lead repository and members branch from it", async () => {
   const repo = makeGitRepo(), root = tmp("ws-int-root"), manager = new WorktreeManager({ root });
@@ -151,6 +151,57 @@ test("the lead can sync and merge a member into the integration branch after val
   } finally {
     attached.close();
     await service.stop();
+    fake.stop();
+  }
+}, 30_000);
+
+test("archiving a workstream keeps its integration worktree by default and safely cleans it when requested", async () => {
+  const fake = await startFakeAnthropic(Array.from({ length: 4 }, () => ({ text: "ok" })));
+  const makeFixture = async () => {
+    process.env.RIGWELL_HOME = makeHome([directSpec(fake.url)]);
+    const cwd = makeGitRepo();
+    const model = resolveModels(loadSettings({ cwd }).settings).find((m) => m.displayName === "Direct")!;
+    const session = leadSession(cwd, model.id);
+    const service = createWorkstreamService();
+    const conn = { session: () => session, notify: () => {}, request: async () => ({ selectedOption: "proceed_once" }) };
+    const attached = service.attach(conn);
+    const branch = `rigwell/workstream-${crypto.randomUUID().slice(0, 8)}`;
+    const approved = await service.propose(conn, { title: "Archive test", goal: "Check cleanup", plan: "None", agents: [], integration: { branch } });
+    expect(approved.accepted).toBe(true);
+    const store = new WorkstreamStore(approved.workstreamId!);
+    const integrationPath = store.read().integration!.path!;
+    return { cwd, branch, service, attached, store, integrationPath };
+  };
+  try {
+    // 1. Default archive keeps integration worktree and branch.
+    const keep = await makeFixture();
+    try {
+      const archived = await keep.service.archiveWorkstream(keep.store.id);
+      expect(archived.integrationWorktreeKept).toBe(true);
+      expect(existsSync(keep.integrationPath)).toBe(true);
+      expect((await git(keep.cwd, ["show-ref", "--verify", "-q", `refs/heads/${keep.branch}`])).code).toBe(0);
+    } finally { keep.attached.close(); await keep.service.stop(); }
+
+    // 2. Opt-in cleanup removes a clean integration worktree while keeping its branch.
+    const clean = await makeFixture();
+    try {
+      const archived = await clean.service.archiveWorkstream(clean.store.id, true);
+      expect(archived.integrationWorktreeKept).toBe(false);
+      expect(existsSync(clean.integrationPath)).toBe(false);
+      expect((await git(clean.cwd, ["show-ref", "--verify", "-q", `refs/heads/${clean.branch}`])).code).toBe(0);
+      expect(clean.store.events().at(-1)).toMatchObject({ type: "workstream_archived", integrationWorktreeKept: false });
+    } finally { clean.attached.close(); await clean.service.stop(); }
+
+    // 3. Opt-in cleanup preserves a dirty integration worktree.
+    const dirty = await makeFixture();
+    try {
+      writeFileSync(join(dirty.integrationPath, "dirty.txt"), "keep me\n");
+      const archived = await dirty.service.archiveWorkstream(dirty.store.id, true);
+      expect(archived.integrationWorktreeKept).toBe(true);
+      expect(existsSync(join(dirty.integrationPath, "dirty.txt"))).toBe(true);
+      expect(dirty.store.events().at(-1)).toMatchObject({ type: "workstream_archived", integrationWorktreeKept: true });
+    } finally { dirty.attached.close(); await dirty.service.stop(); }
+  } finally {
     fake.stop();
   }
 }, 30_000);

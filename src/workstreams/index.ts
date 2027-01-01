@@ -246,8 +246,20 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
     const results = [];
     for (const row of store.roster()) if (row.status !== "archived") results.push({ agentId: row.agentId, ...await archiveMember(store, row, cleanupWorktrees) });
     listeners.archive(store);
-    const workstream = store.update({ state: "archived" }); store.event("workstream_archived"); notify(store, "workstream_updated", { workstream });
-    return { workstream, agents: results };
+    const current = store.read();
+    let integrationWorktreeKept = !!current.integration?.path;
+    if (cleanupWorktrees && current.integration?.path) {
+      const manager = managerFor(loadSettings({ cwd: current.cwd }).settings, opts.log);
+      const wt = await manager.get(current.integration.path);
+      if (wt && await manager.isSafeToRemove(wt)) {
+        await manager.remove(wt.path);
+        integrationWorktreeKept = false;
+      }
+    }
+    const workstream = store.update({ state: "archived" });
+    store.event("workstream_archived", current.integration?.path ? { integrationWorktreeKept } : undefined);
+    notify(store, "workstream_updated", { workstream });
+    return { workstream, agents: results, integrationWorktreeKept };
   }
   function updateStatus(store: WorkstreamStore, agentId: string, status: AgentEntry["status"], extra: Partial<AgentEntry> = {}) {
     const previous = store.agent(agentId)?.status;

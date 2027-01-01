@@ -1,9 +1,9 @@
 # Road to full parity with Factory's CLI and desktop app
 
-Updated 2026-12-26. This preserves the approved build order and individually
-recorded implementation/acceptance status. The current release is **0.9.0**
-across Windows, macOS, and Linux. The latest user documentation is
-[the manual](../user-manual.md) and [0.9.0 notes](../release-0.9.0.md).
+Updated 2027-01-01. This preserves the approved build order and individually
+recorded implementation/acceptance status. The current release candidate is **0.9.1**
+(previous published release: **0.9.0**) across Windows, macOS, and Linux. The latest user documentation is
+[the manual](../user-manual.md) and [0.9.1 notes](../release-0.9.1.md).
 Do not restart completed items or expand the current task from this historical
 list. Remaining quality or external-account limits stay explicit below.
 

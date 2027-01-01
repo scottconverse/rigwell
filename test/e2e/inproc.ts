@@ -24,12 +24,13 @@ export function inproc(opts: { canPrompt?: boolean } = {}) {
       if (r.error) throw new Error(`${method}: ${r.error.message}`);
       return r.result;
     },
-    async turn(text: string) {
+    async turn(text: string, ms = 20_000) {
       const before = out.filter((m) => m.params?.notification?.type === "agent_turn_completed").length;
       await this.call("add_user_message", { text });
-      await until(() => out.filter((m) => m.params?.notification?.type === "agent_turn_completed").length > before);
+      await until(() => out.filter((m) => m.params?.notification?.type === "agent_turn_completed").length > before, ms);
     },
     notes: () => out.filter((m) => m.method === "rigwell.session_notification").map((m) => m.params.notification),
+    close: () => conn.shutdown(),
   };
 }
 
