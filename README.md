@@ -49,13 +49,15 @@ On Windows, if Electron is missing after installation, run `node node_modules/el
 
 The [full user manual](docs/user-manual.md) includes new-user onboarding, a nontechnical-user guide, everyday workflows, technical configuration, troubleshooting, recovery and architecture with Mermaid diagrams.
 
-[0.9.0 Release Notes](docs/release-0.9.0.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
+[0.9.1 Release Notes](docs/release-0.9.1.md) · [Authentication](docs/auth.md) · [Workstreams](docs/workstreams.md) · [Review](docs/review.md) · [Evaluations](docs/evaluations.md) · [Release updates](docs/release-updates.md) · [Specification](spec/harness-spec.md) · [Design decisions](docs/decisions.md)
 
 To build the public site, run `bun run site:build` and `bun run site:preview`, then open `http://127.0.0.1:4173/rigwell/`. See [website maintenance](website/README.md).
 
 ## Project status
 
-The current release is **0.9.0** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
+The current release candidate is **0.9.1** across all three platforms (latest published release: **0.9.0**): **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
+
+Version **0.9.1** rolls up optional SearXNG web search, resilient session model resolution, ACP model selection, reasoning-effort mapping, and model discovery with `xhigh`, the selectable Session Defaults fallback editor, the upstream DeskDive `v0.5.2` pin with Windows signing and MCP guidance, and three targeted maintenance fixes; see the [0.9.1 release notes](docs/release-0.9.1.md).
 
 Version **0.9.0** closes the loop on approved specs: after a spec handoff or an approved plan, the agent records a convergence report beside the spec before it reports the work as done, and keeps working when gaps remain. It also bounds desktop test shutdown; see the [0.9.0 release notes](docs/release-0.9.0.md).
 

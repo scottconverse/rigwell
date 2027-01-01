@@ -252,8 +252,12 @@ export function createWorkstreamService(opts: { log?: (text: string) => void; re
       const manager = managerFor(loadSettings({ cwd: current.cwd }).settings, opts.log);
       const wt = await manager.get(current.integration.path);
       if (wt && await manager.isSafeToRemove(wt)) {
-        await manager.remove(wt.path);
-        integrationWorktreeKept = false;
+        try {
+          await manager.remove(wt.path);
+          integrationWorktreeKept = false;
+        } catch (e) {
+          opts.log?.(`[workstream] Integration worktree retained: ${(e as Error).message}`);
+        }
       }
     }
     const workstream = store.update({ state: "archived" });

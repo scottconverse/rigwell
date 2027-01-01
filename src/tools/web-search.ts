@@ -1,6 +1,6 @@
 // WebSearch: web search tool with configurable providers (Tavily, Brave, Serper, SearXNG) and zero-key DuckDuckGo fallback.
 import type { Tool } from "../core/types.ts";
-import { loadSettings } from "../storage/settings.ts";
+import { isFolderTrusted, loadSettings } from "../storage/settings.ts";
 import { fail, intArg, strArg } from "./util.ts";
 
 export type WebSearchProvider = "tavily" | "brave" | "serper" | "duckduckgo" | "searxng";
@@ -94,7 +94,10 @@ function resolveProviderConfig(
 ): { provider: WebSearchProvider; apiKey?: string; baseUrl?: string; timeoutMs: number } {
   let settingsCfg: WebSearchConfig | undefined;
   try {
-    const raw = loadSettings({ cwd }).settings.webSearch;
+    // Only trust project-level webSearch overrides (for example a custom SearXNG baseUrl)
+    // in folders the user explicitly trusts, so an untrusted repo cannot steal a user's apiKey.
+    const user = loadSettings({ cwd, trusted: false }).settings;
+    const raw = loadSettings({ cwd, trusted: isFolderTrusted(cwd, user.trustedFolders) }).settings.webSearch;
     if (raw && typeof raw === "object" && !Array.isArray(raw)) {
       settingsCfg = raw as WebSearchConfig;
     }

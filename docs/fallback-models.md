@@ -8,7 +8,7 @@ Settings > Session Defaults includes an ordered fallback list. Pick models from 
 }
 ```
 
-The pool comes from user/managed settings outside the repository. Managed values take precedence, and repository/runtime project settings cannot replace this owner list. Existing engines retain their pool until rebuilt by a new or resumed connection. A configured fallback is explicit permission to send that session's conversation to that profile and use its adapter and tools; Rigwell never discovers a pool from available credentials or changes the default selected profile.
+The pool comes from user/managed settings outside the repository. Managed values take precedence, and repository/runtime project settings cannot replace this owner list. Active sessions read the updated pool live on the next request. A configured fallback is explicit permission to send that session's conversation to that profile and use its adapter and tools; Rigwell never discovers a pool from available credentials or changes the default selected profile.
 
 Each answer starts with the selected profile. Auto routing keeps its selected candidate and scored fallbacks first, then appends the owner pool without duplicate profiles. Normal same-model retries finish before the next candidate. Provider errors, exhausted rate limits and per-profile spend limits can advance the chain. Unknown/unavailable or policy-blocked pool entries are skipped without contacting them. An unknown primary selection is still an error. Overall spend limits, unknown overall historical cost, cancellation, owner budget/permission failures and ordinary non-provider errors stop the chain.
 

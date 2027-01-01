@@ -17,7 +17,7 @@ export function nativeEnvironment(source = process.env): NodeJS.ProcessEnv {
   for (const key of Object.keys(env)) {
     // Desktop execution pipes and registered-app identity belong to the parent session,
     // not a standalone CLI process. Its persistent config and authentication still apply.
-    if (/^(ANTHROPIC_|OPENAI_|CLAUDE_CODE_OAUTH_|CLAUDE_CODE_USE_|CLAUDECODE$)/i.test(key)
+    if (/^(ANTHROPIC_|OPENAI_|GEMINI_API_KEY$|GOOGLE_API_KEY$|CLAUDE_CODE_OAUTH_|CLAUDE_CODE_USE_|CLAUDECODE$)/i.test(key)
       || (/^CODEX_/i.test(key) && key.toUpperCase() !== "CODEX_HOME")) delete env[key];
   }
   return env;

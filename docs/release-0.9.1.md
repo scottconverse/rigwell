@@ -25,6 +25,10 @@ Rigwell **0.9.1** rolls up the post-0.9.0 model/ACP reliability work, optional S
   - **Workstream archive integration-worktree cleanup (`src/workstreams/index.ts`):** Opt-in `cleanupWorktrees` during `archiveWorkstream` now safely removes a clean integration worktree (via `manager.isSafeToRemove`) while keeping the Git branch; default archive and dirty worktrees preserve it.
   - **Scoped test orphan cleanup (`test/cleanup.ts`, `test/cleanup-watchdog.ts`, `test/preload.ts`):** Tightened browser orphan reaping so live browsers owned by concurrent test runs are never killed; only descendants, processes matching this run's unique home marker, or reparented/parentless orphans past cutoff are reaped.
   - **Reliable e2e deadlines (`test/e2e/inproc.ts`, `test/e2e/guards.test.ts`, `test/e2e/worktree.test.ts`, `test/workstreams/integration.test.ts`):** Diagnosed the `guards.test.ts` polling timeout (`9` sequential Git Bash `Execute` calls exceeding `inproc.ts`'s hardcoded `20 s` wait and leaking into the next test), switched the polling test to `Read` on a file updated between polls, added `inproc.close()` teardown in `afterEach`, and aligned sibling real-session/Git Bash deadlines.
+- **Pre-release audit security fixes (decision 583):**
+  - `WebSearch` (`src/tools/web-search.ts`) now trusts project-level `webSearch` settings only in explicitly trusted folders, preventing an untrusted repository from redirecting a user's `apiKey` to another `baseUrl`.
+  - `nativeEnvironment` (`src/adapters/native-cli.ts`, shared with ACP) now strips `GEMINI_API_KEY` and `GOOGLE_API_KEY` in addition to Anthropic and OpenAI keys.
+  - `archiveWorkstream` (`src/workstreams/index.ts`) catches integration worktree removal failures so archiving still finishes cleanly, and `src/adapters/acp-client.ts` reads the package version dynamically instead of reporting `0.8.0`.
 - **Docs and roadmap cleanup:**
   - Updated `docs/auth.md` suffix phrasing to match `effortFromAcpModelId`.
   - Updated `docs/next-version.md` and handoff docs to mark NV-001, NV-002, and the OpenCode vs. Rigwell eval as dropped at the owner's request.

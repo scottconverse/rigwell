@@ -551,7 +551,7 @@ Use **Report a bug** to create a local diagnostic archive. It is not uploaded au
 
 ## Limits of this release
 
-Rigwell **0.9.0** ships signed, packaged installers across all three platforms: a signed Smart-App-Control-clean Windows NSIS `.exe`, a signed, Apple-notarized, stapled macOS arm64 `.pkg`, and Linux x64 `.AppImage` and `.deb` packages. See the [0.9.0 release notes](release-0.9.0.md) for current verification and upgrade details, and the [0.5.2 release notes](release-0.5.2.md) for earlier Model setup notes. Real connector registrations, Bitbucket/Azure DevOps credentials, remote SSH hosts, phone networks, email delivery, and Bedrock access depend on your own environment and credentials.
+Rigwell **0.9.1** is the current release candidate across all three platforms (**0.9.0** is the latest published release): a signed Smart-App-Control-clean Windows NSIS `.exe`, a signed, Apple-notarized, stapled macOS arm64 `.pkg`, and Linux x64 `.AppImage` and `.deb` packages. See the [0.9.1 release notes](release-0.9.1.md) for current verification and upgrade details, and the [0.5.2 release notes](release-0.5.2.md) for earlier Model setup notes. Real connector registrations, Bitbucket/Azure DevOps credentials, remote SSH hosts, phone networks, email delivery, and Bedrock access depend on your own environment and credentials.
 
 The current evaluation subsystem is smaller than Stax. Compatibility with real Stax exports has not been verified. A hosted Stax option and later open-source reuse assessment belong to the [next-version list](next-version.md), not this release.
 
@@ -573,7 +573,7 @@ The current evaluation subsystem is smaller than Stax. Compatibility with real S
 
 ## Reference library
 
-For the current release: [0.9.0 release notes](release-0.9.0.md).
+For the current release: [0.9.1 release notes](release-0.9.1.md).
 
 For installation and daily use: [Install](install.md), [Authentication](auth.md), [Desktop](desktop.md), [Review](review.md), [Clients](clients.md).
 

@@ -3,6 +3,7 @@
 // streams session/update notifications as Rigwell StreamEvents, bridges session/request_permission into
 // Rigwell's permission flow (failing closed when unhandled), and supports session/cancel on abort.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   ModelError,
@@ -16,6 +17,17 @@ import {
 import { nativeEnvironment, nativePrompt } from "./native-cli.ts";
 
 export const ACP_CLIENT_PROTOCOL_VERSION = 1;
+
+function readRigwellVersion(): string {
+  try {
+    const raw = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    return typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+const DEFAULT_CLIENT_VERSION = readRigwellVersion();
 
 const failure = (message: string) => new ModelError("rejected", message, { retryable: false });
 const cleanError = (text: string) =>
@@ -615,7 +627,7 @@ export class AcpClientAdapter implements ModelAdapter {
         "initialize",
         {
           protocolVersion: ACP_CLIENT_PROTOCOL_VERSION,
-          clientInfo: { name: "rigwell", version: this.options.clientVersion ?? "0.8.0" },
+          clientInfo: { name: "rigwell", version: this.options.clientVersion ?? DEFAULT_CLIENT_VERSION },
           clientCapabilities: {},
         },
         30_000,
@@ -788,7 +800,7 @@ export async function discoverAcpModels(
       "initialize",
       {
         protocolVersion: ACP_CLIENT_PROTOCOL_VERSION,
-        clientInfo: { name: "rigwell", version: options.clientVersion ?? "0.8.0" },
+        clientInfo: { name: "rigwell", version: options.clientVersion ?? DEFAULT_CLIENT_VERSION },
         clientCapabilities: {},
       },
       timeoutMs,

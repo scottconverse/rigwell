@@ -46,7 +46,7 @@ export function FallbackModels() {
       const next = parseFallbackModels(ids);
       await app.updateUserSettings({ fallbackModels: next });
       setIds(next);
-      setNote("Fallback list saved for new or resumed session engines. Managed settings can override it.");
+      setNote("Fallback list saved. Active sessions read the updated pool on the next request; managed settings can override it.");
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
