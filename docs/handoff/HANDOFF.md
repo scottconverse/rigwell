@@ -91,8 +91,10 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
   default model falls back to the configured fallback pool (or the first
   working profile) with a note, auto routing skips removed candidates,
   `load_session` heals a removed saved model, and the desktop picker refreshes
-  on open and marks unavailable models with their reason. ACP profiles now
-  select their configured model through `session/set_model` or
+  on open and marks unavailable models with their reason. The Session Defaults
+  fallback editor now selects models from the available list, reorders or
+  removes entries, and validates on save instead of using a raw ID textarea.
+  ACP profiles now select their configured model through `session/set_model` or
   `session/set_config_option` when the agent ignores `session/new`, and run
   with inherited provider API keys removed. Claude Code, Codex, Antigravity
   and OpenCode were each verified end to end as signed-in backends. See

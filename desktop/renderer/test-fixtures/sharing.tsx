@@ -38,7 +38,7 @@ const off = () => () => {};
     async close(id: number) { sockets.get(id)?.close(); sockets.delete(id); },
   },
 };
-(app as any).set({ daemon: { state: "running" }, models: [], userSettings: (window as any).fixtureSettings ?? {} });
+(app as any).set({ daemon: { state: "running" }, models: (window as any).fixtureModels ?? [], userSettings: (window as any).fixtureSettings ?? {} });
 Object.defineProperty(navigator, 'clipboard', { value: { async writeText(text: string) { (window as any).fixtureClipboard = text; } } });
 function DelegationFixture() {
   const a = useApp(), [route, setRoute] = useState("");

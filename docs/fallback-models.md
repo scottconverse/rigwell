@@ -1,6 +1,6 @@
 # Ordered fallback models
 
-Settings > Session Defaults includes an ordered fallback list. Enter exact configured model profile IDs, one per line. Save removes duplicates while preserving order; empty disables the extra pool. The main settings writer rejects malformed lists, more than 32 entries and `auto` recursion before writing. The equivalent user setting is:
+Settings > Session Defaults includes an ordered fallback list. Pick models from the Available models list, move entries up or down or remove them, then choose Save fallback models. A profile ID can also be added manually under Add a profile ID manually. Save removes duplicates while preserving order; empty disables the extra pool. The main settings writer rejects malformed lists, more than 32 entries and `auto` recursion before writing. The equivalent user setting is:
 
 ```json
 {

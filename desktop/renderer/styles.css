@@ -508,3 +508,24 @@ h3.cap { text-transform: capitalize; }
 .split-id-form { display: flex; gap: 6px; }
 .split-id-form input { flex: 1; min-width: 0; }
 .split-recent { display: flex; flex-direction: column; gap: 6px; }
+
+/* Session Defaults: ordered fallback models editor */
+.fallback-editor { max-width: 760px; }
+.fallback-editor h4 { font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
+.fallback-list, .fallback-available { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-panel); overflow: hidden; }
+.fallback-available { max-height: 260px; overflow-y: auto; }
+.fallback-item, .fallback-available-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.fallback-item:last-child, .fallback-available-row:last-child { border-bottom: none; }
+.fallback-rank { width: 20px; flex: none; text-align: right; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.fallback-info { flex: 1; min-width: 0; }
+.fallback-name { font-weight: 500; overflow-wrap: anywhere; }
+.fallback-id { overflow-wrap: anywhere; }
+.fallback-actions { display: flex; gap: 6px; flex: none; }
+.fallback-actions button, .fallback-available-row button { padding: 2px 8px; }
+.fallback-empty { margin: 0; padding: 12px; border: 1px dashed var(--border); border-radius: 8px; }
+.fallback-manual { margin-top: 12px; }
+.fallback-manual summary { cursor: pointer; color: var(--fg-muted); }
+.fallback-manual-row { display: flex; gap: 6px; margin-top: 6px; }
+.fallback-manual-row input { flex: 1; min-width: 0; }
+.fallback-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.fallback-editor .error-text { margin: 8px 0 0; font-size: 12px; }
