@@ -30,22 +30,39 @@ export function contentToText(content: unknown, structured?: unknown): string {
   return parts.join("\n");
 }
 
+export const MAX_MCP_IMAGES = 10;
+export const MAX_MCP_TOTAL_IMAGE_BYTES = MAX_IMAGE_BYTES * 4;
+
 /**
  * The image blocks of an MCP result, as ImageBlocks the model can see. A block is kept only when its bytes are a
  * PNG, JPEG, GIF or WebP the provider accepts and no larger than `limitBytes`; anything else stays text only.
  */
-export function contentImages(content: unknown, limitBytes = MAX_IMAGE_BYTES): ImageBlock[] {
+export function contentImages(
+  content: unknown,
+  limitBytes = MAX_IMAGE_BYTES,
+  opts?: { maxImages?: number; maxTotalBytes?: number },
+): ImageBlock[] {
   const out: ImageBlock[] = [];
+  const maxImages = opts?.maxImages ?? MAX_MCP_IMAGES;
+  const maxTotalBytes = opts?.maxTotalBytes ?? Math.max(limitBytes, MAX_MCP_TOTAL_IMAGE_BYTES);
+  const maxEncodedLen = Math.ceil(limitBytes / 3) * 4 + 4;
+  let totalBytes = 0;
   for (const b of Array.isArray(content) ? content : []) {
+    if (out.length >= maxImages) break;
     if (!b || typeof b !== "object") continue;
     const blk = b as Record<string, any>;
     if (blk.type !== "image" || typeof blk.data !== "string" || !blk.data) continue;
-    const bytes = Buffer.from(blk.data, "base64");
+    if (blk.data.length > maxEncodedLen * 2) continue;
+    const compact = blk.data.replace(/\s+/g, "");
+    if (!compact || compact.length > maxEncodedLen) continue;
+    const bytes = Buffer.from(compact, "base64");
     if (!bytes.length || bytes.length > limitBytes) continue;
+    if (totalBytes + bytes.length > maxTotalBytes) continue;
     const mediaType = sniffImage(bytes);
     if (!mediaType) continue;
     // Re-encoded from the checked bytes, so the declaration and the payload cannot disagree.
     out.push({ type: "image", mediaType, data: bytes.toString("base64") });
+    totalBytes += bytes.length;
   }
   return out;
 }

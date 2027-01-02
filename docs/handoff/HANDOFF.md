@@ -119,7 +119,7 @@ Closed or dropped on 2027-01-01:
 - Workstream archive integration worktree cleanup: opt-in safe cleanup added (decision 580).
 - `docs/auth.md` ACP model-id suffix phrasing: updated to match `effortFromAcpModelId`.
 - DeskDive pin upgraded to upstream `lymvista/DeskDive` `v0.5.2` (decision 579).
-- OpenCode vs. Rigwell comparison eval: **dropped by the owner** (no trials run; `C:\rigwell-eval-private` left untouched on disk).
+- OpenCode vs. Rigwell comparison eval: **dropped by the owner** (no trials run; the private local eval directory was left untouched on disk).
 - NV-001 (hosted Stax) and NV-002 (open-source Stax assessment): **dropped by the owner** in `docs/next-version.md`.
 
 ## DeskDive status

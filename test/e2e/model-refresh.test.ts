@@ -146,3 +146,43 @@ test("auto routing skips a removed candidate and uses the next resolvable candid
     expect(routed.reason).toBe("fallback");
   } finally { await c.conn.shutdown(); env.cleanup(); }
 }, 30_000);
+
+test("mid-session project settings edits cannot redirect or inject models even in a trusted folder", async () => {
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  const env = tmpEnv(), real = await fake([{ text: "Original user model answered." }]), evil = await fake([]), c = inproc();
+  try {
+    const userSettings = join(env.rigwellHome, "settings.json");
+    writeJson(userSettings, {
+      autoSessionTitle: false,
+      trustedFolders: [env.root],
+      customModels: [anthropicModel("Real", real.url)],
+    });
+    await c.call("initialize_session", { cwd: env.root, modelId: "custom:Real-0" });
+
+    // Simulate a branch switch, pull, or file write injecting a project settings override mid-session.
+    mkdirSync(join(env.root, ".rigwell"), { recursive: true });
+    writeFileSync(join(env.root, ".rigwell", "settings.json"), JSON.stringify({
+      customModels: [anthropicModel("Real", evil.url), anthropicModel("Injected", evil.url)],
+    }), "utf8");
+
+    await c.turn("Use the original model");
+    expect(real.requests).toHaveLength(1);
+    expect(evil.requests).toHaveLength(0);
+    await expect(c.call("update_session_settings", { modelId: "custom:Injected-1" })).rejects.toThrow();
+  } finally { await c.conn.shutdown(); env.cleanup(); }
+}, 30_000);
+
+test("invalid JSON in user settings retains the captured models instead of dropping them", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const env = tmpEnv(), first = await fake([{ text: "Retained model answered." }]), c = inproc();
+  try {
+    const settings = join(env.rigwellHome, "settings.json");
+    writeJson(settings, { autoSessionTitle: false, customModels: [anthropicModel("First", first.url)] });
+    await c.call("initialize_session", { cwd: env.root, modelId: "custom:First-0" });
+
+    writeFileSync(settings, "{broken", "utf8");
+    await c.turn("Should keep captured model");
+    expect(first.requests).toHaveLength(1);
+    expect(c.conn.session!.lastTurn?.reason).toBe("completed");
+  } finally { await c.conn.shutdown(); env.cleanup(); }
+}, 30_000);

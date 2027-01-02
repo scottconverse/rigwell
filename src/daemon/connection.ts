@@ -249,10 +249,27 @@ export function createConnection(write: (line: string) => void, opts: Connection
     catch (e) { opts.log?.(`[models] Invalid fallbackModels: ${String((e as Error).message ?? e)}`); return []; }
   }
 
-  /** Re-read the model list for an open session; undefined means settings could not be read, so keep the captured list. */
-  function refreshModels(rootCwd: string, trusted: boolean): ModelConfig[] | undefined {
-    try { return selectModels(loadSettings({ cwd: rootCwd, runtimeSettingsPath, trusted }).settings); }
-    catch (e) { opts.log?.(`[models] Could not reload settings: ${String((e as Error).message ?? e)}`); return undefined; }
+  let sessionModelRootCwd: string | undefined;
+  let sessionCapturedModels: ModelConfig[] = [];
+  let sessionProjectModels: ModelConfig[] = [];
+
+  /** Re-read user/org/runtime models for an open session without pulling live project edits; undefined means settings could not be read cleanly, so keep the captured list. */
+  function refreshModels(rootCwd: string): ModelConfig[] | undefined {
+    try {
+      const loaded = loadSettings({ cwd: rootCwd, runtimeSettingsPath, trusted: false });
+      if (loaded.warnings.some((w) => /invalid JSON|not a JSON object|not found or unreadable/i.test(w))) {
+        opts.log?.(`[models] Keeping captured models after settings warning: ${loaded.warnings.join("; ")}`);
+        return undefined;
+      }
+      return selectModels(loaded.settings);
+    } catch (e) { opts.log?.(`[models] Could not reload settings: ${String((e as Error).message ?? e)}`); return undefined; }
+  }
+
+  function sessionModels(cwd: string): ModelConfig[] {
+    const fresh = refreshModels(sessionModelRootCwd ?? cwd);
+    if (fresh === undefined) return sessionCapturedModels;
+    const seen = new Set(fresh.map((m) => m.id));
+    return [...fresh, ...sessionProjectModels.filter((m) => !seen.has(m.id))];
   }
 
   function pickAvailableModel(env: ReturnType<typeof environment>): string | undefined {
@@ -304,12 +321,19 @@ export function createConnection(write: (line: string) => void, opts: Connection
       enabled: memoryEnabled,
       projectTrusted: env.trusted, settings: env.s.memory, extraScopes,
     });
+    const initialUntrusted = refreshModels(modelRootCwd);
+    const initialUntrustedIds = new Set((initialUntrusted ?? []).map((m) => m.id));
+    const initialProjectModels = env.trusted ? env.models.filter((m) => !initialUntrustedIds.has(m.id)) : [];
+    sessionModelRootCwd = modelRootCwd;
+    sessionCapturedModels = env.models;
+    sessionProjectModels = initialProjectModels;
     return new Session({
       id, cwd, settings, memory,
       ...(sessionEnv ? { extraEnv: sessionEnv.env, redact: (t: string) => redactSecrets(t, sessionEnv.secrets) } : {}),
       resolveModel: (mid) => {
-        const fresh = refreshModels(modelRootCwd, env.trusted);
-        return findModel(fresh ?? [], mid) ?? (fresh === undefined ? findModel(env.models, mid) : undefined);
+        const fresh = refreshModels(modelRootCwd);
+        if (fresh === undefined) return findModel(env.models, mid);
+        return findModel(fresh, mid) ?? findModel(initialProjectModels, mid);
       },
       createAdapter: (model) => { opts.beforeModel?.(model); remoteMember?.beforeModel(model); return createAdapter(model); }, streamWithRetry: streamWithRetry as any,
       beforeTurn: remoteMember?.beforeTurn ?? opts.beforeTurn, onUsage: remoteMember?.onUsage ?? opts.onUsage, maxToolIds: remoteMember?.maxToolIds ?? opts.maxToolIds,
@@ -891,18 +915,19 @@ export function createConnection(write: (line: string) => void, opts: Connection
           autonomyLevel: pick<AutonomyLevel>(p.autonomyLevel, AUTONOMY, "autonomyLevel"),
         };
         if (patch.modelId !== undefined) {
-          const nextEnv = environment(s.cwd);
-          if (!modelOk(nextEnv, patch.modelId)) {
+          const models = sessionModels(s.cwd);
+          const autoOk = patch.modelId === AUTO_MODEL_ID && !!routerOf(environment(s.cwd));
+          if (!findModel(models, patch.modelId) && !autoOk) {
             throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown model: ${patch.modelId}`);
           }
           if (patch.reasoningEffort === undefined && patch.modelId !== s.settings.modelId) {
-            const nextModel = findModel(nextEnv.models, patch.modelId);
+            const nextModel = findModel(models, patch.modelId);
             if (nextModel?.reasoningEffort) patch.reasoningEffort = nextModel.reasoningEffort;
           }
         }
         if (p.compactionModelId !== undefined) {
           const cm = p.compactionModelId;
-          if (cm !== null && (typeof cm !== "string" || !findModel(environment(s.cwd).models, cm))) {
+          if (cm !== null && (typeof cm !== "string" || !findModel(sessionModels(s.cwd), cm))) {
             throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown compaction model: ${JSON.stringify(cm)}`);
           }
           patch.compactionModelId = cm === null ? undefined : (cm as string);
@@ -913,7 +938,7 @@ export function createConnection(write: (line: string) => void, opts: Connection
           const v = p[k];
           if (v === undefined) continue;
           if (v !== null && typeof v !== "string") throw new RpcError(ErrorCodes.INVALID_PARAMS, `Invalid ${k}: ${JSON.stringify(v)}`);
-          if (k === "specModeModelId" && v !== null && !modelOk(environment(s.cwd), v as string)) throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown model: ${v}`);
+          if (k === "specModeModelId" && v !== null && !findModel(sessionModels(s.cwd), v as string) && !(v === AUTO_MODEL_ID && !!routerOf(environment(s.cwd)))) throw new RpcError(ErrorCodes.INVALID_PARAMS, `Unknown model: ${v}`);
           if (k === "specModeReasoningEffort" && v !== null) pick<ReasoningEffort>(v, EFFORTS, k);
           if (v === null) s.settings[k] = undefined; else (patch as any)[k] = v;
         }

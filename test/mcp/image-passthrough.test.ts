@@ -52,6 +52,27 @@ test("a model without image support gets the text and a note instead of the imag
   expect(r.content).toContain("[1 image omitted: the current model cannot look at images]");
 });
 
+test("contentImages rejects oversized base64 before decoding and enforces count and total byte caps", () => {
+  const pngBytes = Buffer.from(FAKE_PNG_BASE64, "base64").length;
+  const paddedOversized = `${" ".repeat(1000)}${FAKE_PNG_BASE64}`;
+  expect(contentImages([{ type: "image", mimeType: "image/png", data: "A".repeat(400) }], 8)).toEqual([]);
+  expect(contentImages([{ type: "image", mimeType: "image/png", data: paddedOversized }], 8)).toEqual([]);
+  expect(
+    contentImages(
+      Array.from({ length: 5 }, () => ({ type: "image", mimeType: "image/png", data: FAKE_PNG_BASE64 })),
+      pngBytes * 2,
+      { maxImages: 2, maxTotalBytes: pngBytes * 10 },
+    ),
+  ).toHaveLength(2);
+  expect(
+    contentImages(
+      Array.from({ length: 4 }, () => ({ type: "image", mimeType: "image/png", data: FAKE_PNG_BASE64 })),
+      pngBytes * 2,
+      { maxImages: 10, maxTotalBytes: pngBytes * 2 },
+    ),
+  ).toHaveLength(2);
+});
+
 test("a text-only tool result carries no images", async () => {
   mgr = new (await import("../../src/mcp/index.ts")).McpManager({ cwd: proj });
   await mgr.start([{ name: "a", type: "stdio", command: process.execPath, args: [FAKE], env: { FAKE_MCP_NAME: "a" }, source: "session" }]);

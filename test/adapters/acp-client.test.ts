@@ -153,7 +153,7 @@ rl.on("line", (line) => {
     return;
   }
   if (msg.method === "session/prompt") {
-    const keys = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"].filter((k) => process.env[k]).join(",") || "none";
+    const keys = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN", "TAVILY_API_KEY"].filter((k) => process.env[k]).join(",") || "none";
     send({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "stub-sess-1", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "selected=" + selected + ";keys=" + keys + ";mcp=" + JSON.stringify(mcp) } } } });
     send({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } });
   }
@@ -429,15 +429,23 @@ describe("AcpClientAdapter model selection", () => {
   test("selects the configured model via session/set_config_option when session/new ignores modelId, and strips inherited API keys", async () => {
     const dir = tempDir("rigwell-acp-select-config-");
     const stub = writeSelectingAcpServer(dir, "config");
-    const prevAnthropic = process.env.ANTHROPIC_API_KEY, prevOpenAI = process.env.OPENAI_API_KEY;
-    process.env.ANTHROPIC_API_KEY = "fake-only-anthropic";
-    process.env.OPENAI_API_KEY = "fake-only-openai";
+    const prevVars: Record<string, string | undefined> = {};
+    const testVars: Record<string, string> = {
+      ANTHROPIC_API_KEY: "fake-only-anthropic",
+      OPENAI_API_KEY: "fake-only-openai",
+      GEMINI_API_KEY: "fake-only-gemini",
+      AWS_SECRET_ACCESS_KEY: "fake-only-aws",
+      GITHUB_TOKEN: "fake-only-github",
+      TAVILY_API_KEY: "fake-only-tavily",
+    };
+    for (const [k, v] of Object.entries(testVars)) { prevVars[k] = process.env[k]; process.env[k] = v; }
     try {
       const text = await collectText(new AcpClientAdapter(), makeRequest(model([process.execPath, "run", stub]), "Hello"));
       expect(text).toBe("selected=fixture-model-b;keys=none;mcp=[]");
     } finally {
-      if (prevAnthropic === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = prevAnthropic;
-      if (prevOpenAI === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prevOpenAI;
+      for (const [k, v] of Object.entries(prevVars)) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
     }
   });
 

@@ -11,13 +11,17 @@ type Backend = "claude-cli" | "codex-cli";
 const failure = (message: string) => new ModelError("rejected", message, { retryable: false });
 const cleanError = (text: string) => text.replace(/sk-[A-Za-z0-9_-]+/g, "[redacted]").replace(/Bearer\s+[A-Za-z0-9._~-]+/gi, "Bearer [redacted]").slice(0, 700);
 
-/** Preserve the user's CLI login; inherited API/cloud routing cannot replace it. */
+const STRIPPED_NATIVE_ENV = /^(ANTHROPIC_|OPENAI_|AZURE_OPENAI_|CLAUDE_CODE_OAUTH_|CLAUDE_CODE_USE_|CLAUDECODE$|GEMINI_API_KEY$|GOOGLE_API_KEY$|GOOGLE_GENAI_API_KEY$|GOOGLE_GENERATIVE_AI_API_KEY$|GOOGLE_APPLICATION_CREDENTIALS$|AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN|BEARER_TOKEN_BEDROCK)$|MISTRAL_API_KEY$|OPENROUTER_API_KEY$|DEEPSEEK_API_KEY$|GROQ_API_KEY$|TOGETHER_API_KEY$|FIREWORKS_API_KEY$|XAI_API_KEY$|COHERE_API_KEY$|HUGGINGFACE_API_KEY$|HF_TOKEN$|TAVILY_API_KEY$|BRAVE_API_KEY$|SERPER_API_KEY$|SEARXNG_API_KEY$|EXA_API_KEY$|PERPLEXITY_API_KEY$|GITHUB_TOKEN$|GH_TOKEN$|GITLAB_TOKEN$|BITBUCKET_TOKEN$|AZURE_DEVOPS_EXT_PAT$|LINEAR_API_KEY$|JIRA_API_TOKEN$|RIGWELL_.*(TOKEN|KEY|SECRET|PASSWORD)$)/i;
+const GENERIC_SECRET_SUFFIX = /_(API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET_KEY|CLIENT_SECRET|BEARER_TOKEN)$/i;
+
+/** Preserve the user's CLI login; inherited API/cloud routing and host secrets cannot leak into it. */
 export function nativeEnvironment(source = process.env): NodeJS.ProcessEnv {
   const env = { ...source };
   for (const key of Object.keys(env)) {
     // Desktop execution pipes and registered-app identity belong to the parent session,
     // not a standalone CLI process. Its persistent config and authentication still apply.
-    if (/^(ANTHROPIC_|OPENAI_|GEMINI_API_KEY$|GOOGLE_API_KEY$|GOOGLE_GENAI_API_KEY$|GOOGLE_GENERATIVE_AI_API_KEY$|OPENROUTER_API_KEY$|DEEPSEEK_API_KEY$|CLAUDE_CODE_OAUTH_|CLAUDE_CODE_USE_|CLAUDECODE$)/i.test(key)
+    if (STRIPPED_NATIVE_ENV.test(key)
+      || GENERIC_SECRET_SUFFIX.test(key)
       || (/^CODEX_/i.test(key) && key.toUpperCase() !== "CODEX_HOME")) delete env[key];
   }
   return env;

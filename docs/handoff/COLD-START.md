@@ -143,7 +143,7 @@ at low, xhigh, off. Live discovery: Antigravity exposes 23 models with
    archive integration worktree opt-in cleanup added (decision 580),
    `docs/auth.md` suffix phrasing updated, DeskDive upgraded to upstream
    `lymvista/DeskDive` `v0.5.2` (decision 579), OpenCode vs. Rigwell eval
-   dropped (`C:\rigwell-eval-private` left untouched on disk), and NV-001 /
+   dropped (the private local eval directory was left untouched on disk), and NV-001 /
    NV-002 dropped.
 
 ## 7. Working rules (non-negotiable)
