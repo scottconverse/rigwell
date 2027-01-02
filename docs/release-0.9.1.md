@@ -1,6 +1,6 @@
 # Rigwell 0.9.1
 
-**Release date:** 2027-01-01 (release candidate staged locally; publication awaits owner release step)
+**Release date:** 2027-01-01 (published at https://github.com/scottconverse/rigwell/releases/tag/v0.9.1)
 
 Rigwell **0.9.1** rolls up the post-0.9.0 model/ACP reliability work, optional SearXNG web search, the upstream **DeskDive v0.5.2** pin with Windows signing and MCP guidance, and three targeted maintenance fixes.
 
@@ -41,9 +41,15 @@ Rigwell **0.9.1** rolls up the post-0.9.0 model/ACP reliability work, optional S
 - The Chat Completions adapter still sends MCP tool results as text only (images are omitted for non-image-capable models and not yet forwarded on that adapter path).
 - `test/parallel.test.ts:287` (one-off CI flake) and the single unexplained blank-renderer occurrence remain uninvestigated unless they recur.
 - On Windows, headless Chromium UI test files must be run one at a time.
-- macOS `.pkg` signing runs via `scottconverse-apps/rigwell-macos-signing` against the pushed `v0.9.1` release tag and is triggered after the owner approves tagging `v0.9.1`.
 
 ## Verification
 
-- DeskDive `v0.5.2` SHA-256 verification passed for Windows x64, Linux x64, and macOS arm64 (`bun run deskdive:fetch -- --check --target ...`).
-- Root and desktop typechecks, affected test suites, full root test suite, site build, CI (`ci`, `website`, `platforms`), cross-model Claude Sonnet 5.6 (Medium) audit, and signed Windows/Linux artifact staging are recorded in the end-of-wave report before tag publication.
+- **Tag commit:** `fab732816070bace62b71cf87548104ad96703a0` (GitHub Release ID `507269440`, marked Latest, 9 assets verified against `SHA256SUMS.txt`).
+- **Dual independent audits:**
+  - Audit 1 (zero-context `outside-auditor`): **PASS** (0 blockers, 0 majors; 86/86 targeted tests, root & desktop typechecks green, 3/3 DeskDive `v0.5.2` SHA-256 checks passed, 7 mutations killed).
+  - Audit 2 (external cross-model DeepSeek V4.1 Flash 1214 via OpenCode): **PASS** (0 blockers, 0 majors; 86/86 targeted tests, `check-release.ts` OK, zero em dashes or new sensitive identifiers at HEAD).
+- **CI workflows on `fab7328`:** `ci` (`53251018694`), `website` (`53251018691`), and `platforms` (`53251018675`, macOS-15 and Windows-2022) all completed **success**.
+- **Signing & packaging:**
+  - **Windows x64 (`rigwell-setup-0.9.1-x64.exe`):** Azure Trusted Signing Authenticode `Valid`, timestamped (`CN=Scott Converse`), installer and all 20 bundled program files including `deskdive.exe` `v0.5.2` verified `Valid`.
+  - **macOS arm64 (`Rigwell-0.9.1-arm64.pkg`):** Developer ID signed, Apple notarized (`"Accepted"`), stapled, `source=Notarized Developer ID`, Gate E Mach-O count `14` (`scottconverse-apps/rigwell-macos-signing` run `53252414113`).
+  - **Linux x64 (`rigwell-0.9.1-x86_64.AppImage`, `.sig`, `latest-linux.yml`, `rigwell-0.9.1-amd64.deb`):** Ed25519-signed AppImage and update feed verified by `desktop/packaging/check-release.ts`.

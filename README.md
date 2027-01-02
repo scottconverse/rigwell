@@ -55,7 +55,7 @@ To build the public site, run `bun run site:build` and `bun run site:preview`, t
 
 ## Project status
 
-The current release candidate is **0.9.1** across all three platforms (latest published release: **0.9.0**): **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
+The current release is **0.9.1** across all three platforms: **Windows x64** (signed, Smart-App-Control-clean NSIS installer), **macOS arm64** (signed, Apple-notarized, stapled `.pkg`), and **Linux x64** (`.AppImage` and `.deb`).
 
 Version **0.9.1** rolls up optional SearXNG web search, resilient session model resolution, ACP model selection, reasoning-effort mapping, and model discovery with `xhigh`, the selectable Session Defaults fallback editor, the upstream DeskDive `v0.5.2` pin with Windows signing and MCP guidance, and three targeted maintenance fixes; see the [0.9.1 release notes](docs/release-0.9.1.md).
 

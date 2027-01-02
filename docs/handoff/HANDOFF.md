@@ -5,12 +5,13 @@ Updated 2027-01-01. Start here. The previous long handoff is preserved as
 
 ## Current release
 
-- **0.9.1** release candidate is prepared on `main` (staged locally; tag `v0.9.1` awaits owner approval to push and publish).
-- **0.9.0**, tag `v0.9.0`, published 2026-12-26, remains the latest live published release:
-  https://github.com/scottconverse/rigwell/releases/tag/v0.9.0
-- Public and latest, with nine assets for Windows, macOS, and Linux.
-  Windows x64 is Azure Authenticode signed. macOS arm64 is signed, notarized,
-  and stapled. Linux ships an AppImage with a detached signature and a `.deb`.
+- **0.9.1**, tag `v0.9.1`, published 2027-01-01 (release id `507269440`, tag commit `fab7328`), is the latest live published release:
+  https://github.com/scottconverse/rigwell/releases/tag/v0.9.1
+- Public and latest, with nine assets for Windows, macOS, and Linux (all digests verified against `SHA256SUMS.txt`).
+  Windows x64 is Azure Authenticode signed (installer + all 20 bundled binaries including `deskdive.exe` `v0.5.2`).
+  macOS arm64 is Developer ID signed, Apple notarized (`"Accepted"`), and stapled (`source=Notarized Developer ID`, Gate E Mach-O count `14`, run `53252414113`).
+  Linux ships an Ed25519-signed AppImage with detached signature, `latest-linux.yml`, and a `.deb`.
+- Previous release **0.9.0** (`v0.9.0`, published 2026-12-26) remains available at https://github.com/scottconverse/rigwell/releases/tag/v0.9.0.
 
 ## What Rigwell is
 

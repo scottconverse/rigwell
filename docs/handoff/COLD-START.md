@@ -20,29 +20,29 @@ pushes beyond `main`, real-model acceptance runs, and desktop takeover.
 
 ## 2. Where things stand right now
 
-- **Release 0.9.0 is published** (2026-12-26), tag `v0.9.0`, release id 498768941,
-  marked Latest, 9 assets, all digests verified. Windows x64 installer is Azure
-  Authenticode signed; macOS arm64 is signed, notarized, stapled; Linux ships an
-  AppImage (with detached signature) and a `.deb`. Page:
-  https://github.com/scottconverse/rigwell/releases/tag/v0.9.0
-- `C:\release` holds the nine 0.9.0 assets plus update feeds, blockmap and
-  earlier build artifacts. It is the local release staging area.
-- **Branch `main`:** `0.9.1` release candidate work sits on top of `e1cfc30`
-  ("Map ACP reasoning options and discover ACP models"). Working tree clean.
-- CI for `e1cfc30`: `ci`, `website`, and `platforms` all completed successfully
-  (checked 2027-01-01).
-- Post-0.9.0 feature commits prior to the `0.9.1` release candidate, newest first:
-  - `e1cfc30` Map ACP reasoning options and discover ACP models
-  - `97a901e` Make the Session Defaults fallback list selectable and ordered
-  - `6aae84a` Keep sessions working when models change and select ACP models
-  - `3b2f3c8` Add optional SearXNG provider to WebSearch
-- Design history lives in `docs/decisions.md` (numbered entries, currently up
-  to 578). Latest relevant: 576 (ACP model selection and key stripping), 577
-  (Session Defaults fallback editor), 578 (ACP reasoning mapping, model-id
-  suffix effort, ACP model discovery, `xhigh`).
-- The **0.9.1** release candidate is being prepared on `main`. Owner-requested
-  future items are tracked in `docs/next-version.md` (NV-001, NV-002 dropped
-  2027-01-01; NV-003 withdrawn; NV-004 already shipped).
+- **Release 0.9.1 is published** (2027-01-01), tag `v0.9.1`, tag commit
+  `fab732816070bace62b71cf87548104ad96703a0`, release id `507269440`, marked
+  Latest, 9 assets, all digests verified. Windows x64 installer is Azure
+  Authenticode signed (installer + all 20 bundled binaries including DeskDive
+  `v0.5.2`); macOS arm64 is Developer ID signed, Apple notarized (`"Accepted"`),
+  and stapled (`source=Notarized Developer ID`, Mach-O count `14`, run
+  `53252414113`); Linux ships an Ed25519-signed AppImage with detached
+  signature, `latest-linux.yml`, and a `.deb`. Page:
+  https://github.com/scottconverse/rigwell/releases/tag/v0.9.1
+- Previous release **0.9.0** (`v0.9.0`, published 2026-12-26, release id
+  `498768941`) remains available at
+  https://github.com/scottconverse/rigwell/releases/tag/v0.9.0; its local
+  staging folder is preserved untouched alongside the `0.9.1` release folder.
+- **Branch `main`:** clean and pushed at `v0.9.1` (`fab7328`) plus this
+  post-release docs update.
+- CI for `fab7328`: `ci` (`53251018694`), `website` (`53251018691`), and
+  `platforms` (`53251018675`, macOS-15 and Windows-2022) all completed
+  **success**. Both independent pre-release audits passed (`Audit 1` fresh
+  zero-context `outside-auditor` and `Audit 2` external DeepSeek V4.1 Flash
+  1214 via OpenCode).
+- Design history lives in `docs/decisions.md` (numbered entries up to 584).
+  Owner-requested future items are tracked in `docs/next-version.md` (NV-001,
+  NV-002 dropped 2027-01-01; NV-003 withdrawn; NV-004 already shipped).
 
 ## 3. The most recent work in detail (commit `e1cfc30`)
 
