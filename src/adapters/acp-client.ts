@@ -656,7 +656,7 @@ export class AcpClientAdapter implements ModelAdapter {
       // Select the configured model explicitly and fail loudly if the agent keeps a different one.
       const requestedModel = req.model.model && req.model.model !== "default" ? req.model.model : undefined;
       const modelConfigOf = (res: AcpSessionResponse | undefined) =>
-        Array.isArray(res?.configOptions) ? res.configOptions.find((o) => o && o.id === "model") : undefined;
+        Array.isArray(res?.configOptions) ? res.configOptions.find((o) => o && typeof o.id === "string" && o.id.toLowerCase() === "model") : undefined;
       const currentModelOf = (res: AcpSessionResponse | undefined): { current?: string; via: "models" | "config" | "none" } => {
         const fromModels = typeof res?.models?.currentModelId === "string" ? res.models.currentModelId : undefined;
         if (fromModels !== undefined) return { current: fromModels, via: "models" };
@@ -672,7 +672,7 @@ export class AcpClientAdapter implements ModelAdapter {
           try {
             next = initial.via === "models"
               ? await client.request<AcpSessionResponse>("session/set_model", { sessionId: activeSessionId, modelId: requestedModel }, 30_000)
-              : await client.request<AcpSessionResponse>("session/set_config_option", { sessionId: activeSessionId, configId: "model", value: requestedModel }, 30_000);
+              : await client.request<AcpSessionResponse>("session/set_config_option", { sessionId: activeSessionId, configId: modelConfigOf(sessionRes)?.id ?? "model", value: requestedModel }, 30_000);
           } catch (e) {
             const message = e instanceof Error ? e.message : String(e);
             throw failure(`ACP agent could not select model ${requestedModel}: ${cleanError(message)}`);

@@ -16,5 +16,5 @@ Copy this file to the root of any repository as `AGENTS.md` so cloud **Remote Ag
 
 ## Quota-Aware Parallelism & Delivery
 
-- Put high-volume or parallel fan-out workers on **Gemini Helium**; reserve **Gemini Neon (`High`/`Extra`)** for planning, hard Depth, and synthesis; use **Gemini Carbon** or a fresh session for outside judging.
+- Put high-volume or parallel fan-out workers on fast, lightweight worker models; reserve top-tier reasoning models for planning, hard Depth, and synthesis; use a separate model family or a fresh zero-context session for outside judging.
 - When producing user-facing reports or plans and the synced `gdocs` plugin is available, also publish a companion Google Doc and include the clickable URL.

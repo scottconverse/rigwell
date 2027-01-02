@@ -82,8 +82,7 @@ The detailed code map and working rules remain in [agent-brief.md](agent-brief.m
   SearXNG instance with JSON output; `webSearch.apiKey` is optional and sent as
   a Bearer token. DuckDuckGo remains the default, and keyed providers still take
   auto-selection priority. A local Windows test build using the co-op Seznam
-  and MWMBL config lives outside the repo at
-  `C:\Users\scott\Desktop\Code\searxng-local` (127.0.0.1:8888, start with
+  and MWMBL config lives outside the repo at 127.0.0.1:8888 (start with
   `start-searxng.ps1`). It is a local test build, not a deployment.
 - Sessions keep working when configured models change or disappear. Model
   ids resolve against current settings on every use; a removed session or

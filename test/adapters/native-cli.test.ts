@@ -320,9 +320,11 @@ test("read-only overrides unsafe flags and environment routes are removed case-i
   const r = req("claude-cli"); r.nativeExecution = { cwd: dir, readOnly: true, skipPermissions: true };
   expect(nativeArguments(r)).toContain("plan");
   expect(nativeArguments(r)).not.toContain("--dangerously-skip-permissions");
-  const env = nativeEnvironment({ anthropic_api_key: "secret", OPENAI_BASE_URL: "unused", GEMINI_API_KEY: "gem-secret", google_api_key: "goog-secret", HOME: dir, CLAUDE_CONFIG_DIR: dir, CODEX_HOME: dir, CODEX_WINDOWS_REGISTERED_CORE: "parent-only", CODEX_APP_TOOLS_PIPE_PATH: "parent-only" });
+  const env = nativeEnvironment({ anthropic_api_key: "secret", OPENAI_BASE_URL: "unused", GEMINI_API_KEY: "gem-secret", google_api_key: "goog-secret", GOOGLE_GENAI_API_KEY: "genai-secret", GOOGLE_GENERATIVE_AI_API_KEY: "gen-ai-secret", OPENROUTER_API_KEY: "or-secret", deepseek_api_key: "ds-secret", HOME: dir, CLAUDE_CONFIG_DIR: dir, CODEX_HOME: dir, CODEX_WINDOWS_REGISTERED_CORE: "parent-only", CODEX_APP_TOOLS_PIPE_PATH: "parent-only" });
   expect(env.anthropic_api_key).toBeUndefined(); expect(env.OPENAI_BASE_URL).toBeUndefined();
   expect(env.GEMINI_API_KEY).toBeUndefined(); expect(env.google_api_key).toBeUndefined();
+  expect(env.GOOGLE_GENAI_API_KEY).toBeUndefined(); expect(env.GOOGLE_GENERATIVE_AI_API_KEY).toBeUndefined();
+  expect(env.OPENROUTER_API_KEY).toBeUndefined(); expect(env.deepseek_api_key).toBeUndefined();
   expect(env.HOME).toBe(dir); expect(env.CLAUDE_CONFIG_DIR).toBe(dir);
   expect(env.CODEX_HOME).toBe(dir); expect(env.CODEX_WINDOWS_REGISTERED_CORE).toBeUndefined(); expect(env.CODEX_APP_TOOLS_PIPE_PATH).toBeUndefined();
 });

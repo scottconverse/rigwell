@@ -29,7 +29,7 @@ const EFFORTS: ReasoningEffort[] = ["none", "dynamic", "off", "minimal", "low", 
 const EFFORT_SUFFIX = /(?:^|[-_:])(minimal|low|medium|high|xhigh|max)$/i;
 const PLACEHOLDER = /(^|[^a-z])(\.\.\.|…)$|your[-_ ]?(api[-_ ]?)?key|^<.*>$|^sk-x+$|^changeme$|^placeholder$/i;
 
-/** ACP agents often name model variants by reasoning level (for example `gemini-4-neon-xhigh`). */
+/** ACP agents often name model variants by reasoning level (for example `example-model-xhigh`). */
 export function effortFromAcpModelId(model: string): ReasoningEffort | undefined {
   const match = EFFORT_SUFFIX.exec(model.trim());
   return match ? (match[1]!.toLowerCase() as ReasoningEffort) : undefined;

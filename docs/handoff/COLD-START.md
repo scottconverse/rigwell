@@ -27,11 +27,11 @@ pushes beyond `main`, real-model acceptance runs, and desktop takeover.
   https://github.com/scottconverse/rigwell/releases/tag/v0.9.0
 - `C:\release` holds the nine 0.9.0 assets plus update feeds, blockmap and
   earlier build artifacts. It is the local release staging area.
-- **Branch `main`, HEAD `e1cfc30`** "Map ACP reasoning options and discover ACP
-  models", pushed and in sync with origin. Working tree clean.
+- **Branch `main`:** `0.9.1` release candidate work sits on top of `e1cfc30`
+  ("Map ACP reasoning options and discover ACP models"). Working tree clean.
 - CI for `e1cfc30`: `ci`, `website`, and `platforms` all completed successfully
   (checked 2027-01-01).
-- Last four commits, newest first:
+- Post-0.9.0 feature commits prior to the `0.9.1` release candidate, newest first:
   - `e1cfc30` Map ACP reasoning options and discover ACP models
   - `97a901e` Make the Session Defaults fallback list selectable and ordered
   - `6aae84a` Keep sessions working when models change and select ACP models
@@ -81,8 +81,8 @@ Tests added in `test/adapters/acp-client.test.ts`,
 `docs/handoff/HANDOFF.md`.
 
 Live verification against real agents (all `exit=0`, reply OK):
-Antigravity (`C:\Users\scott\Tools\agy\bin\agy.exe acp`) at xhigh, suffix, and
-session effort; OpenCode (`C:\Users\scott\AppData\Local\Programs\ai.opencode.desktop\opencode-cli.exe acp`)
+Antigravity (`agy acp`) at xhigh, suffix, and
+session effort; OpenCode (`opencode-cli acp`)
 at low, xhigh, off. Live discovery: Antigravity exposes 23 models with
 `thought_level` (`low|medium|high|xhigh`); OpenCode exposes 74 models with
 `effort` (`minimal|low|medium|high|xhigh|default`).
@@ -114,26 +114,22 @@ at low, xhigh, off. Live discovery: Antigravity exposes 23 models with
 ## 5. Environment and tooling
 
 - Windows 11 box, PowerShell 7. Bun 1.4.4, Node 22, Git, ripgrep.
-- Repo checkout: `C:\Users\scott\Desktop\Code\rigwell`.
-- Owner's live config: `C:\Users\scott\.rigwell\settings.json`. 17 custom
-  profiles: 13 generic-chat-completion-api local models, Claude Code
-  (`claude-cli`), Codex (`codex-cli`), and two ACP profiles (Antigravity
-  `gemini-4-neon-high`, OpenCode Gemini `google-ai-plan/gemini-helium` with
-  `reasoningEffort: low`). Fallback pool of 8 profiles; session defaults use
-  Claude Code at high reasoning, medium autonomy. **Never print or commit the
-  file's API keys.** Probes redact them.
+- Repo checkout: `<repo>` (for example, `rigwell/`).
+- Owner's live config: `~/.rigwell/settings.json`. Contains custom profiles
+  across local OpenAI-compatible models, signed-in CLI backends (`claude-cli`,
+  `codex-cli`), and two ACP profiles. **Never print or commit the
+  file's API keys or actual model identifiers.** Probes redact them.
 - GitHub auth for pushes: plain `git push` fails (no interactive prompt). Use
-  the PAT helper: from the repo directory run
-  `powershell.exe -NoProfile -NonInteractive -File C:\Users\scott\.codex\github-pat.ps1 git push origin main`
+  the owner's PAT helper: from the repo directory run
+  `powershell.exe -NoProfile -NonInteractive -File <pat-helper.ps1> git push origin main`
   (the helper only accepts `ls-remote`, `clone`, `fetch`, `pull`, `push` as the
   first git argument, so no `git -C`). For `gh` API calls the same helper works
   with `gh <args>`; keep `--jq` filters small, the raw API output is huge.
-- Local SearXNG test build at `C:\Users\scott\Desktop\Code\searxng-local`
+- Local SearXNG test build at `<local-searxng>`
   (127.0.0.1:8888, start with `start-searxng.ps1`). Not a deployment.
 - Temp probe scripts from the last session live in `%TEMP%` (`rigwell-acp-probe2`,
   `rigwell-discover-probe.ts`, `rigwell-acp-shot.ts` and friends). Bun scripts
-  outside the repo must import repo files with absolute
-  `file:///C:/Users/scott/Desktop/Code/rigwell/...` URLs.
+  outside the repo must import repo files with absolute `file://` URLs.
 - Do not touch the owner's real browser; headless test Chromium only.
 
 ## 6. Known open work
@@ -166,8 +162,8 @@ at low, xhigh, off. Live discovery: Antigravity exposes 23 models with
 - Real-model, desktop-takeover, and delegation acceptance runs need owner
   authorization. Bedrock has no owner-account live test.
 - Windows releases: every shipped `.exe`/installer gets signed via the
-  `azure-signing` skill (`C:\Users\scott\.agents\skills\azure-signing\SKILL.md`,
-  short form `python3 C:\Users\scott\.agents\skills\azure-signing\sign.py "<file.exe>"`;
+  `azure-signing` skill (`<azure-signing>/SKILL.md`,
+  short form `python3 <azure-signing>/sign.py "<file.exe>"`;
   exit 2 means run it again; ship only the signed file) before checksums,
   upload, or hand-over. macOS signing uses the workflow in
   `scottconverse-apps/rigwell-macos-signing`; done means expected Mach-O count,
@@ -178,9 +174,9 @@ at low, xhigh, off. Live discovery: Antigravity exposes 23 models with
   `desktop/package.json`, `desktop/package-lock.json`, `docs/acp-registry.json`,
   and versioned docs. Run affected tests, the full suite once, both typechecks,
   and the site build.
-- Subagent model choice (owner rule): use Factory's `deepseek-v4.1-flash-1017`
-  first; fall back to Scott's Ollama copy `custom:ollama-ds41-flash-1017` only
-  when Factory usage runs out. Do not switch the orchestrator model.
+- Subagent model choice (owner rule): use the owner's configured fast worker
+  model first; fall back to the configured local backup only when primary usage
+  runs out. Do not switch the orchestrator model.
 - Context discipline (owner rule): keep tool results small (about 1,500 tokens
   or fewer), read files with offset/limit, search with head limits, batch
   independent checks, never dump raw logs or whole doc trees.
@@ -188,7 +184,7 @@ at low, xhigh, off. Live discovery: Antigravity exposes 23 models with
 ## 8. Useful commands
 
 ```powershell
-# From C:\Users\scott\Desktop\Code\rigwell
+# From <repo>
 bunx tsc --noEmit -p .                 # root typecheck
 bun test test/adapters/acp-client.test.ts   # one test file
 bun test                               # full suite (Windows: run UI files singly)
@@ -197,7 +193,7 @@ bun run site:build                     # website
 cd desktop; npm ci; npx tsc -p .       # desktop deps and typecheck
 
 # Push (from the repo directory)
-powershell.exe -NoProfile -NonInteractive -File C:\Users\scott\.codex\github-pat.ps1 git push origin main
+powershell.exe -NoProfile -NonInteractive -File <pat-helper.ps1> git push origin main
 
 # Exec smoke against a temp settings file
 bun src/cli/main.ts exec --settings <file> -m <model-id> --cwd <dir> "Reply with exactly: OK"
@@ -206,7 +202,7 @@ bun src/cli/main.ts exec --settings <file> -m <model-id> --cwd <dir> "Reply with
 ## 9. First hour on a fresh clone
 
 1. `git clone https://github.com/scottconverse/rigwell.git; cd rigwell; bun install; cd desktop; npm ci; cd ..`
-2. Confirm `git log --oneline -3` shows `e1cfc30` at the top and the tree is clean.
+2. Confirm `git status` is clean and `git log --oneline -5` shows the latest `0.9.1` commits at the top.
 3. `bunx tsc --noEmit -p .`
 4. Read `docs/handoff/agent-brief.md`, then this file's sections 6 and 7.
 5. Run one focused test file (for example `bun test test/adapters/acp-client.test.ts`)

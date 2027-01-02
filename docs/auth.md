@@ -76,8 +76,8 @@ the agent offers: an exact match when offered, otherwise the nearest offered lev
 with `off` and `none` using the lowest offered level and `dynamic` leaving the agent default. It then calls
 `session/set_config_option` and rejects the request if the agent keeps a different value. Agents that offer no such
 option are left unchanged. An ACP profile whose model id ends in `minimal`, `low`, `medium`, `high`, `xhigh`
-or `max` after `-`, `_`, `:` (or as the whole id; for example `gemini-4-neon-xhigh`, `claude-opus-5-5-medium`,
-`google/model:low`) derives that suffix as its default reasoning effort; an explicit profile `reasoningEffort`
+or `max` after `-`, `_`, `:` (or as the whole id; for example `example-model-xhigh`, `vendor-model-medium`,
+`provider/model:low`) derives that suffix as its default reasoning effort; an explicit profile `reasoningEffort`
 wins, and the session reasoning effort is applied at request time. In the desktop custom model editor, Discover models asks a local ACP agent for its model ids and
 config options and fills the model name from the chosen entry. Antigravity (`agy acp`) exposes `thought_level` and
 OpenCode (`opencode-cli acp`) exposes `effort`, with live discovery returning 23 and 74 models respectively.
