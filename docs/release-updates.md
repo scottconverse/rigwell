@@ -119,7 +119,7 @@ restarts the app.
 
 ## Current published platform versions
 
-Rigwell 0.9.1 is the current release candidate on Windows, macOS, and Linux (0.9.0 is the previous published release).
+Rigwell 0.9.1 is the current published release on Windows, macOS, and Linux (0.9.0 is the previous release).
 See the [0.9.1 release notes](release-0.9.1.md) for source, verification and
 download details.
 
